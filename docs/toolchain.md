@@ -4,6 +4,8 @@
 
 [项目入口](../README.md) · [功能与场景计划](verification-plan.md)
 
+当前任务级协议资源覆盖 AMBA、UART、I²C、RFFE、SWD 的已声明有限角色，不是整套协议的完整符合性证明。新增主动 APB Master 已由[实际角色探针](../verification_components/apb_master_v1/README.md)确认，并用于[寄存器生成域](register-family-runtime.md)。新生成路由与组合实际采用 VCS O-2018.09-SP2、AMBA VIP R-2020.12，运行横幅为 UVM 1.1d.Synopsys；历史 UVM 1.2 证据保持原范围。详见[生产证据](task-space-production.md)。
+
 | 能力 | 具体含义 | 工具／条件 |
 |---|---|---|
 | 工业 VIP 仿真 | 在具体激励下检查协议、事务与时序 | 历史 v3：VCS V-2023.12-SP2；后续任务实测：VCS-MX O-2018.09-SP2、AMBA SVT R-2020.12、UVM 1.2 |

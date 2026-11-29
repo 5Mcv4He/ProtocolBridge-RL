@@ -1,8 +1,26 @@
 # 任务质量门禁
 
-**先区分门禁的适用范围。** 下文的 `environment.task_quality` 机制针对原始 X2P；生成任务的依赖及义务另见[路由族](task-family-production.md)、[队列族](queue-family-production.md)与[组合契约](composed-task-production.md)。六个有限工程契约的当前判定器与准入证据由[有限交付 Registry](../tasks/artifact-registry.json)关联，方法与真实漏检复验见[三类任务研究](verification-resources-tasks.md)。材料包依赖检查、真实工业验收和模型求解是三种不同证据。
+门禁回答“任务是否具备足够的实际验证与运行证据，可以进入模型评测”。生成材料、工业功能对照、运行资格及真实模型求解是不同的判断。不能凭 Spec 文字完整、一个 PASS、工具成功退出或覆盖全满授予可靠奖励。
 
-门禁回答“这个任务是否有足够的实际验证证据进入模型评测”，不把Spec文字完整、测试数量或一个PASS当作可靠奖励的证明。当前已建立有限路由、队列及工程交付生产器；仍未建设适用于任意工程契约的通用生成平台。不同任务使用专用判据，不能因共用“Quality Gate”名称就继承别的任务证据。
+## 新生成任务的分层准入
+
+现有路由、APB 寄存器与组合任务域已经分别完成来源匹配准入，形成九份新实例的[跨域任务池](../environment/task_pool_v2.py)。公共机制在来源及适用域严格相同时可以复用；实例功能、变化的语义义务与输入仍须独立核对。
+
+| 层次 | 证据 |
+| --- | --- |
+| 工业资源角色 | [主动 APB Master 实际探针](../verification_components/apb_master_v1/README.md)等 |
+| 合法契约与材料 | 完整规格、参考、错误见证、必要义务及依赖清单；[路由生产](task-space-production.md) |
+| 实例工业对照 | 两种合法结构、适用功能错误拒绝、实际活动与覆盖、输入及工具链身份 |
+| 公共与领域运行资格 | SDK 交互、权限、预算、候选绑定、提交停止、公开与私有分离；各域运行适配独立验收 |
+| 来源匹配准入 | [路由](../environment/package_admission_v3.py)、[寄存器](../environment/register_admission_v1.py)、[组合](../environment/composed_admission_v1.py)分别校验所需证据 |
+
+工业控制银行不自行授予运行资格。不能因共享同一 VIP 或四动作接口就将单事务路由的判据继承给队列组合或寄存器设备。生成、选择及成本见[生产报告](task-space-production.md)，新域运行证据见[寄存器](register-family-runtime.md)与[组合任务](composed-runtime-calibration.md)。
+
+历史 24 个有限工程交付各自通过其适用验证器，当前入口由[追加 Registry](../tasks/artifact-registry-v4.json)关联；历史 11 个 X2P 身份的运行边界仍见[任务目录](task-catalog.md)。所有旧凭据必须保持与冻结源码相符。
+
+## 原始 X2P 的质量门禁机制
+
+下文保留 `environment.task_quality` 在原始 X2P 阶段的流程及证据边界。生成队列、路由与组合的特有义务另见[路由族](task-family-production.md)、[队列族](queue-family-production.md)、[组合契约](composed-task-production.md)。不同任务共用 Quality Gate 名称并不表示可以互相继承判定结果。
 
 ```mermaid
 flowchart LR

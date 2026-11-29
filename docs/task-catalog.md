@@ -8,7 +8,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v1/exchange-inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v1/exchange-inventory-v3.json)，它不是任务准入证书。
 
 ## 新契约生成与当前可运行池
 
@@ -84,19 +84,17 @@ python3 scripts/tasks.py rollout axil_to_apb4_queue_003 -- \
 
 [组合阶段研究库存](../experiments/composed-stage-v1/task-inventory.json)逐项区分任务来源、契约差异、准入证据和模型试次状态；三条新试次及候选回退见[研究报告](composed-environment-evaluation.md)。初版组合验证曾漏掉目标相关复位错误，当前使用验证器修订 2，旧证据仍保留供核查。
 
-## 不同形式的有限工程交付
+## 历史有限工程交付：24 个任务身份
 
-X2P 的 11 个任务身份保持不变。另有[有限交付 Registry](../tasks/artifact-registry.json)，列出 UART 8N1／8E1、mapping／timing 测试生成、回绕／饱和累加器修复，以及深度 2／3 Checker、两种优先级状态寄存器，以及 I²C 字节／组字交付，构成前十二个契约；此前阶段另加 RFFE、综合修复、深度 1／5 Checker 和 I²C 骨架起点，形成二十个任务身份；本轮再增加RW／W1C事件检查器，共二十二个。它们分别使用工业解码加周期模型、固定设计与 UVM Scoreboard、独立参考 Formality，以及事件队列模型、逐位真值表和 I²C 引脚／输出账目；不能沿用 X2P 的“提交 bridge.sv”假设。
+当前追加 Registry 为 [artifact-registry-v4.json](../tasks/artifact-registry-v4.json)，包括此前的 UART、I²C、RFFE、SWD、测试生成、累加器／状态寄存器修复、FIFO／寄存器 Checker、综合修复及结构预算任务。两个 I²C 补全起点与原任务共享功能契约。完整交付物、材料包入口及历史适用范围见[有限任务指南](tasks/README.md)。
 
-[有限任务使用指南](tasks/README.md)连接每个契约的 Spec、可修改材料及运行命令；[任务与研究说明](verification-resources-tasks.md)解释能力边界、正反对照、真实漏检与实际模型结果。`python3 -m environment.artifact_task list` 查询有效入口；`python3 -m verification_resources.production_v5` 提供有限生产、依赖检查和初始化。Registry 是当前证据入口，准入仍要求哈希严格匹配；任务创建时的元数据与历史结果不回填。
+```bash
+python3 -m environment.artifact_task.cli_v4 list
+```
 
-此前八份任务的准入与四条分层试次、一条独立反馈试次见[多验证资源阶段报告](task-production-stage-v3.md)。该阶段二十份有限包可严格核对依赖并初始化；[库存](../experiments/task-production-v3/task-inventory.json)分开记录工业准入和模型采样。旧 X2P 的历史准入不因此升级为当前源码准入。
+这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；九份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
 
-新增 [I²C byte／word 契约](tasks/i2c-write-sink.md)已完成 32 项工业准入、28 项接口检查和各一条实际模型试次。终局／保留分别为1／1和0／0；[研究报告](i2c-sink-evaluation.md)不把两条样本当作难度排名。
-
-## 新资源与新起点分别记录
-
-[多验证资源阶段](task-production-stage-v3.md)新增 RFFE 两个寄存器契约、两个综合修复契约、深度 1／5 Checker，以及两个 I²C 骨架补全起点。前六个改变功能或结构义务，后两个保留原 I²C 功能要求、改变初始工程材料；它们均通过各自工业门禁。该阶段 Registry 记录二十个有限任务身份，不能仅凭目录条目推断模型校准完成。生成、准入、运行机制验收和真实求解结果分别由报告链接证据。
+以下各阶段的数量属于当时的历史库存，并非当前总数。
 
 ## 寄存器检查器：独立事件判据的新交付形式
 

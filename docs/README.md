@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v1/exchange-inventory.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v1/exchange-inventory-v3.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 ## 先理解系统，再选择任务
 
@@ -22,6 +22,7 @@
 | --- | --- |
 | 怎样判定一个任务可以进入模型评测 | [任务质量门禁](task-quality-gate.md) |
 | 怎样从此前不存在的合法契约生产可运行任务 | [两轮生产、分层准入与成本](task-space-production.md)、[生成包实际求解](generated-task-calibration.md) |
+| 新资源角色如何进入任务池 | [APB 寄存器运行闭环](register-family-runtime.md)、[组合运行与失败分析](composed-runtime-calibration.md) |
 | 地址窗口变化会引入哪些验证义务 | [路由族生产](task-family-production.md)、[漏检与校准](router-family-evaluation.md)、[生成器入口](../task_families/router_v1/README.md) |
 | 容量变化怎样影响回绕与退休账目 | [队列族生产](queue-family-production.md)、[实际验收与模型研究](queue-family-evaluation.md)、[生成器入口](../task_families/queue_v1/README.md) |
 | 路由与排队组合会新增什么风险 | [组合契约与独立检查](composed-task-production.md)、[组合阶段研究](composed-environment-evaluation.md)、[新组合实例运行闭环](composed-runtime-calibration.md) |

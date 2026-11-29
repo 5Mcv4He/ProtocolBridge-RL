@@ -22,8 +22,9 @@
 | [I²C 字节／组字骨架补全](i2c-completion.md) | `i2c_sink.sv` | `i2c-completion` / `byte`、`word` |
 | [SWD有限读响应](../swd-read-evaluation.md) | `target.sv` | production_v7：`dp0-latched` |
 | [寄存器RW／W1C检查器](../register-checker-evaluation.md) | `checker.sv` | production_v6：`rw`、`w1c` |
+| [位计数结构预算](../bitfold-optimization-evaluation.md) | `bitfold.sv` | production_v8：`population-budget22` |
 
-[全项目任务目录](../task-catalog.md)包含另 11 个 X2P 契约；这里二十三个有限任务身份对应[追加 Registry（含原目录）](../../tasks/artifact-registry-v3.json)。其中两个 I²C 补全起点复用已有功能契约，不计作新增协议能力。指南放在冻结任务目录之外，不改变材料包的完整文件清单。
+[全项目任务目录](../task-catalog.md)另外包含 11 个历史 X2P 契约与九份新生成准入实例；本页只覆盖 24 个历史有限任务身份，对应[追加 Registry（含原目录）](../../tasks/artifact-registry-v4.json)。查询本页身份使用 `python3 -m environment.artifact_task.cli_v4 list`；新任务池见[任务目录](../task-catalog.md#新契约生成与当前可运行池)。其中两个 I²C 补全起点复用已有功能契约，不计作新增协议能力。指南放在冻结任务目录之外，不改变材料包的完整文件清单。
 
 ## Agent 能看到什么
 
@@ -57,7 +58,7 @@ python3 -m verification_resources.production_v5 reset .local/uart-package .local
 
 [多验证资源阶段](../task-production-stage-v3.md)新增八个任务身份并分别完成工业门禁。运行器修订 10／Session 4 对反馈类别与奖励一致性采用保守过滤，并记录综合错误类别；历史运行器不变。实际机制验收、材料化与新模型校准状态以该报告为准。
 
-最新 [多资源分层校准](../task-production-stage-v3.md)新增四条主试次和一条独立反馈版本试次：两条终局成功、两条未编辑失败提交、后续一条未提交。按任务与条件分别阅读，不将全部任务入口视为已经得到稳定难度校准。
+当时的[多资源分层校准](../task-production-stage-v3.md)新增四条主试次和一条独立反馈版本试次：两条终局成功、两条未编辑失败提交、后续一条未提交。按任务与条件分别阅读，不将全部任务入口视为已经得到稳定难度校准。
 
 ## 寄存器事件检查器
 
@@ -69,4 +70,4 @@ python3 -m verification_resources.production_v5 reset .local/uart-package .local
 
 ## 功能保持与结构预算
 
-[结构优化任务](../bitfold-optimization-evaluation.md)以功能正确但超额的位计数实现为起点。[复现入口](../../experiments/bitfold-optimization-v1/README.md)使用cli_v4、production_v8与run_v6；当前有限身份为24个。测量只在完整功能通过后反馈，不改变此前任务条件。
+[结构优化任务](../bitfold-optimization-evaluation.md)以功能正确但超额的位计数实现为起点。[复现入口](../../experiments/bitfold-optimization-v1/README.md)使用cli_v4、production_v8与run_v6；该阶段有限身份为24个。测量只在完整功能通过后反馈，不改变此前任务条件。

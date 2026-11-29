@@ -21,6 +21,10 @@ SVG 内含系统深色偏好样式，不支持时仍可使用浅色画布；不�
 
 [verification-bases.svg](verification-bases.svg)表达三类有限工程交付在提交冻结后的不同判据：UART 的工业解码与周期模型、激励任务的合法／错误设计区分、RTL 修复的独立参考等价。并排区域表示责任不同，不表示证明强度相同。对应[研究报告](../verification-resources-tasks.md)中的实际验收与限制；沿用蓝／绿／灰／琥珀的角色语义。
 
+## 当前整体架构
+
+[task-production-architecture.svg](task-production-architecture.svg) 表达当前有限生产系统的三个职责：工业资源与契约产生候选，实例工业对照及匹配运行资格共同形成任务池；Agent 受控求解并独立评分，数据策略反向指导生产。虚线反馈是研究选择，不是参数更新；在线采集与 RL Trainer 尚未接入。原 [project-architecture.svg](project-architecture.svg) 保留为早期单任务闭环图。
+
 ## 图形的适用范围
 
 整体架构中的 Task 使用“初始材料”，涵盖 RTL 和结构化激励。九动作工具图、桥接验证器图及 001–004 演进图仍以 X2P 为范围，不代表其他有限工程任务自动继承同一权限或 Scoreboard。首轮三类有限交付的差异由 verification-bases.svg 说明；奖励边界图表达公共控制原则，具体验收输入和分类仍由任务契约规定。
