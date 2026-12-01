@@ -5,3 +5,5 @@
 当前完成[共享寄存器构建对照](shared-register-build-v1/manifest.json)：两份契约、17 份正反对照，在相同源码和输入下比较独立与共享编译。结果支持受限成本优化的可行性，尚未授予新任务或运行准入。机制、实测成本和限制见[研究说明](../../docs/shared-register-build.md)。
 
 下一工作项是正式批量机制验收、新协议角色及跨域生产；本目录不把计划计为已交付成果。
+
+AHB 主动角色的[独立正反对照](ahb-master-role-v1/qualification.json)与[复现说明](../../verification_components/ahb_master_v1/README.md)验证了新的有限资源角色，尚未增加任务准入。

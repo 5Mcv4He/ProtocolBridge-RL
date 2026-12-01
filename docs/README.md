@@ -73,3 +73,5 @@
 [寄存器任务运行闭环](register-family-runtime.md)展示新 VIP 角色、设备语义判据与既有原生交互机制如何分别取得资格，并通过一条真实求解核查实际候选、反馈和成本。
 
 [共享寄存器构建研究](shared-register-build.md)比较相同源码与输入下的工业准入成本，区分构建复用与评分结果复用。
+
+新增资源资格：[AHB 主动 Master](../verification_components/ahb_master_v1/README.md)——自建对象、六笔真实事务与三个工程错误对照；不等同于完整转换任务准入。
