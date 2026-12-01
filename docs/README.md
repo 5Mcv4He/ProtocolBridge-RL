@@ -71,3 +71,5 @@
 [第四阶段综合报告](task-production-stage-v4.md)解释原生交付、专业判据与数据用途之间的关系；[结构优化研究](bitfold-optimization-evaluation.md)提供功能回归的具体例子。
 
 [寄存器任务运行闭环](register-family-runtime.md)展示新 VIP 角色、设备语义判据与既有原生交互机制如何分别取得资格，并通过一条真实求解核查实际候选、反馈和成本。
+
+[共享寄存器构建研究](shared-register-build.md)比较相同源码与输入下的工业准入成本，区分构建复用与评分结果复用。
