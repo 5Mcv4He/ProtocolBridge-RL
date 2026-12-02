@@ -9,14 +9,14 @@ import uvm_pkg::*;import svt_uvm_pkg::*;
 import svt_ahb_uvm_pkg::*;import svt_apb_uvm_pkg::*;
 class request_sequence extends svt_ahb_master_transaction_base_sequence;
  `uvm_object_utils(request_sequence)
- int limit=tb.N;
+ int limit=tb.N,start_index=0;
  function new(string name="request_sequence");super.new(name);endfunction
  task body();
   svt_ahb_master_transaction t;svt_configuration cfg_handle;
   bit wr;bit[31:0]a,v;int sz;
   super.body();set_response_queue_depth(tb.N+4);p_sequencer.get_cfg(cfg_handle);
   if(!$cast(cfg,cfg_handle)) `uvm_fatal("PB_INFRA","AHB configuration cast")
-  for(int i=0;i<limit;i++)begin
+  for(int i=start_index;i<limit;i++)begin
    wr=tb.ops[i];a=tb.addresses[i];v=tb.payloads[i]>>(8*(a%4));sz=tb.sizes[i];
    t=svt_ahb_master_transaction::type_id::create($sformatf("request_%0d",i));
    start_item(t);t.cfg=cfg;
@@ -27,7 +27,7 @@ class request_sequence extends svt_ahb_master_transaction_base_sequence;
    }) `uvm_fatal("PB_INFRA","Directed request randomization failed")
    finish_item(t);if(!tb.pipeline)get_response(rsp);
   end
-  if(tb.pipeline)repeat(limit)get_response(rsp);
+  if(tb.pipeline)repeat(limit-start_index)get_response(rsp);
  endtask
 endclass
 class responder extends svt_apb_slave_base_sequence;
@@ -94,20 +94,31 @@ class conversion_test extends uvm_test;
     seq.start(ahb.master[0].sequencer);
     begin
      if(tb.reset_phase==1)wait(tb.psel && !tb.penable);
-     else wait(tb.psel && tb.penable && !tb.pready);
+     else if(tb.reset_phase==2)wait(tb.psel && tb.penable && !tb.pready);
+     else wait(tb.apb_count==1 && tb.pending && tb.completed==0);
      @(negedge tb.clk);tb.rst_n=0;repeat(4)@(negedge tb.clk);tb.rst_n=1;
     end
    join
    repeat(6)@(posedge tb.clk);
-   if(tb.cancelled!=1 || tb.cancelled_apb!=0 || tb.cancelled_completions!=0)
-    `uvm_fatal("PB_INFRA","Reset scenario did not cancel exactly one uncompleted request")
+   if(tb.cancelled!=1 || tb.cancelled_apb!=(tb.reset_phase==3?1:0) || tb.cancelled_completions!=0)
+    `uvm_fatal("PB_INFRA","Reset scenario has wrong external completion or response retirement count")
    $display("PB_A2P_RESET cancelled=%0d stage=%0d",tb.cancelled,tb.reset_phase);
    response_seq.observed=0;tb.reset_exercise=0;
+   if(tb.reset_phase==3)begin
+    if(!tb.ops[0] || !tb.maps[0] || tb.errors[0] || tb.ops[1] || !tb.maps[1] || tb.errors[1] || tb.addresses[0]!=tb.addresses[1])
+     `uvm_fatal("PB_INFRA","Committed reset requires successful write followed by readback")
+    // Do not repeat the write: first post-reset read must observe its side effect.
+    tb.plan_start=1;tb.required_apb-=tb.maps[0];tb.required_errors-=tb.errors[0];
+   end
   end
-  seq=request_sequence::type_id::create("seq");seq.start(ahb.master[0].sequencer);
+  seq=request_sequence::type_id::create("seq");seq.start_index=tb.plan_start;seq.start(ahb.master[0].sequencer);
   repeat(8)@(posedge tb.clk);
-  if(tb.accepted!=tb.N || tb.completed!=tb.N || tb.pending || tb.apb_count!=tb.required_apb || response_seq.observed!=tb.required_apb || tb.error_count!=tb.required_errors)
+  if(tb.accepted!=tb.N-tb.plan_start || tb.completed!=tb.N-tb.plan_start || tb.pending || tb.apb_count!=tb.required_apb || response_seq.observed!=tb.required_apb || tb.error_count!=tb.required_errors)
    `uvm_fatal("PB_INFRA","Incomplete independent activity ledger or monitor observations")
+  if(tb.reset_phase==3)begin
+   if(tb.preserved_commit_read!=1)`uvm_fatal("PB_INFRA","Committed write was not read after reset")
+   $display("PB_A2P_COMMIT_RESET external=%0d retired=%0d preserved_reads=%0d",tb.cancelled_apb,tb.cancelled_completions,tb.preserved_commit_read);
+  end
   contrast_addresses=0;
   foreach(tb.response_seen[a])if(tb.response_seen[a]==4'b1111)contrast_addresses++;
   if(contrast_addresses<2)`uvm_fatal("PB_INFRA","Missing same-address read/write response contrast")
@@ -143,9 +154,10 @@ module tb;
  bit[3:0] response_seen[bit[31:0]];
  int pipeline=0,back_to_back=0;bit retired_this_edge;
  initial void'($value$plusargs("pipeline=%d",pipeline));
+ int plan_start=0,preserved_commit_read=0;
  int reset_phase=0,cancelled=0,cancelled_apb=0,cancelled_completions=0;
  bit reset_exercise=0;
- initial begin void'($value$plusargs("reset_phase=%d",reset_phase));if(reset_phase<0 || reset_phase>2)$fatal(1,"PB_INFRA invalid reset phase");end
+ initial begin void'($value$plusargs("reset_phase=%d",reset_phase));if(reset_phase<0 || reset_phase>3)$fatal(1,"PB_INFRA invalid reset phase");end
  bit pending=0,in_access=0;logic[71:0]saved;
  initial begin
   string file;int fd,n;
@@ -200,14 +212,15 @@ module tb;
     if(!ops[identity] && !errors[identity])for(int lane=0;lane<4;lane++)
      if(lane>=addresses[identity]%4 && lane<addresses[identity]%4+(1<<sizes[identity]) && hrdata[8*lane+:8]!==reads[identity][8*lane+:8])
       `uvm_error("PB_FUNCTION","AHB read data mismatch")
+    if(reset_phase==3 && identity==1 && !ops[identity] && !errors[identity])preserved_commit_read++;
     completed++;error_count+=errors[identity];pending=0;retired_this_edge=1;
    end
   end
   if(hreadyout && a.htrans_bus[1])begin
    if(retired_this_edge)back_to_back++;
-   if(pending || accepted>=N || a.haddr_bus!==addresses[accepted] || a.hwrite_bus!==ops[accepted][0] || a.hsize_bus!==sizes[accepted][2:0])
+   if(pending || accepted+plan_start>=N || a.haddr_bus!==addresses[accepted+plan_start] || a.hwrite_bus!==ops[accepted+plan_start][0] || a.hsize_bus!==sizes[accepted+plan_start][2:0])
     `uvm_fatal("PB_INFRA","AHB stimulus does not match independent plan")
-   identity=accepted;accepted++;pending=1;age=0;error_edges=0;apb_for_request=0;target_wait=reset_exercise?4:identity%3;
+   identity=accepted+plan_start;accepted++;pending=1;age=0;error_edges=0;apb_for_request=0;target_wait=reset_exercise?4:identity%3;
   end
  end
  initial begin repeat(8)@(negedge clk);rst_n=1;end

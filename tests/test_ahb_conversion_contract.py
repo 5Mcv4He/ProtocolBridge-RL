@@ -45,7 +45,7 @@ class ProductionTests(unittest.TestCase):
             m=generate(c,Path(tmp)/'task')
             self.assertNotIn(2,[x['fault'] for x in m['controls']])
             self.assertFalse(m['admitted'])
-            self.assertEqual(len(m['controls']),10)
+            self.assertEqual(len(m['controls']),11)
 
     def test_error_only_aperture_rejected(self):
         from task_families.ahb_to_apb_v1.contract import validate

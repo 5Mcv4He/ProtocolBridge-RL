@@ -30,3 +30,10 @@ class ConversionResults(unittest.TestCase):
         self.assertEqual(classify(broken,0,self.m,2),dict(status='ENV_ERROR',expected=False))
         self.assertFalse(classify(self.good+'PB_A2P_RESPONSE_IDENTITY addresses=2\n',0,self.m,0)['expected'])
         self.assertFalse(classify(self.good.replace('PB_A2P_RESPONSE_IDENTITY addresses=2\n',''),0,self.m,0)['expected'])
+
+    def test_reset_after_external_commit_requires_preserved_read_and_no_retirement(self):
+        log=self.good.replace('accepted=27 completed=27 apb=25 monitor=25','accepted=26 completed=26 apb=24 monitor=24')
+        log+='PB_A2P_RESET cancelled=1 stage=3\nPB_A2P_COMMIT_RESET external=1 retired=0 preserved_reads=1\n'
+        self.assertTrue(classify(log,0,self.m,0,3)['expected'])
+        for bad in (log.replace('preserved_reads=1','preserved_reads=0'),log.replace('retired=0','retired=1'),log.replace('external=1','external=0'),self.good+'PB_A2P_RESET cancelled=1 stage=3\n'):
+            self.assertFalse(classify(bad,0,self.m,0,3)['expected'])

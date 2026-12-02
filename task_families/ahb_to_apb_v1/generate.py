@@ -83,7 +83,7 @@ def generate(c, out):
     controls = []
     for name, reg, fault in [('reference_direct',False,0),('reference_registered',True,0),
                              ('address_identity',False,1),('lost_strobe',False,2),
-                             ('early_complete',False,3),('lost_error',False,4),('read_corruption',False,5),('inactive_lane_unknown',False,6),('reset_preserves_access',False,7),('drop_overlapping_request',False,8),('address_instead_of_response',False,10)]:
+                             ('early_complete',False,3),('lost_error',False,4),('read_corruption',False,5),('inactive_lane_unknown',False,6),('reset_preserves_access',False,7),('drop_overlapping_request',False,8),('address_instead_of_response',False,10),('reissue_committed_on_reset',False,11)]:
         # Full strobes are legal for a word-only contract; do not count an equivalent mutation.
         if fault in (2,6) and c['transfer_bytes'] == [4]:
             continue
@@ -99,7 +99,7 @@ def generate(c, out):
     tb = (HERE / 'tb.sv.in').read_text().replace('@COUNT@', str(len(rows)))
     (out / 'tb.sv').write_text(tb)
     files = {str(p.relative_to(out)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.rglob('*')) if p.is_file()}
-    manifest = dict(schema='ahb-apb-candidate-v2', task_id=c['task_id'], admitted=False,
+    manifest = dict(schema='ahb-apb-candidate-v3', task_id=c['task_id'], admitted=False,
                     producer_files={name:hashlib.sha256((HERE/name).read_bytes()).hexdigest() for name in PRODUCER_FILES},
                     controls=controls, requests=len(rows), apb_transfers=sum(r['apb'] for r in rows),
                     errors=sum(r['error'] for r in rows), files=files)
