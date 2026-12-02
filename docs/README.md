@@ -23,7 +23,7 @@
 | 怎样判定一个任务可以进入模型评测 | [任务质量门禁](task-quality-gate.md) |
 | 怎样从此前不存在的合法契约生产可运行任务 | [两轮生产、分层准入与成本](task-space-production.md)、[生成包实际求解](generated-task-calibration.md) |
 | 新资源角色如何进入任务池 | [APB 寄存器运行闭环](register-family-runtime.md)、[组合运行与失败分析](composed-runtime-calibration.md) |
-| 新协议关系怎样增加转换义务 | [AHB→APB 候选生产与独立检查](ahb-conversion-production.md)、[AHB 主动角色资格](../verification_components/ahb_master_v1/README.md) |
+| 新协议关系怎样增加转换义务 | [AHB→APB 候选生产与独立检查](ahb-conversion-production.md)、[任意候选评分与审计](ahb-independent-grading.md)、[AHB 主动角色资格](../verification_components/ahb_master_v1/README.md) |
 | 如何降低工业构建成本且保留检查 | [相同源码与输入的共享构建对照](shared-register-build.md) |
 | 地址窗口变化会引入哪些验证义务 | [路由族生产](task-family-production.md)、[漏检与校准](router-family-evaluation.md)、[生成器入口](../task_families/router_v1/README.md) |
 | 容量变化怎样影响回绕与退休账目 | [队列族生产](queue-family-production.md)、[实际验收与模型研究](queue-family-evaluation.md)、[生成器入口](../task_families/queue_v1/README.md) |
