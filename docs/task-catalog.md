@@ -10,6 +10,8 @@
 
 这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v1/exchange-inventory-v3.json)，它不是任务准入证书。
 
+另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现响应／地址相关漏检，需修订验证后再评估完整运行准入。它们不属于下列已准入任务，也没有模型难度测量。
+
 ## 新契约生成与当前可运行池
 
 新生产研究另外生成两轮各 20 份地址契约。当前五份实例有修订后来源匹配准入：`batcha`、`batche`、`roundwordn`、`roundworda`、`roundwordq`（完整身份均为 `x2p_router_<名称>_v1`）。其余候选与历史通过版本分别记录，不自动计为当前可运行任务。[生产报告](task-space-production.md)给出工程差异、拒绝原因与实际成本；[工业证据](../experiments/task-space-v1/production/word-controls-v1/manifest.json)不能被材料生成结果代替。

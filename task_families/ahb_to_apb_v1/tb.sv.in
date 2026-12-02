@@ -1,0 +1,210 @@
+// Project-owned integration and independent interface checks.
+`timescale 1ns/1ps
+`include "uvm_macros.svh"
+`include "svt_ahb.uvm.pkg"
+`include "svt_apb.uvm.pkg"
+`include "svt_ahb_if.svi"
+`include "svt_apb_if.svi"
+import uvm_pkg::*;import svt_uvm_pkg::*;
+import svt_ahb_uvm_pkg::*;import svt_apb_uvm_pkg::*;
+class request_sequence extends svt_ahb_master_transaction_base_sequence;
+ `uvm_object_utils(request_sequence)
+ int limit=tb.N;
+ function new(string name="request_sequence");super.new(name);endfunction
+ task body();
+  svt_ahb_master_transaction t;svt_configuration cfg_handle;
+  bit wr;bit[31:0]a,v;int sz;
+  super.body();set_response_queue_depth(tb.N+4);p_sequencer.get_cfg(cfg_handle);
+  if(!$cast(cfg,cfg_handle)) `uvm_fatal("PB_INFRA","AHB configuration cast")
+  for(int i=0;i<limit;i++)begin
+   wr=tb.ops[i];a=tb.addresses[i];v=tb.payloads[i]>>(8*(a%4));sz=tb.sizes[i];
+   t=svt_ahb_master_transaction::type_id::create($sformatf("request_%0d",i));
+   start_item(t);t.cfg=cfg;
+   if(!t.randomize() with {
+    xact_type==(wr?svt_ahb_transaction::WRITE:svt_ahb_transaction::READ);
+    lock==0;addr==a;burst_type==svt_ahb_transaction::SINGLE;int'(burst_size)==sz;
+    foreach(data[j])data[j]==v;
+   }) `uvm_fatal("PB_INFRA","Directed request randomization failed")
+   finish_item(t);if(!tb.pipeline)get_response(rsp);
+  end
+  if(tb.pipeline)repeat(limit)get_response(rsp);
+ endtask
+endclass
+class responder extends svt_apb_slave_base_sequence;
+ `uvm_object_utils(responder)
+ bit[31:0]mem[bit[31:0]];int observed=0;
+ function new(string name="responder");super.new(name);endfunction
+ task body();
+  super.body();
+  forever begin
+   p_sequencer.response_request_port.peek(req);if(req.cfg==null)req.cfg=cfg;
+   req.num_wait_cycles=tb.target_wait;req.pslverr_enable=req.address==@ERROR_ADDRESS@;
+   if(req.xact_type==svt_apb_transaction::READ)req.data=mem.exists(req.address)?mem[req.address]:0;
+   start_item(req);finish_item(req);if(!tb.rst_n)wait(tb.rst_n);
+  end
+ endtask
+endclass
+class target_memory extends uvm_subscriber#(svt_apb_transaction);
+ `uvm_component_utils(target_memory)
+ responder seq;
+ function new(string n,uvm_component p);super.new(n,p);endfunction
+ function void write(svt_apb_transaction t);
+  bit[31:0]old;
+  if(!tb.rst_n)return;
+  seq.observed++;
+  if(t.xact_type==svt_apb_transaction::WRITE && !t.pslverr_enable)begin
+   old=seq.mem.exists(t.address)?seq.mem[t.address]:0;
+   for(int lane=0;lane<4;lane++)if(t.pstrb[lane])old[8*lane+:8]=t.data[8*lane+:8];
+   seq.mem[t.address]=old;
+  end
+ endfunction
+endclass
+class conversion_test extends uvm_test;
+ `uvm_component_utils(conversion_test)
+ svt_ahb_system_env ahb;svt_apb_system_env apb;responder response_seq;target_memory memory;
+ function new(string n,uvm_component p);super.new(n,p);endfunction
+ function void build_phase(uvm_phase phase);
+  svt_ahb_system_configuration ac;svt_apb_system_configuration pc;
+  super.build_phase(phase);
+  ac=new("ac");ac.num_masters=1;ac.num_slaves=1;ac.create_sub_cfgs(1,1);ac.ahb_lite=1;
+  ac.master_cfg[0].is_active=1;ac.slave_cfg[0].is_active=0;
+  ac.master_cfg[0].data_width=32;ac.slave_cfg[0].data_width=32;
+  ac.master_cfg[0].enable_xml_gen=0;ac.slave_cfg[0].enable_xml_gen=0;ac.set_addr_range(0,0,32'hffffffff);
+  uvm_config_db#(svt_ahb_system_configuration)::set(this,"ahb","cfg",ac);
+  ahb=svt_ahb_system_env::type_id::create("ahb",this);
+  pc=new("pc");pc.paddr_width=svt_apb_system_configuration::PADDR_WIDTH_32;
+  pc.pdata_width=svt_apb_system_configuration::PDATA_WIDTH_32;pc.apb4_enable=1;pc.create_sub_cfgs(1);
+  pc.is_active=0;pc.slave_cfg[0].is_active=1;pc.enable_xml_gen=0;pc.slave_cfg[0].enable_xml_gen=0;
+  pc.protocol_checks_coverage_enable=1;pc.slave_cfg[0].protocol_checks_coverage_enable=1;
+  uvm_config_db#(svt_apb_system_configuration)::set(this,"apb","cfg",pc);
+  apb=svt_apb_system_env::type_id::create("apb",this);
+  response_seq=responder::type_id::create("response_seq");memory=target_memory::type_id::create("memory",this);memory.seq=response_seq;
+ endfunction
+ function void connect_phase(uvm_phase phase);
+  super.connect_phase(phase);apb.slave[0].monitor.item_observed_port.connect(memory.analysis_export);
+ endfunction
+ task run_phase(uvm_phase phase);
+  request_sequence seq;
+  phase.raise_objection(this);wait(tb.rst_n);repeat(4)@(posedge tb.clk);
+  fork response_seq.start(apb.slave[0].sequencer);join_none
+  if(tb.reset_phase)begin
+   seq=request_sequence::type_id::create("cancelled_request");seq.limit=1;
+   tb.reset_exercise=1;
+   fork
+    seq.start(ahb.master[0].sequencer);
+    begin
+     if(tb.reset_phase==1)wait(tb.psel && !tb.penable);
+     else wait(tb.psel && tb.penable && !tb.pready);
+     @(negedge tb.clk);tb.rst_n=0;repeat(4)@(negedge tb.clk);tb.rst_n=1;
+    end
+   join
+   repeat(6)@(posedge tb.clk);
+   if(tb.cancelled!=1 || tb.cancelled_apb!=0 || tb.cancelled_completions!=0)
+    `uvm_fatal("PB_INFRA","Reset scenario did not cancel exactly one uncompleted request")
+   $display("PB_A2P_RESET cancelled=%0d stage=%0d",tb.cancelled,tb.reset_phase);
+   response_seq.observed=0;tb.reset_exercise=0;
+  end
+  seq=request_sequence::type_id::create("seq");seq.start(ahb.master[0].sequencer);
+  repeat(8)@(posedge tb.clk);
+  if(tb.accepted!=tb.N || tb.completed!=tb.N || tb.pending || tb.apb_count!=tb.required_apb || response_seq.observed!=tb.required_apb || tb.error_count!=tb.required_errors)
+   `uvm_fatal("PB_INFRA","Incomplete independent activity ledger or monitor observations")
+  $display("PB_A2P_OVERLAP observed=%0d requested=%0d",tb.back_to_back,tb.pipeline);
+  if(tb.pipeline && tb.back_to_back==0)`uvm_fatal("PB_INFRA","Pipelined stimulus did not exercise overlapping phases")
+  $display("PB_A2P_DONE accepted=%0d completed=%0d apb=%0d monitor=%0d errors=%0d waits=%0d",tb.accepted,tb.completed,tb.apb_count,response_seq.observed,tb.error_count,tb.wait_count);
+  phase.drop_objection(this);
+ endtask
+endclass
+module tb;
+ localparam int N=@COUNT@;
+ logic clk=0,rst_n=0;always #5 clk=~clk;
+ svt_ahb_if a();svt_apb_if p();
+ wire hreadyout,hresp,psel,penable,pwrite,pready,pslverr;
+ wire[31:0]hrdata,paddr,pwdata,prdata;wire[3:0]pstrb;wire[2:0]pprot;
+ assign a.hclk=clk;assign a.hresetn=rst_n;
+ assign a.haddr_bus=a.master_if[0].haddr;assign a.hburst_bus=a.master_if[0].hburst;
+ assign a.hsize_bus=a.master_if[0].hsize;assign a.htrans_bus=a.master_if[0].htrans;
+ assign a.hprot_bus=a.master_if[0].hprot;assign a.hwrite_bus=a.master_if[0].hwrite;
+ assign a.hwdata_bus=a.master_if[0].hwdata;assign a.hmaster_bus=0;assign a.hmastlock_bus=a.master_if[0].hlock;
+ assign a.master_if[0].hgrant=1;assign a.slave_if[0].hsel=1;
+ assign a.hready_bus=hreadyout;assign a.hresp_bus=hresp;assign a.hrdata_bus=hrdata;
+ assign a.slave_if[0].hready=hreadyout;assign a.slave_if[0].hresp=hresp;assign a.slave_if[0].hrdata=hrdata;
+ assign p.pclk=clk;assign p.presetn=rst_n;assign p.psel=psel;assign p.penable=penable;
+ assign p.paddr=paddr;assign p.pwrite=pwrite;assign p.pwdata=pwdata;assign p.pstrb=pstrb;assign p.pprot=pprot;
+ assign pready=p.pready[0];assign pslverr=psel&&penable&&pready?p.pslverr[0]:1;
+ assign prdata=psel&&penable&&pready?p.prdata[0]:~p.prdata[0];
+ bridge dut(.clk(clk),.rst_n(rst_n),.hsel(1'b1),.htrans(a.htrans_bus),.haddr(a.haddr_bus),.hwrite(a.hwrite_bus),.hsize(a.hsize_bus),.hwdata(a.hwdata_bus[31:0]),.*);
+ int ops[N],sizes[N],maps[N],errors[N];logic[31:0]addresses[N],payloads[N],locals[N],reads[N];logic[3:0]strobes[N];
+ int accepted=0,completed=0,apb_count=0,error_count=0,wait_count=0,required_apb=0,required_errors=0,target_wait=0;
+ int identity=-1,age=0,error_edges=0,apb_for_request=0,access_waits=0;
+ int pipeline=0,back_to_back=0;bit retired_this_edge;
+ initial void'($value$plusargs("pipeline=%d",pipeline));
+ int reset_phase=0,cancelled=0,cancelled_apb=0,cancelled_completions=0;
+ bit reset_exercise=0;
+ initial begin void'($value$plusargs("reset_phase=%d",reset_phase));if(reset_phase<0 || reset_phase>2)$fatal(1,"PB_INFRA invalid reset phase");end
+ bit pending=0,in_access=0;logic[71:0]saved;
+ initial begin
+  string file;int fd,n;
+  if(!$value$plusargs("vectors=%s",file))`uvm_fatal("PB_INFRA","Missing vectors")
+  fd=$fopen(file,"r");if(!fd)`uvm_fatal("PB_INFRA","Cannot read vectors")
+  for(int i=0;i<N;i++)begin
+   n=$fscanf(fd,"%d %h %d %h %d %h %h %d %h\n",ops[i],addresses[i],sizes[i],payloads[i],maps[i],locals[i],strobes[i],errors[i],reads[i]);
+   if(n!=9)`uvm_fatal("PB_INFRA","Malformed vectors")
+   required_apb+=maps[i];required_errors+=errors[i];
+  end
+  $fclose(fd);
+ end
+ always @(posedge clk)if(!rst_n)begin
+  if(pending)begin cancelled++;cancelled_apb+=apb_for_request;cancelled_completions+=completed;end
+  back_to_back=0;pending=0;in_access=0;accepted=0;completed=0;apb_count=0;error_count=0;wait_count=0;
+  age=0;error_edges=0;apb_for_request=0;access_waits=0;
+  #1;if(psel || penable || hresp || !hreadyout)`uvm_error("PB_TIMING","Reset failed to cancel interface state")
+ end else begin
+  retired_this_edge=0;
+  // Validate generated stimulus before attributing a downstream mismatch to RTL.
+  if(pending && ops[identity])for(int lane=0;lane<4;lane++)
+   if(strobes[identity][lane] && a.hwdata_bus[8*lane+:8]!==payloads[identity][8*lane+:8])
+    `uvm_fatal("PB_INFRA","Actual AHB write lane differs from independent plan")
+  if(psel && !penable)begin
+   if(!pending || !maps[identity] || in_access || apb_for_request)`uvm_error("PB_FUNCTION","Unexpected or duplicate APB Setup")
+   if(paddr!==locals[identity] || pwrite!==ops[identity][0] || pstrb!==strobes[identity] || pprot!==0)
+    `uvm_error("PB_FUNCTION",$sformatf("APB mapping mismatch id=%0d addr=%h/%h write=%b/%b strobe=%h/%h",identity,paddr,locals[identity],pwrite,ops[identity][0],pstrb,strobes[identity]))
+   if(pwrite)for(int lane=0;lane<4;lane++)if(strobes[identity][lane] && pwdata[8*lane+:8]!==payloads[identity][8*lane+:8])
+    `uvm_error("PB_FUNCTION",$sformatf("APB payload mismatch id=%0d lane=%0d actual=%h expected=%h",identity,lane,pwdata,payloads[identity]))
+   in_access=1;access_waits=0;saved={paddr,pwrite,pwdata,pstrb,pprot};
+  end else if(in_access)begin
+   if(!psel || !penable || {paddr,pwrite,pwdata,pstrb,pprot}!==saved)`uvm_error("PB_TIMING","APB access continuity or stability")
+   if(pready)begin
+    if(access_waits!=target_wait)`uvm_fatal("PB_INFRA","APB VIP wait setting differs from actual activity")
+    apb_count++;apb_for_request++;in_access=0;
+   end else begin access_waits++;wait_count++;end
+  end else if(penable)`uvm_error("PB_TIMING","APB Access without Setup")
+  if(pending)begin
+   age++;if(age>32)`uvm_error("PB_TIMING","AHB completion bound exceeded")
+   if(hresp)begin
+    error_edges++;
+    if(!errors[identity] || error_edges>2 || (error_edges==1 && hreadyout) || (error_edges==2 && !hreadyout))
+     `uvm_error("PB_TIMING","AHB ERROR is not exactly two cycles")
+   end else if(error_edges)`uvm_error("PB_TIMING","Interrupted ERROR response")
+   if(hreadyout)begin
+    if(hresp!==errors[identity][0] || (errors[identity] && error_edges!=2))`uvm_error("PB_FUNCTION","Wrong AHB response")
+    if(apb_for_request!=maps[identity])`uvm_error("PB_FUNCTION","Wrong number of APB completions before AHB response")
+    if(!ops[identity] && !errors[identity])for(int lane=0;lane<4;lane++)
+     if(lane>=addresses[identity]%4 && lane<addresses[identity]%4+(1<<sizes[identity]) && hrdata[8*lane+:8]!==reads[identity][8*lane+:8])
+      `uvm_error("PB_FUNCTION","AHB read data mismatch")
+    completed++;error_count+=errors[identity];pending=0;retired_this_edge=1;
+   end
+  end
+  if(hreadyout && a.htrans_bus[1])begin
+   if(retired_this_edge)back_to_back++;
+   if(pending || accepted>=N || a.haddr_bus!==addresses[accepted] || a.hwrite_bus!==ops[accepted][0] || a.hsize_bus!==sizes[accepted][2:0])
+    `uvm_fatal("PB_INFRA","AHB stimulus does not match independent plan")
+   identity=accepted;accepted++;pending=1;age=0;error_edges=0;apb_for_request=0;target_wait=reset_exercise?4:identity%3;
+  end
+ end
+ initial begin repeat(8)@(negedge clk);rst_n=1;end
+ initial begin repeat(10000)@(posedge clk);$display("PB_A2P_TIMEOUT");$finish;end
+ initial begin
+  uvm_config_db#(svt_ahb_vif)::set(null,"uvm_test_top.ahb","vif",a);
+  uvm_config_db#(svt_apb_vif)::set(null,"uvm_test_top.apb","vif",p);run_test("conversion_test");
+ end
+endmodule

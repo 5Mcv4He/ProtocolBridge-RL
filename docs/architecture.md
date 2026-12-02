@@ -11,6 +11,7 @@
 | 系统环节 | 当前实现与入口 |
 | --- | --- |
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v1/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |
+| 尚未准入的新域候选 | [AHB→APB 生成与工业对照](ahb-conversion-production.md)；与终局评分及任务池权限分开，尚无 Agent 运行入口 |
 | 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照 |
 | 当前生成域任务池 | [task_pool_v2](../environment/task_pool_v2.py)，读取明确的准入／配置索引；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
