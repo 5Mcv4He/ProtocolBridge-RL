@@ -2,7 +2,7 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-目前 AHB→APB 与 APB 寄存器两个工程域已经通过**同一个原生工具消费入口**完成实际机制验收。入口按经过资格验证的工程域选择适配器，不按 Task ID 编写执行分支。当前来源匹配的任务池有 **11 份实例**；其中这两个域的四份实例可由新入口消费，其他七份仍使用其明确冻结的历史入口。这里新增的是可执行接口与资格证据，**尚没有新增模型能力测量**。
+目前 AHB→APB 与 APB 寄存器两个工程域已经通过**同一个原生工具消费入口**完成实际机制验收。入口按经过资格验证的工程域选择适配器，不按 Task ID 编写执行分支。当前来源匹配的任务池有 **11 份实例**；其中这两个域的四份实例可由新入口消费，其他七份仍使用其明确冻结的历史入口。这是本次机制验收时的口径。随后[三条真实模型试次与质量挑战](material-calibration-quality.md)已完成：寄存器评分出现合法结构误拒绝，当前 v4 查询保留十一份匹配记录、仅九份可运行。下文机制证据保持原样，不作为暂停解除凭据。
 
 ## 共享生命周期，保留专业判断
 
@@ -39,15 +39,15 @@
 
 ```bash
 # 仅返回来源匹配、资格完整的条目；不启动 EDA 或模型。
-python3 -m environment.task_pool_v3 .local/pool-v3.json
+python3 -m environment.task_pool_v4 .local/pool-v3.json
 
 # 选择已准入身份，冻结公开、终局、保留输入及求解条件。
-python3 -m environment.task_consumer_v1 prepare \
+python3 -m environment.task_consumer_v2 prepare \
   .local/pool-v3.json TASK_ID .local/role-input-plan.json \
   .local/episode-plan.json trial-001
 
 # 新工作区和模型会话；凭据通过已有私有环境提供。
-python3 -m environment.task_consumer_v1 run \
+python3 -m environment.task_consumer_v2 run \
   .local/episode-plan.json .local/episode-001
 ```
 
@@ -55,4 +55,4 @@ python3 -m environment.task_consumer_v1 run \
 
 当前隔离有实际启动探针：独立工作目录、受限文件权限、无额外工具、宿主工程与可信评分文件不可见。固定 UID 与网络命名空间仍共享，不能声称已完成全面对抗式 OS 隔离。当前共用入口也不包含旧九动作实验环境，不改变其历史条件。
 
-下一步将用预声明的小批真实模型试次检查这一消费方式的完整交付，再补充对应轨迹交换。两域共享执行成功支持接口复用，不证明任意工程域无需专用判据，也不证明训练收益。
+后续已完成预声明三条真实模型试次与 v13 交换；[实际结果及质量暂停](material-calibration-quality.md)单独说明。两域共享执行成功支持接口复用，不证明任意工程域无需专用判据，也不证明训练收益。

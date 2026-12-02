@@ -10,11 +10,13 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 两轮各 20 份新地址契约；另有寄存器与组合任务生成域 |
-| 新准入任务池 | 11 份来源匹配实例：5 路由、2 APB 寄存器、2 路由／队列组合、2 AHB→APB |
+| 新准入任务池 | 11 份来源匹配记录；当前 9 份可运行，2 份寄存器因评分质量问题暂停 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
-| 数据交付 | 147 条研究记录、106 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v12 |
+| 数据交付 | 150 条研究记录、109 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v13 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[生成与准入证据](docs/task-space-production.md)和[当前交换库存](experiments/task-space-v1/exchange-inventory-v3.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[生成与准入证据](docs/task-space-production.md)和[当前交换库存](experiments/task-space-v2/exchange-inventory-v4.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+
+新增三条已审查轨迹中的一条保留原始零奖励，但因[同步复位评分误拒绝](docs/material-calibration-quality.md)暂停训练用途判断；轨迹审计通过不等于奖励依据可靠。
 
 **当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计；任意协议关系或拓扑的组合生成、规模化在线训练采集、参数更新及训练收益评估尚未实现。
 
@@ -166,7 +168,7 @@ mixed 与 status 两份实例均完成各自正反对照和运行准入，其中
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池只查询已具备匹配凭据的十一份新实例，不把未验收候选视为可运行任务。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v3.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：十一份来源匹配记录中，九份可运行、两份寄存器因同步复位观察误拒绝暂停。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v4.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -246,14 +248,14 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 | 已有实际证据 | 尚待验证或扩展 |
 | :--- | :--- |
-| 四个新有限生成域，40 份地址候选及十一份来源匹配新任务池 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
-| [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md) | 新入口的真实模型校准与更广域挑战 |
+| 四个新有限生成域、40 份地址候选；十一份匹配记录中九份当前可运行 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
+| [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md)、[三条真实试次及复位质量挑战](docs/material-calibration-quality.md) | 寄存器新评分版本重新准入、更广域挑战 |
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[17 份控制的跨实例构建配对](docs/shared-register-build.md) | 更广构建复用资格、规模化吞吐与更低边际准入成本 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
-| 147 条研究记录、106 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
+| 150 条研究记录、109 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
 
-目前的关键瓶颈在实际工业准入与新任务域接入，不仅是生成材料速度。任务池查询已覆盖四个生成域；AHB 转换与寄存器共用消费入口已完成真实机制验收，历史导出覆盖三个域。仍有各域专用评分适配及审计路径；没有任意契约的通用生成或统一训练器。有限仿真、正反对照和独立参考不能证明所有可能输入均正确。
+目前的关键瓶颈在实际工业准入与新任务域接入，不仅是生成材料速度。任务池查询覆盖四个生成域；AHB 转换与寄存器的共用消费入口已完成真实机制验收及三条模型试次，统一导出支持四个域。寄存器新采样因独立质量挑战确认的问题暂停。仍有各域专用评分适配及审计路径；没有任意契约的通用生成或统一训练器。有限仿真、正反对照和独立参考不能证明所有可能输入均正确。
 
 现有黑盒 API 轨迹缺少 Token IDs、行为策略 log probability 和精确权重版本，不是无损 on-policy 优化器输入。公开代码也可能被模型预训练接触，运行时文件隔离不等于长期未见测试。下一阶段重点是扩大实际合格资源与生产域、降低准入成本，并依据真实模型行为选择值得继续采样的任务。
 
@@ -289,13 +291,13 @@ python3 -m environment.check_baseline
 python3 -m unittest discover -s tests -v
 ```
 
-另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的十一份跨域准入实例需要匹配的可信本地任务包、准入与配置索引：
+另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的跨域实例需要匹配的可信本地任务包、准入与配置索引；当前质量审查另行限制可采样范围：
 
 ```bash
-python3 -m environment.task_pool_v3 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v4 PRIVATE_POOL_INDEX.json
 ```
 
-此入口重新核对准入与来源，不从公开摘要直接授予运行资格。新实例的批量生成、工业验证及模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器运行指南](docs/register-family-runtime.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
+此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。新消费入口见[使用说明](docs/material-calibration-quality.md#来源匹配与当前可用性是两层判断)。新实例的批量生成、工业验证及模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器运行指南](docs/register-family-runtime.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
 
 <details>
 <summary><strong>复现原始 Task003 的 reset / test / submit / quality / rollout</strong></summary>
