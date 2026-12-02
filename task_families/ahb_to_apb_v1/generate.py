@@ -21,7 +21,8 @@ def reference(c, registered=False, fault=0):
 def vectors(c):
     """Independent byte-store oracle; APB target uses a separate word-store model.
 
-The last aligned aperture word is an error target and must not update storage.
+Response injection is independent of address; each endpoint receives successful
+and failed reads and writes. Failed writes must not update storage.
 The directed sequence is deterministic; later random inputs are additional tests.
 """
     base, size = c['base'], c['size']
@@ -44,11 +45,19 @@ The directed sequence is deterministic; later random inputs are additional tests
     if base + size < 2**32:
         requests += [(True, base + size, 4, 0xbad00bad)]
     requests += [(False, base, 4, 0), (True, base, 4, 0x71d12fab), (False, base, 4, 0)]
+    requests = [r + (False,) for r in requests]
+    # Same address/direction can succeed or fail. A fixed-address ERROR decoder
+    # must not satisfy the response contract, including at either aperture end.
+    for off in (0, size - 4):
+        requests += [(True, base + off, 4, 0x19a6d47b, False),
+                     (True, base + off, 4, 0xe6592b84, True),
+                     (False, base + off, 4, 0, False),
+                     (False, base + off, 4, 0, True)]
     memory = {}
     rows = []
-    for wr, addr, n, data in requests:
+    for wr, addr, n, data, injected_error in requests:
         m = map_request(c, addr, n, wr, data)
-        error = not m['apb'] or m['address'] == size - 4
+        error = not m['apb'] or injected_error
         word = (addr - base) // 4 * 4
         if m['apb'] and not error and wr:
             for i in range(n):
@@ -74,7 +83,7 @@ def generate(c, out):
     controls = []
     for name, reg, fault in [('reference_direct',False,0),('reference_registered',True,0),
                              ('address_identity',False,1),('lost_strobe',False,2),
-                             ('early_complete',False,3),('lost_error',False,4),('read_corruption',False,5),('inactive_lane_unknown',False,6),('reset_preserves_access',False,7),('drop_overlapping_request',False,8)]:
+                             ('early_complete',False,3),('lost_error',False,4),('read_corruption',False,5),('inactive_lane_unknown',False,6),('reset_preserves_access',False,7),('drop_overlapping_request',False,8),('address_instead_of_response',False,10)]:
         # Full strobes are legal for a word-only contract; do not count an equivalent mutation.
         if fault in (2,6) and c['transfer_bytes'] == [4]:
             continue
@@ -87,10 +96,10 @@ def generate(c, out):
     (out / 'controls/initial_template.sv').write_text(template)
     controls.append(dict(name='initial_template',positive=False,fault=9,path='controls/initial_template.sv'))
     (out / 'spec.md').write_text(spec(c))
-    tb = (HERE / 'tb.sv.in').read_text().replace('@COUNT@', str(len(rows))).replace('@ERROR_ADDRESS@', str(c['size']-4))
+    tb = (HERE / 'tb.sv.in').read_text().replace('@COUNT@', str(len(rows)))
     (out / 'tb.sv').write_text(tb)
     files = {str(p.relative_to(out)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.rglob('*')) if p.is_file()}
-    manifest = dict(schema='ahb-apb-candidate-v1', task_id=c['task_id'], admitted=False,
+    manifest = dict(schema='ahb-apb-candidate-v2', task_id=c['task_id'], admitted=False,
                     producer_files={name:hashlib.sha256((HERE/name).read_bytes()).hexdigest() for name in PRODUCER_FILES},
                     controls=controls, requests=len(rows), apb_transfers=sum(r['apb'] for r in rows),
                     errors=sum(r['error'] for r in rows), files=files)

@@ -13,13 +13,13 @@ def sha(p):
 def materialize(package, out):
     package, out = Path(package), Path(out)
     m = json.loads((package/'manifest.json').read_text())
-    if m.get('schema')!='ahb-apb-candidate-v1':raise ValueError('Unknown package schema')
+    if m.get('schema')!='ahb-apb-candidate-v2':raise ValueError('Unknown package schema')
     if m.get('producer_files')!={name:sha(HERE/name) for name in PRODUCER_FILES}:
         raise ValueError('Incomplete or changed producer dependencies')
     c=validate(json.loads((package/'contract.json').read_text()))
     if m['task_id']!=c['task_id']:raise ValueError('Contract identity mismatch')
     required={'contract.json','obligations.json','vectors.txt','spec.md','tb.sv','workspace/bridge.sv'}
-    allowed={0:('reference_direct','reference_registered'),1:('address_identity',),2:('lost_strobe',),3:('early_complete',),4:('lost_error',),5:('read_corruption',),6:('inactive_lane_unknown',),7:('reset_preserves_access',),8:('drop_overlapping_request',),9:('initial_template',)}
+    allowed={0:('reference_direct','reference_registered'),1:('address_identity',),2:('lost_strobe',),3:('early_complete',),4:('lost_error',),5:('read_corruption',),6:('inactive_lane_unknown',),7:('reset_preserves_access',),8:('drop_overlapping_request',),9:('initial_template',),10:('address_instead_of_response',)}
     expected={name for f,names in allowed.items() for name in names if not(f in (2,6) and c['transfer_bytes']==[4])}
     if {r['name'] for r in m['controls']}!=expected:raise ValueError('Incomplete or inapplicable control bank')
     for row in m['controls']:
@@ -56,7 +56,7 @@ def materialize(package, out):
     (out/'bank.sv').write_text(wrapper)
     for name in ['tb.sv','vectors.txt','contract.json']:
         (out/name).write_bytes((package/name).read_bytes())
-    result=dict(schema='ahb-conversion-control-bank-v1',requests=m['requests'],apb_transfers=m['apb_transfers'],errors=m['errors'],
+    result=dict(schema='ahb-conversion-control-bank-v2',requests=m['requests'],apb_transfers=m['apb_transfers'],errors=m['errors'],
                 rows=[dict(index=i,name=r['name'],positive=r['positive'],fault=r['fault'],source_sha256=sha(sources[i])) for i,r in enumerate(rows)],
                 package_manifest_sha256=sha(package/'manifest.json'),admitted=False)
     result['wait_edges']=sum(i%3 for i,line in enumerate((out/'vectors.txt').read_text().splitlines()) if int(line.split()[4]))

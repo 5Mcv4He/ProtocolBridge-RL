@@ -38,7 +38,7 @@ class responder extends svt_apb_slave_base_sequence;
   super.body();
   forever begin
    p_sequencer.response_request_port.peek(req);if(req.cfg==null)req.cfg=cfg;
-   req.num_wait_cycles=tb.target_wait;req.pslverr_enable=req.address==@ERROR_ADDRESS@;
+   req.num_wait_cycles=tb.target_wait;req.pslverr_enable=tb.errors[tb.identity];
    if(req.xact_type==svt_apb_transaction::READ)req.data=mem.exists(req.address)?mem[req.address]:0;
    start_item(req);finish_item(req);if(!tb.rst_n)wait(tb.rst_n);
   end
@@ -84,7 +84,7 @@ class conversion_test extends uvm_test;
   super.connect_phase(phase);apb.slave[0].monitor.item_observed_port.connect(memory.analysis_export);
  endfunction
  task run_phase(uvm_phase phase);
-  request_sequence seq;
+  request_sequence seq;int contrast_addresses;
   phase.raise_objection(this);wait(tb.rst_n);repeat(4)@(posedge tb.clk);
   fork response_seq.start(apb.slave[0].sequencer);join_none
   if(tb.reset_phase)begin
@@ -108,6 +108,10 @@ class conversion_test extends uvm_test;
   repeat(8)@(posedge tb.clk);
   if(tb.accepted!=tb.N || tb.completed!=tb.N || tb.pending || tb.apb_count!=tb.required_apb || response_seq.observed!=tb.required_apb || tb.error_count!=tb.required_errors)
    `uvm_fatal("PB_INFRA","Incomplete independent activity ledger or monitor observations")
+  contrast_addresses=0;
+  foreach(tb.response_seen[a])if(tb.response_seen[a]==4'b1111)contrast_addresses++;
+  if(contrast_addresses<2)`uvm_fatal("PB_INFRA","Missing same-address read/write response contrast")
+  $display("PB_A2P_RESPONSE_IDENTITY addresses=%0d",contrast_addresses);
   $display("PB_A2P_OVERLAP observed=%0d requested=%0d",tb.back_to_back,tb.pipeline);
   if(tb.pipeline && tb.back_to_back==0)`uvm_fatal("PB_INFRA","Pipelined stimulus did not exercise overlapping phases")
   $display("PB_A2P_DONE accepted=%0d completed=%0d apb=%0d monitor=%0d errors=%0d waits=%0d",tb.accepted,tb.completed,tb.apb_count,response_seq.observed,tb.error_count,tb.wait_count);
@@ -136,6 +140,7 @@ module tb;
  int ops[N],sizes[N],maps[N],errors[N];logic[31:0]addresses[N],payloads[N],locals[N],reads[N];logic[3:0]strobes[N];
  int accepted=0,completed=0,apb_count=0,error_count=0,wait_count=0,required_apb=0,required_errors=0,target_wait=0;
  int identity=-1,age=0,error_edges=0,apb_for_request=0,access_waits=0;
+ bit[3:0] response_seen[bit[31:0]];
  int pipeline=0,back_to_back=0;bit retired_this_edge;
  initial void'($value$plusargs("pipeline=%d",pipeline));
  int reset_phase=0,cancelled=0,cancelled_apb=0,cancelled_completions=0;
@@ -155,6 +160,7 @@ module tb;
  end
  always @(posedge clk)if(!rst_n)begin
   if(pending)begin cancelled++;cancelled_apb+=apb_for_request;cancelled_completions+=completed;end
+  response_seen.delete();
   back_to_back=0;pending=0;in_access=0;accepted=0;completed=0;apb_count=0;error_count=0;wait_count=0;
   age=0;error_edges=0;apb_for_request=0;access_waits=0;
   #1;if(psel || penable || hresp || !hreadyout)`uvm_error("PB_TIMING","Reset failed to cancel interface state")
@@ -175,6 +181,9 @@ module tb;
    if(!psel || !penable || {paddr,pwrite,pwdata,pstrb,pprot}!==saved)`uvm_error("PB_TIMING","APB access continuity or stability")
    if(pready)begin
     if(access_waits!=target_wait)`uvm_fatal("PB_INFRA","APB VIP wait setting differs from actual activity")
+    if(pslverr!==errors[identity][0])`uvm_fatal("PB_INFRA","Actual APB response differs from stimulus plan")
+    if(!response_seen.exists(paddr))response_seen[paddr]=0;
+    response_seen[paddr][2*int'(pwrite)+int'(pslverr)]=1;
     apb_count++;apb_for_request++;in_access=0;
    end else begin access_waits++;wait_count++;end
   end else if(penable)`uvm_error("PB_TIMING","APB Access without Setup")

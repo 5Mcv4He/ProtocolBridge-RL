@@ -34,7 +34,7 @@ class ProductionTests(unittest.TestCase):
             expected=rows[pos+1]['read_data']
             lane=row['address']%4
             self.assertEqual((expected>>(8*lane))&255,0x51+lane)
-        self.assertEqual(rows[-1]['read_data'],0x71d12fab)
+        self.assertEqual(rows[-9]['read_data'],0x71d12fab)
 
     def test_word_contract_excludes_equivalent_strobe_mutant(self):
         import tempfile,json
@@ -45,7 +45,7 @@ class ProductionTests(unittest.TestCase):
             m=generate(c,Path(tmp)/'task')
             self.assertNotIn(2,[x['fault'] for x in m['controls']])
             self.assertFalse(m['admitted'])
-            self.assertEqual(len(m['controls']),9)
+            self.assertEqual(len(m['controls']),10)
 
     def test_error_only_aperture_rejected(self):
         from task_families.ahb_to_apb_v1.contract import validate
@@ -69,3 +69,17 @@ class BindingTests(unittest.TestCase):
             with self.assertRaises(ValueError):materialize(root/'task',root/'bad')
             bad=json.loads(json.dumps(m));bad['controls'][0]['path']='../../outside.sv';p.write_text(json.dumps(bad))
             with self.assertRaises(ValueError):materialize(root/'task',root/'bad')
+
+class ResponseIdentityTests(unittest.TestCase):
+    def test_response_is_not_an_address_function_and_failed_write_is_inert(self):
+        from task_families.ahb_to_apb_v1.generate import vectors
+        for sizes in ([4], [1,2,4]):
+            c=dict(task_id='a2p_identity_v1',base=0x100c,size=4100,transfer_bytes=sizes,delivery='rtl_implementation')
+            rows=vectors(c)
+            for addr in (c['base'],c['base']+c['size']-4):
+                self.assertEqual({(r['write'],r['error']) for r in rows if r['address']==addr}, {(0,0),(0,1),(1,0),(1,1)})
+            for offset in (-8,-4):
+                good_write,bad_write,read,bad_read=rows[offset:offset+4 if offset+4 else None]
+                self.assertEqual(good_write['data'], read['read_data'])
+                self.assertNotEqual(bad_write['data'], read['read_data'])
+                self.assertEqual((bad_write['error'],bad_read['error']),(1,1))
