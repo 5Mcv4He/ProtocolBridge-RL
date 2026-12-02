@@ -10,7 +10,7 @@
 
 这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v1/exchange-inventory-v3.json)，它不是任务准入证书。
 
-另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们尚未接入下列九份任务的 Task Pool 消费入口，也没有模型难度测量；实例准入与可由统一采样器启动分别统计。
+另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，进入十一份实例的 Task Pool v3；尚没有新的模型难度测量。
 
 ## 新契约生成与当前可运行池
 
@@ -22,10 +22,10 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[APB 寄存器族](../task_families/apb_register_v1/README.md)的两份契约也已完成设备语义对照与运行准入；mixed 已有真实模型求解，status 尚未模型校准。[跨域入口 v2](../environment/task_pool_v2.py)通过私有准入／配置索引核对五份路由、两份寄存器与两份组合，共九份当前匹配的环境。它不把角色或实例功能资格自动当作运行权限；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[APB 寄存器族](../task_families/apb_register_v1/README.md)的两份契约也已完成设备语义对照与运行准入；mixed 已有真实模型求解，status 尚未模型校准。[跨域入口 v3](../environment/task_pool_v3.py)核对五份路由、两份寄存器、两份组合及两份 AHB 转换，共十一份当前匹配环境。AHB 与寄存器四份实例使用已验收的共用消费代码，其他七份保持历史入口。它不把角色或实例功能资格自动当作运行权限；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
-python3 -m environment.task_pool_v2 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v3 PRIVATE_POOL_INDEX.json
 ```
 
 索引采用 `qualified-task-pool-index-v2`，`entries` 中每项显式指定可信本地的 `admission` 与 `config` 路径；旧 v1 索引与入口保留原有范围。
@@ -94,7 +94,7 @@ python3 scripts/tasks.py rollout axil_to_apb4_queue_003 -- \
 python3 -m environment.artifact_task.cli_v4 list
 ```
 
-这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；九份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
+这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；十一份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
 
 以下各阶段的数量属于当时的历史库存，并非当前总数。
 
