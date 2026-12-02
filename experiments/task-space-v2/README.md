@@ -9,3 +9,5 @@
 AHB 主动角色的[独立正反对照](ahb-master-role-v1/qualification.json)与[复现说明](../../verification_components/ahb_master_v1/README.md)验证了新的有限资源角色，尚未增加任务准入。
 
 [独立候选评分与 Session 验收](ahb-independent-grade-v1/manifest.json)另行完成 11 项评分检查和 15 项运行适配检查，保留实际源码、输入与结果身份。新评分按公开、终局和保留用途分别执行，不能把控制银行的结果直接作为候选奖励。七项离线审计挑战全部被拒绝；无模型调用，尚未授予任务池准入。[判据、成本与复现](../../docs/ahb-independent-grading.md)解释当前可复用范围。
+
+[当前评分义务下的实例准入](ahb-instance-admission-v1/manifest.json)另行执行两份完整控制银行，共 40 次仿真；14 项与独立编译路径重合的源码／输入／场景投影一致。两份实例取得分层准入，但统一任务池消费和模型求解尚待接入。两个构建路径的完整执行清单不同，当前不报告等工作量加速比。

@@ -2,7 +2,7 @@
 
 AHB→APB 的生成器已经能产生两种合法结构和一组针对性错误，但这还不能直接支持 Agent：固定控制银行只能选择预先编译的实现，Agent 则会交付此前不存在的源码。本页说明新增评分路径怎样接收这份源码、重新编译、执行完整检查，并将结果绑定回同一候选。
 
-**实际评分资格批次完成 11 项检查、9 次编译和 27 次仿真；随后 15 项 Session／运行适配检查全部通过。** 合法结构通过，功能错误与编译错误得到零奖励，空提交与注入的环境故障保持不可评分。这里验证的是新评分与交互路径；它没有自动授予任务池准入，也不是模型求解实验。历史 [40 次功能对照](ahb-conversion-production.md)及真实漏检记录保持不变。[新证据及来源清单](../experiments/task-space-v2/ahb-independent-grade-v1/manifest.json)分别记录两批执行。
+**实际评分资格批次完成 11 项检查、9 次编译和 27 次仿真；随后 15 项 Session／运行适配检查全部通过。** 合法结构通过，功能错误与编译错误得到零奖励，空提交与注入的环境故障保持不可评分。这两批执行见[评分证据及来源清单](../experiments/task-space-v2/ahb-independent-grade-v1/manifest.json)。在此基础上，两份实例另行执行当前评分义务下的完整控制银行，取得了来源匹配的实例准入；**任务池消费入口和真实模型求解仍待接入**。历史 [40 次功能对照](ahb-conversion-production.md)及漏检记录保持不变。
 
 ## 三种输入用途，共用一个功能判据
 
@@ -49,7 +49,25 @@ AHB→APB 的生成器已经能产生两种合法结构和一组针对性错误�
 
 四次实际评分得到 `0、1、1、1`，共 4 次编译、16 次仿真。终局和保留结果不改变求解轨迹，公开反馈仅返回状态、错误类别、源码身份与剩余额度。重新收集已结束作业没有增加编译、仿真或评分调用。Session 验收整体约 **263.2 秒**，包括远程提交、等待、传输和审计，不能把全部时间都算成 EDA 执行。
 
-这些检查证明了适配器与 Session 的相应边界，尚未重新完成此域的原生 SDK 权限资格与任务池准入，也不构成完整对抗式操作系统隔离证明。每个具体实例仍需来源匹配的功能与运行准入；之后才能安排真实模型校准。
+这些检查证明了适配器与 Session 的相应边界。后续分层准入核对原生 SDK／worker／controller／Session 的九个必要文件，确认与既有真实机制资格逐字节一致，因此在原有作用域内复用权限与预算证据，没有重复模型调用。这不构成完整对抗式操作系统隔离证明：临时工作目录与临时目录隔离，固定 UID 和网络命名空间仍共享。任务池消费与真实模型启动检查不能由这份资格自动替代。
+
+## 完整实例准入为什么仍要单独运行
+
+一个评分器能接受某份合法 RTL，不代表新契约的全部必要反例都已经实际检出。[实例控制入口](../task_families/ahb_to_apb_v1/instance_controls.py)重新生成完整材料，把经过审查的控制集合编入一个封闭银行，并使用与独立提交**相同的检查器、输入和结果投影**。它复用已有选择器及执行组件，但每份契约重新构建；没有复用旧评分，也没有把这一封闭构建开放给 Agent。
+
+| 当前评分义务下的新执行 | 字节／半字／字契约 | 只支持字契约 |
+| --- | --- | --- |
+| 实际控制运行 | 21 | 19 |
+| 合法结构通过 | 10 | 10 |
+| 适用错误／初始模板拒绝 | 11 | 9 |
+| 编译时间 | 35.1 秒 | 35.3 秒 |
+| 编译及仿真时间 | 128.6 秒 | 131.1 秒 |
+
+这是新输入下的 40 次执行，不是前一版固定开发输入的 40 次结果改名。只支持字契约排除不适用的丢失窄写使能和窄写未知位反例。两个实例的完整活动、来源与准入摘要见[实例证据](../experiments/task-space-v2/ahb-instance-admission-v1/manifest.json)。四项离线绑定挑战也确认任务身份、材料、运行资格或配置不一致时拒绝继承准入。
+
+为检验封闭构建是否改变观察，在字节契约上核对了两种合法结构和四种错误源码：与独立编译路径重合的 **14 个源码／输入／场景组合全部得到相同判定与活动投影**。[配对记录](../experiments/task-space-v2/ahb-instance-admission-v1/consistency.json)保留双方日志身份。完整运行清单并不相同：独立评分在首个失败后停止，控制银行还包括其他反例，并直接运行某些故障的目标复位场景。因此当前只能报告一致性与各自成本，不能计算一个等工作量的加速倍数。
+
+当前分层准入把“未变化的公共机制资格”“AHB 适配与评分资格”“具体契约的完整控制证据”分开。两份实例不再需要各自重跑原生 SDK 机制，但各自的功能义务不能省略。它们已有来源匹配的实例准入记录，尚未进入已有九份实例的 Task Pool 消费入口，也没有新的模型难度结论。
 
 ## 怎样复现及核查
 
@@ -77,3 +95,29 @@ python3 -m task_families.ahb_to_apb_v1.audit_challenges \
 输出目录必须全新。后一条命令只适用于完整成功的真实评分，执行离线完整性挑战，不重新运行 EDA。示例种子用于复现机制，不等于历史资格批次的私有输入。
 
 代码入口：[输入派生](../task_families/ahb_to_apb_v1/grade_inputs.py)、[候选执行](../task_families/ahb_to_apb_v1/grade.py)、[判定规则](../task_families/ahb_to_apb_v1/grade_results.py)、[证据审计](../task_families/ahb_to_apb_v1/grade_audit.py)。有限随机输入、错误库与多种合法结构仍不构成功能完备证明；错误响应与读完成阶段的复位交互仍需独立挑战。
+
+<details>
+<summary>运行完整实例控制及分层准入</summary>
+
+```bash
+python3 -m task_families.ahb_to_apb_v1.instance_controls \
+  --package .local/a2p-candidate --input .local/a2p-inputs/public.json \
+  --config .local/a2p-tools.json --out .local/a2p-instance-controls
+python3 -m environment.ahb_acceptance_v1 \
+  .local/a2p-candidate .local/a2p-runtime.json \
+  .local/a2p-role-plan.json .local/a2p-session-acceptance
+python3 -m environment.ahb_admission_v1 qualify \
+  .local/native-mechanism-evidence .local/a2p-session-acceptance \
+  .local/a2p-grade-qualification .local/a2p-candidate \
+  .local/a2p-runtime.json .local/a2p-runtime-qualification.json
+python3 -m environment.ahb_admission_v1 admit \
+  .local/a2p-candidate .local/a2p-instance-controls \
+  .local/a2p-runtime-qualification.json .local/a2p-runtime.json \
+  .local/a2p-admission.json
+python3 -m environment.ahb_admission_v1 verify \
+  .local/a2p-admission.json .local/a2p-runtime.json
+```
+
+这些命令要求已有实际来源匹配的证据，不能用公共摘要代替。角色计划提供 `inputs`（三种用途的本地输入路径）和 `seeds`；运行配置在工具位置之外提供已有 SSH 连接、独立执行根、统一环境文件哈希及工具链身份。配置保留在私有目录，候选不能选择这些字段。`qualify` 检查 11 项评分分类证据、15 项 Session 检查及精确匹配的原生机制范围；缺项、版本变化或结果不完整均拒绝。若复现环境没有这些原始资格记录，需要先实际运行相应验收，不能手写一份通过摘要。
+
+</details>
