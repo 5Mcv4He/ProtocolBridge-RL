@@ -22,7 +22,7 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v6](../environment/task_pool_v6.py)核对五份路由、两份组合、十八份 AHB 转换和二十二份寄存器，共四十七份来源匹配实例。最新[端口声明质量复审](banked-task-calibration.md)暂停二十二份寄存器的新消费，因此当前实际开放二十五份；来源匹配与当前允许运行分别统计。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v6](../environment/task_pool_v6.py)核对五份路由、两份组合、十八份 AHB 转换和二十二份寄存器，共四十七份来源匹配实例。最新[端口声明质量复审](banked-task-calibration.md)暂停二十二份寄存器的新消费，因此当前实际开放二十五份；来源匹配与当前允许运行分别统计。[新语义入口](register-source-gate-v3.md)已完成源码与 Session 验收，但尚未恢复这些任务的原生消费资格。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
 AHB 与寄存器共四十份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后三份通过[共享构建准入](register-banked-admission.md)，剩余二十一份又完成[完整跨域验收](banked-crossdomain-production.md)，36 份候选现均准入。[历史准入快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)记录当时身份与来源；[当前复审后的快照](../experiments/task-space-v2/banked-calibration-v1/pool-after-review.json)记录开放与暂停状态。后续另有四条真实求解，见[当前校准报告](banked-task-calibration.md)。
 

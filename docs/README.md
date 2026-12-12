@@ -45,6 +45,7 @@
 | 研究问题 | 接口与实际结果 |
 | --- | --- |
 | 已确认缺陷怎样成为可执行修复起点 | [修复材料消费](repair-material-consumption.md)：新起点身份、原独立判据与真实机制验收 |
+| 怎样修正等价端口写法的误拒绝 | [语义入口与实际正反对照](register-source-gate-v3.md)：Session 已验收，原生消费及任务恢复仍待资格验证 |
 | 真实采样怎样挑战提交规则与验证决策 | [四条求解、v15 与等价端口声明误拒绝](banked-task-calibration.md)：保留全部已启动试次，按质量规则停止 |
 | 新生成任务能否留下可核查的修复轨迹 | [跨域真实求解与审计](cross-domain-calibration.md)：首次通过、有效修复与持续失败分别解释 |
 | 可以看到什么、获得什么测试反馈 | [Observation / Feedback Policy](observation-policy.md)、[原 Policy 实验](policy-evaluation-report.md) |
