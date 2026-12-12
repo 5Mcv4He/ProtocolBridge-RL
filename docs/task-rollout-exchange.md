@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/task-space-v2/exchange-inventory-v5.json)为 **153 条研究记录、112 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v14 统一导出入口为 `python3 -m scripts.generated_exchange_v3 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/task-space-v2/exchange-inventory-v6.json)为 **157 条研究记录、116 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v15 统一导出入口为 `python3 -m scripts.generated_exchange_v4 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -167,9 +167,18 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 
 [真实记录副本挑战](../experiments/task-space-v2/crossdomain-calibration-r1/v14-model-challenges.json)拒绝反馈、最终源码、奖励和完成清单的篡改；[批次恢复](../experiments/task-space-v2/crossdomain-calibration-r1/resume-audit.json)没有新模型或 EDA 调用。零模型机制验收不能伪装为模型轨迹。
 
-[最新库存](../experiments/task-space-v2/exchange-inventory-v5.json)追加三条，累计153条研究记录、112条完整工具轨迹；一条单独审计的中断记录仍包含在研究总数内。新记录分别呈现首候选通过、持续功能失败、公开失败后的实际修复，不按 Reward 筛除失败，也不使用保留评估选择训练记录。Token IDs、行为概率及精确权重仍不可取得。
+[该阶段库存](../experiments/task-space-v2/exchange-inventory-v5.json)追加三条，累计153条研究记录、112条完整工具轨迹；一条单独审计的中断记录仍包含在研究总数内。新记录分别呈现首候选通过、持续功能失败、公开失败后的实际修复，不按 Reward 筛除失败，也不使用保留评估选择训练记录。Token IDs、行为概率及精确权重仍不可取得。
 
 修复起点的[新增 SDK 验收](repair-material-consumption.md)是零模型的确定性机制记录，不进入 v14 模型交换或上述 153／112 库存。后续真实修复试次需要单独冻结研究条件，并为原功能契约、修复身份和起始源码补充对应审计；不能把现有模型导出器的成功当作新 profile 已获验收。
 
 
-共享构建消费 profile v3 新增[离线重放适配](../scripts/check_material_replay_v3.py)，已核对实际确定性 SDK 记录及四类评分记录篡改；[证据](../experiments/task-space-v2/banked-backlog-v1/consumer-replay-v3.json)明确 `training_eligible=false`。它尚无对应真实模型轨迹的验收，不构成新交换版本，也不增加 153／112 库存；批量实例准入与消费计划准备同样不计作模型轨迹。
+共享构建消费 profile v3 新增[离线重放适配](../scripts/check_material_replay_v3.py)，已核对实际确定性 SDK 记录及四类评分记录篡改；[证据](../experiments/task-space-v2/banked-backlog-v1/consumer-replay-v3.json)明确 `training_eligible=false`。该阶段尚无对应真实模型轨迹验收，不构成新交换版本，也不增加当时的 153／112 库存；批量实例准入与消费计划准备同样不计作模型轨迹。
+
+
+## 共享构建准入消费的 v15 与质量复审
+
+[新预声明批次](banked-task-calibration.md)启动四条、审计四条后按质量规则停止，另两条未启动。寄存器 profile v3 的三条记录使用 v15；AHB 的一条保持 v13。[统一导出 v4](../scripts/generated_exchange_v4.py)按冻结计划分派，终局奖励、独立保留评估和离线行为分析继续分开。实际结果为 1／0／null／1，不将 null 合并为功能失败。
+
+试次中的 INVALID 暴露了等价端口写法误拒绝；独立正对照确认后，当前寄存器 v2 暂停新消费。原始交换在质量登记更新前生成，[事后质量覆盖说明](../experiments/task-space-v2/banked-calibration-v1/review-overlay.json)限制新的自动用途判断，不回填奖励或重新选取候选。审计一致性不能替代评分规则正确性。
+
+[当前库存](../experiments/task-space-v2/exchange-inventory-v6.json)为 157 条研究记录／116 条完整已审查工具轨迹；仍有一条独立中断审查计入研究分母。四条本批轨迹均保留，未追加或替换样本；没有中间候选事后仿真。

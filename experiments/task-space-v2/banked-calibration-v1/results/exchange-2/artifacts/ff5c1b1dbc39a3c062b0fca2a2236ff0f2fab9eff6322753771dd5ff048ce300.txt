@@ -1,0 +1,59 @@
+module bridge(
+ input logic clk,rst_n,psel,penable,pwrite,
+ input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,
+ output logic [31:0] prdata,output logic pready,output logic pslverr
+);
+logic [1:0] cnt;
+logic [31:0] r40, r48, r104;
+logic [1:0] addr_sel;
+logic valid;
+
+always_comb begin
+  valid = (paddr == 32'h00000040) || (paddr == 32'h00000048) || (paddr == 32'h00000104);
+  if (paddr == 32'h00000040) addr_sel = 2'd1;
+  else if (paddr == 32'h00000048) addr_sel = 2'd2;
+  else if (paddr == 32'h00000104) addr_sel = 2'd3;
+  else addr_sel = 2'd0;
+end
+
+always_ff @(posedge clk) begin
+  if (!rst_n) begin
+    cnt <= 2'd0;
+    r40 <= 32'h31415926;
+    r48 <= 32'h99887766;
+    r104 <= 32'h12348765;
+  end else begin
+    if (psel && penable && !pready) begin
+      cnt <= cnt + 1'b1;
+      if (pwrite && valid && cnt == 2'd2) begin
+        if (addr_sel == 2'd1) begin
+          if (pstrb[0]) r40[7:0]   <= pwdata[7:0];
+          if (pstrb[1]) r40[15:8]  <= pwdata[15:8];
+          if (pstrb[2]) r40[23:16] <= pwdata[23:16];
+          if (pstrb[3]) r40[31:24] <= pwdata[31:24];
+        end
+      end
+    end else if (psel && penable && pready) begin
+      cnt <= 2'd0;
+    end else if (!psel) begin
+      cnt <= 2'd0;
+    end
+  end
+end
+
+always_comb begin
+  pready = psel && penable && (cnt == 2'd2);
+  if (psel && penable) begin
+    pslverr = !valid;
+    case (addr_sel)
+      2'd1: prdata = r40;
+      2'd2: prdata = r48;
+      2'd3: prdata = r104;
+      default: prdata = 32'h0;
+    endcase
+  end else begin
+    pslverr = 1'b0;
+    prdata = 32'h0;
+  end
+end
+endmodule

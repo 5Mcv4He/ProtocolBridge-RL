@@ -10,7 +10,7 @@
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 选哪个任务、使用哪条执行路径 | [任务目录](task-catalog.md)、[有限工程任务指南](tasks/README.md) |
 | 工具能判断什么，尚不能证明什么 | [工具与证据层次](toolchain.md)、[VIP 接入范围](vip-inventory-r2020.12.md) |
-| 怎样交付并审计真实求解轨迹 | [当前 v5–v14 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
+| 怎样交付并审计真实求解轨迹 | [当前 v5–v15 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
 
 [I²C 历史研究](i2c-sink-evaluation.md)连接串行时序、事务边界、被拒绝的生成版本、实际修复和成本；[此前 Checker 与状态寄存器研究](task-production-stage-v2.md)保留各自冻结范围。
 
@@ -45,6 +45,7 @@
 | 研究问题 | 接口与实际结果 |
 | --- | --- |
 | 已确认缺陷怎样成为可执行修复起点 | [修复材料消费](repair-material-consumption.md)：新起点身份、原独立判据与真实机制验收 |
+| 真实采样怎样挑战提交规则与验证决策 | [四条求解、v15 与等价端口声明误拒绝](banked-task-calibration.md)：保留全部已启动试次，按质量规则停止 |
 | 新生成任务能否留下可核查的修复轨迹 | [跨域真实求解与审计](cross-domain-calibration.md)：首次通过、有效修复与持续失败分别解释 |
 | 可以看到什么、获得什么测试反馈 | [Observation / Feedback Policy](observation-policy.md)、[原 Policy 实验](policy-evaluation-report.md) |
 | 编译与需求级诊断是否帮助修复 | [受控工程工具](engineering-tools.md)、[配对修复研究](engineering-tools-evaluation.md) |
