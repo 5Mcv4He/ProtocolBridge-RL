@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/task-space-v2/exchange-inventory-v6.json)为 **157 条研究记录、116 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v15 统一导出入口为 `python3 -m scripts.generated_exchange_v4 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/task-space-v2/exchange-inventory-v7.json)为 **158 条研究记录、117 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v16 统一导出入口为 `python3 -m scripts.generated_exchange_v5 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -179,6 +179,15 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 
 [新预声明批次](banked-task-calibration.md)启动四条、审计四条后按质量规则停止，另两条未启动。寄存器 profile v3 的三条记录使用 v15；AHB 的一条保持 v13。[统一导出 v4](../scripts/generated_exchange_v4.py)按冻结计划分派，终局奖励、独立保留评估和离线行为分析继续分开。实际结果为 1／0／null／1，不将 null 合并为功能失败。
 
-试次中的 INVALID 暴露了等价端口写法误拒绝；独立正对照确认后，当前寄存器 v2 暂停新消费。原始交换在质量登记更新前生成，[事后质量覆盖说明](../experiments/task-space-v2/banked-calibration-v1/review-overlay.json)限制新的自动用途判断，不回填奖励或重新选取候选。审计一致性不能替代评分规则正确性。
+试次中的 INVALID 暴露了等价端口写法误拒绝；独立正对照确认后，该阶段寄存器 v2 暂停新消费。原始交换在质量登记更新前生成，[事后质量覆盖说明](../experiments/task-space-v2/banked-calibration-v1/review-overlay.json)限制新的自动用途判断，不回填奖励或重新选取候选。审计一致性不能替代评分规则正确性。
 
-[当前库存](../experiments/task-space-v2/exchange-inventory-v6.json)为 157 条研究记录／116 条完整已审查工具轨迹；仍有一条独立中断审查计入研究分母。四条本批轨迹均保留，未追加或替换样本；没有中间候选事后仿真。
+[该阶段库存](../experiments/task-space-v2/exchange-inventory-v6.json)为 157 条研究记录／116 条完整已审查工具轨迹；仍有一条独立中断审查计入研究分母。四条本批轨迹均保留，未追加或替换样本；没有中间候选事后仿真。
+
+
+## 语义提交入口与 v16
+
+[新消费资格与一条真实模型校准](semantic-consumer-readmission.md)使用 profile v4，保持原任务功能与旧记录不变。v16 在既有分区之外明确绑定源码入口、端口解析器与包装层身份；它不将旧 v15 的 INVALID 改成成功，也不续跑质量停止的批次。
+
+[完整交换](../experiments/task-space-v2/semantic-consumer-v3/exchange/manifest.json)记录五次有效动作、一次编辑、一次公开 PASS 及同源码提交。终局 Reward=1；保留评估单独保存。7,699 tokens 与三次独立编译／仿真成本可追溯，没有中间候选事后测量。该轨迹能支持工程实现示范复核，尚不能支持失败后修复或训练收益判断。
+
+原生资格检查曾漏检结构化反馈副本变异，已通过独立 Controller／Session 重放修正，前后记录保留。模型记录另经[四项篡改挑战](../experiments/task-space-v2/semantic-consumer-v3/model-challenges.json)及已完成批次恢复检查；审计不重新执行模型或 EDA。使用 `scripts.check_material_replay_v4` 核对原始本地记录，`scripts.generated_exchange_v5` 按冻结 profile 导出。Token IDs、行为概率、温度数值和精确权重版本仍不可用。

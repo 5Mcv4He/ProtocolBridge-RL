@@ -10,11 +10,11 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份；跨域两轮共 36 份候选，全部完成工业准入 |
-| 新准入任务池 | 47 份来源匹配准入；当前开放 25 份，22 份寄存器因等价端口声明误拒绝暂停新消费 |
+| 新准入任务池 | 47 份来源匹配且开放；22 份寄存器经新消费资格恢复，旧版质量暂停仍保留 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
-| 数据交付 | 157 条研究记录、116 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v15 |
+| 数据交付 | 158 条研究记录、117 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v16 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[最新跨域准入证据](docs/banked-crossdomain-production.md)和[当前交换库存](experiments/task-space-v2/exchange-inventory-v6.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[最新跨域准入证据](docs/banked-crossdomain-production.md)和[当前交换库存](experiments/task-space-v2/exchange-inventory-v7.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 历史试次中的[同步复位评分误拒绝](docs/material-calibration-quality.md)保留原始零奖励；最新[四条真实求解与端口声明质量挑战](docs/banked-task-calibration.md)又发现等价写法被提前拒绝，按计划停止后续两条采样。轨迹审计通过不等于奖励依据可靠，质量复审可以暂停已经取得历史准入的任务。
 
@@ -174,7 +174,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：四十七份来源匹配记录中，当前开放二十五份；二十二份寄存器 v2 因等价端口声明误拒绝暂停新消费，旧版质量暂停也保留。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v6.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，四十七份实例现均开放。旧版质量暂停与奖励不变，恢复只适用于新资格。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v7.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -256,14 +256,14 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 | 已有实际证据 | 尚待验证或扩展 |
 | :--- | :--- |
-| 四个有限生成域；40 份地址候选、36 份跨域候选，47 份来源匹配、当前开放 25 份 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
+| 四个有限生成域；40 份地址候选、36 份跨域候选，47 份来源匹配且当前开放 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
 | [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md)、[三条真实试次及复位质量挑战](docs/material-calibration-quality.md) 与[寄存器 v2 重新准入](docs/register-readmission-v2.md) | 更广参数与交互义务的独立挑战 |
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[修正版 23 对构建对照](docs/register-build-cost-v2.md)和[21 份批量准入](docs/banked-crossdomain-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
-| 157 条研究记录、116 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
+| 158 条研究记录、117 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
 
-目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖四个生成域；AHB 与寄存器的共用消费入口累计留下十条模型试次，新共享构建消费 profile 已有真实 v15 审计。最新试次中，一份正确参考仅改变等价端口分组便被入口拒绝，因此暂停寄存器 v2 新消费，保留历史验收和奖励。[版本化语义端口入口](docs/register-source-gate-v3.md)已通过源码正反对照及 Session 实测，仍须完成新原生消费资格和重新准入后才能扩大采样；[研究报告](docs/banked-task-calibration.md)分别解释实际修复、持续失败和不可判定记录。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
+目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖四个生成域；AHB 与寄存器的共用消费入口累计留下十一条模型试次。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。最新一条模型试次首编辑通过，不能证明修复能力或成功率提高；[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
 
 现有黑盒 API 轨迹缺少 Token IDs、行为策略 log probability 和精确权重版本，不是无损 on-policy 优化器输入。公开代码也可能被模型预训练接触，运行时文件隔离不等于长期未见测试。下一阶段重点是扩大实际合格资源与生产域、降低准入成本，并依据真实模型行为选择值得继续采样的任务。
 
@@ -302,10 +302,10 @@ python3 -m unittest discover -s tests -v
 另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的跨域实例需要匹配的可信本地任务包、准入与配置索引；当前质量审查另行限制可采样范围：
 
 ```bash
-python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v7 PRIVATE_POOL_INDEX.json
 ```
 
-此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。当前消费入口见[使用说明](docs/material-task-consumer.md#怎样使用)。跨域材料生产见[生成入口](docs/cross-domain-production.md#如何复用)，共享构建与逐实例工业准入见[当前批次入口](docs/banked-crossdomain-production.md#怎样复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器 v2 运行指南](docs/register-readmission-v2.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
+此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。当前消费入口见[当前使用说明](docs/semantic-consumer-readmission.md#复用入口与下一项研究)。跨域材料生产见[生成入口](docs/cross-domain-production.md#如何复用)，共享构建与逐实例工业准入见[当前批次入口](docs/banked-crossdomain-production.md#怎样复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器当前运行指南](docs/semantic-consumer-readmission.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
 
 <details>
 <summary><strong>复现原始 Task003 的 reset / test / submit / quality / rollout</strong></summary>

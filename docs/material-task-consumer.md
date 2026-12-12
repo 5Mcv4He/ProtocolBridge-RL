@@ -2,9 +2,9 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **47 份实例**：其中四十份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
+当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **47 份实例**：其中四十份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/semantic-consumer-v3/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
 
-三个 profile 共享四动作及原有候选评分规则，区别在被接受的准入证据：AHB 使用原 v1；寄存器逐项编译收据使用 v2；寄存器共享构建收据使用[实际重新验收的 v3](register-banked-admission.md)。旧寄存器评分的[质量暂停](material-calibration-quality.md)不因新资格而解除。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
+当前 AHB 使用原 profile v1；寄存器使用[语义接口 profile v4](semantic-consumer-readmission.md)，通过新 SDK 资格与分层收据连接未变的完整功能对照。它同时支持原逐项编译与共享构建的证据来源。原 profile v2／v3 以及旧寄存器评分的质量暂停保留，新资格不改写历史结果。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
 
 新增的 [21 份准入条目](banked-crossdomain-production.md)已逐份通过同一 `task_consumer_v4.prepare` 准备计划，来源和输入身份匹配，未调用模型；计划准备不是新的运行轨迹。
 
@@ -16,7 +16,7 @@
 
 新入口采用两项独立资格：**实例准入**证明具体契约的功能对照与依赖；**消费入口资格**证明该版本的 SDK、控制器和域适配器实际能完成上述生命周期。任务池同时检查两者，文件或依赖不匹配时拒绝。增加同域实例无需增加 Task ID 分支，但仍须取得该实例自己的工业证据。
 
-实现关系可从[当前任务池](../environment/task_pool_v6.py)、[消费分派](../environment/task_consumer_v4.py)、[新准入域注册](../environment/material_domains_v3.py)和[原生运行控制器](../environment/native_tools/run_material_v3.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
+实现关系可从[当前任务池](../environment/task_pool_v7.py)、[消费分派](../environment/task_consumer_v5.py)、[新准入域注册](../environment/material_domains_v4.py)和[原生运行控制器](../environment/native_tools/run_material_v4.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
 
 ## 早期双域机制验收与后续边界
 
@@ -39,19 +39,19 @@
 
 ## 怎样使用
 
-前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v6 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
+前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v7 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
 
 ```bash
 # 仅返回来源匹配、资格完整的条目；不启动 EDA 或模型。
-python3 -m environment.task_pool_v6 .local/pool-v6.json
+python3 -m environment.task_pool_v7 .local/pool-v7.json
 
 # 选择已准入身份，冻结公开、终局、保留输入及求解条件。
-python3 -m environment.task_consumer_v4 prepare \
-  .local/pool-v6.json TASK_ID .local/role-input-plan.json \
+python3 -m environment.task_consumer_v5 prepare \
+  .local/pool-v7.json TASK_ID .local/role-input-plan.json \
   .local/episode-plan.json trial-001
 
 # 新工作区和模型会话；凭据通过已有私有环境提供。
-python3 -m environment.task_consumer_v4 run \
+python3 -m environment.task_consumer_v5 run \
   .local/episode-plan.json .local/episode-001
 ```
 

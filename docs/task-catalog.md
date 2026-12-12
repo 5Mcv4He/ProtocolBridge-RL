@@ -8,7 +8,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v6.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v7.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
@@ -22,21 +22,21 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v6](../environment/task_pool_v6.py)核对五份路由、两份组合、十八份 AHB 转换和二十二份寄存器，共四十七份来源匹配实例。最新[端口声明质量复审](banked-task-calibration.md)暂停二十二份寄存器的新消费，因此当前实际开放二十五份；来源匹配与当前允许运行分别统计。[新语义入口](register-source-gate-v3.md)已完成源码与 Session 验收，但尚未恢复这些任务的原生消费资格。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v7](../environment/task_pool_v7.py)核对五份路由、两份组合、十八份 AHB 转换和二十二份寄存器，共四十七份来源匹配实例。[端口声明质量复审](banked-task-calibration.md)曾暂停二十二份寄存器的新消费；[新语义入口与原生资格](semantic-consumer-readmission.md)已实际验收并逐份复核未变的功能证据，当前四十七份均可消费。来源匹配、后续质量审查和新版消费资格分别检查。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
-AHB 与寄存器共四十份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后三份通过[共享构建准入](register-banked-admission.md)，剩余二十一份又完成[完整跨域验收](banked-crossdomain-production.md)，36 份候选现均准入。[历史准入快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)记录当时身份与来源；[当前复审后的快照](../experiments/task-space-v2/banked-calibration-v1/pool-after-review.json)记录开放与暂停状态。后续另有四条真实求解，见[当前校准报告](banked-task-calibration.md)。
+AHB 与寄存器共四十份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后三份通过[共享构建准入](register-banked-admission.md)，剩余二十一份又完成[完整跨域验收](banked-crossdomain-production.md)，36 份候选现均准入。[历史准入快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)记录当时身份与来源；[质量暂停时快照](../experiments/task-space-v2/banked-calibration-v1/pool-after-review.json)与[新版恢复快照](../experiments/task-space-v2/semantic-consumer-v3/pool.json)分别保留。四条历史求解见[校准报告](banked-task-calibration.md)，新消费链路另有[一条独立校准](semantic-consumer-readmission.md)，不续跑已停止批次。
 
 mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
-python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v7 PRIVATE_POOL_INDEX.json
 ```
 
-当前索引采用 `qualified-task-pool-index-v6`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
+当前索引采用 `qualified-task-pool-index-v7`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
 
 新增共享构建 profile 的验收与消费见[运行说明](register-banked-admission.md#如何复用)；逐项编译 profile 的验收、启动与审计命令见[重新准入说明](register-readmission-v2.md#当前入口如何与历史共存)；[原运行说明](register-family-runtime.md#怎样复用运行入口)保留历史作用域。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
 
-已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 47 份功能实例计数；当前寄存器质量暂停期间，不将原修复机制资格视为恢复新采样的依据。
+已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 47 份功能实例计数；旧修复 profile 尚未取得新版语义消费资格，不因实现任务恢复而自动恢复采样。
 
 ## 四个原始 X2P 任务
 

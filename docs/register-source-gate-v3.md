@@ -2,7 +2,7 @@
 
 同一个电路接口可以有不同的 SystemVerilog 写法。如果入口按整段文本比较，模型可能还没有进入仿真，就因合法的声明分组被拒绝。[上一轮真实采样](banked-task-calibration.md)发现了这一问题。本次新增版本化的端口检查与评分适配器，**保留原始源码编译和既有功能判据，不改写历史奖励**。
 
-十项源码对照已实际验收：等价写法通过，真实功能错误、编译错误和非法交付分别归类。新路径尚未完成原生 SDK 消费资格与具体任务重新准入，因此当前任务池仍是 **47 份历史来源匹配、25 份开放、22 份寄存器暂停**。这不是新的工程任务，也不是一次模型能力测量。
+十项源码对照已实际验收：等价写法通过，真实功能错误、编译错误和非法交付分别归类。本阶段结束时尚未完成原生 SDK 消费资格与具体任务重新准入，因此当时任务池为 **47 份历史来源匹配、25 份开放、22 份寄存器暂停**。这不是新的工程任务，也不是一次模型能力测量。后续[新消费资格、22 份恢复与真实求解](semantic-consumer-readmission.md)另有证据，不改写本阶段结果。
 
 [源码对照与成本](../experiments/task-space-v2/register-source-gate-v3/source-audit.json) · [证据篡改挑战](../experiments/task-space-v2/register-source-gate-v3/challenges.json) · [实现](../verification_components/register_source_v3/policy.py)
 
@@ -64,4 +64,4 @@ python3 -m environment.register_source_acceptance_v3 session-audit PACKAGE CONFI
 python3 -m unittest tests.test_semantic_register_ports_v1
 ```
 
-源码门槛验收、Session 生命周期、原生 SDK、任务实例准入分别承担不同职责。前两项通过也不自动恢复任务池，更不能修改旧收据的哈希获取新资格。下一步应验证新适配器经过实际原生工具链时的输入、反馈与停止边界，再按明确依赖关系取得新的消费资格；旧质量暂停及停止的模型批次继续保留。
+源码门槛验收、Session 生命周期、原生 SDK、任务实例准入分别承担不同职责。前两项通过也不自动恢复任务池，更不能修改旧收据的哈希获取新资格。本阶段提出的后续工作已由[独立消费验收](semantic-consumer-readmission.md)接续：原生输入、反馈与停止边界实际验证，再按明确依赖关系取得新资格；旧质量暂停及停止的模型批次继续保留。
