@@ -16,7 +16,7 @@
 | 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照 |
 | 当前生成域任务池 | [task_pool_v5](../environment/task_pool_v5.py)，读取明确的准入／配置索引；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
-| 轨迹与研究 | [数据交换 v1–v13](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/task-space-v2/exchange-inventory-v4.json) |
+| 轨迹与研究 | [数据交换 v1–v14](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/task-space-v2/exchange-inventory-v5.json) |
 
 Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或结构判据；Environment 控制权限、预算、候选身份及反馈；Quality Gate 检查这些材料与机制是否具备来源匹配的准入证据。公共控制机制可以复用，但新工程域仍须实际验收自己的设备语义、输入与评分适配。
 

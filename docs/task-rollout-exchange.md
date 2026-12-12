@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/task-space-v2/exchange-inventory-v4.json)为 **150 条研究记录、109 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v13 统一导出入口为 `python3 -m scripts.generated_exchange_v2 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/task-space-v2/exchange-inventory-v5.json)为 **153 条研究记录、112 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v14 统一导出入口为 `python3 -m scripts.generated_exchange_v3 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -159,4 +159,12 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 
 [本轮三条记录](../experiments/task-space-v2/material-calibration-v1/manifest.json)均通过运行轨迹审计，但其中寄存器评分被后续独立质量挑战确认存在合法结构误拒绝。该记录保留原始 Reward=0，同时附带 `quality_review.active_holds` 和 `training_selection_allowed=false`；不能因文件位于 training 分区就把奖励当作可用训练依据。其他两条也未自动获准训练使用。实际用途规则只使用训练侧行为及质量审查，不用保留结果筛选候选。
 
-四项临时副本挑战拒绝了实际反馈、候选、奖励及完成清单的篡改；没有重新运行模型或 EDA。当前库存为150条研究记录、109条完整工具轨迹及1条单独审计中断记录（包含在研究总数内）。运行审计数、可靠奖励数、训练选择数是不同口径。完整行为与成本见[研究报告](material-calibration-quality.md)。
+四项临时副本挑战拒绝了实际反馈、候选、奖励及完成清单的篡改；没有重新运行模型或 EDA。该冻结阶段库存为150条研究记录、109条完整工具轨迹及1条单独审计中断记录（包含在研究总数内）。运行审计数、可靠奖励数、训练选择数是不同口径。完整行为与成本见[研究报告](material-calibration-quality.md)。
+
+## 修正版寄存器与跨域采样的 v14
+
+[三条预声明跨域试次](cross-domain-calibration.md)全部完成原生交互、独立评分与离线审计：寄存器修正版使用 v14，AHB 保留 v13。[新增导出入口](../scripts/generated_exchange_v3.py)按冻结计划版本分派，不重写历史交换。实际 SDK 生成、执行与送达继续分别记录，终局与保留评估分目录保存。
+
+[真实记录副本挑战](../experiments/task-space-v2/crossdomain-calibration-r1/v14-model-challenges.json)拒绝反馈、最终源码、奖励和完成清单的篡改；[批次恢复](../experiments/task-space-v2/crossdomain-calibration-r1/resume-audit.json)没有新模型或 EDA 调用。零模型机制验收不能伪装为模型轨迹。
+
+[最新库存](../experiments/task-space-v2/exchange-inventory-v5.json)追加三条，累计153条研究记录、112条完整工具轨迹；一条单独审计的中断记录仍包含在研究总数内。新记录分别呈现首候选通过、持续功能失败、公开失败后的实际修复，不按 Reward 筛除失败，也不使用保留评估选择训练记录。Token IDs、行为概率及精确权重仍不可取得。

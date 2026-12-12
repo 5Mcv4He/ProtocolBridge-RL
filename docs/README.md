@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v2/exchange-inventory-v4.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v2/exchange-inventory-v5.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 ## 先理解系统，再选择任务
 
@@ -76,3 +76,5 @@
 [第四阶段综合报告](task-production-stage-v4.md)解释原生交付、专业判据与数据用途之间的关系；[结构优化研究](bitfold-optimization-evaluation.md)提供功能回归的具体例子。
 
 [寄存器任务运行闭环](register-family-runtime.md)展示新 VIP 角色、设备语义判据与既有原生交互机制如何分别取得资格，并通过一条真实求解核查实际候选、反馈和成本。
+
+[新契约的真实求解与审计](cross-domain-calibration.md)：三条预声明跨域试次如何区分首次实现、有效修复与持续失败，以及对应成本和数据用途边界。

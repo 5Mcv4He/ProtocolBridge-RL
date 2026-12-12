@@ -88,3 +88,5 @@ python3 -m environment.material_admission_batch_v1 ADMISSION_PLAN ADMISSION_OUTP
 使用同一计划和输出目录恢复；计划或已完成证据变化时入口拒绝继续。两类计划由[加载校验代码](../environment/material_admission_batch_v1.py)定义，内部配置及私有输入不作为公共任务材料发布。
 
 后续模型采样还需通过任务池和对应消费资格核对。材料数量、工业准入数量、可运行数量及真实模型测量数量分别统计。[AHB 构建成本对照](ahb-build-cost.md)进一步解释，哪些重复编译可以优化，以及这种优化为什么不能代替新的实例验收。
+
+[后续三条真实模型求解](cross-domain-calibration.md)已沿共用消费入口完成，保留一条持续失败和一条实际修复。任务准入与模型测量分别记录，不将少量模型成功升级为生成器正确性的证明。

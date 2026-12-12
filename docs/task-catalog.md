@@ -8,7 +8,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v4.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v5.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
@@ -24,7 +24,7 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v5](../environment/task_pool_v5.py)核对五份路由、两份组合、六份 AHB 转换和六份寄存器，共十九份当前匹配、可运行环境。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
-AHB 与寄存器共十二份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域批次](cross-domain-production.md)增加其中八份：24 份新材料中预选八份，每份完成独立工业对照；其余十六份仍未准入。[当前任务池快照](../experiments/task-space-v2/crossdomain-admission-round1/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 的原生验收为零模型机制检查，不新增模型成功记录。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+AHB 与寄存器共十二份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域批次](cross-domain-production.md)增加其中八份：24 份新材料中预选八份，每份完成独立工业对照；其余十六份仍未准入。[当前任务池快照](../experiments/task-space-v2/crossdomain-admission-round1/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
 python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
