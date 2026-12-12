@@ -90,3 +90,5 @@ python3 -m environment.material_admission_batch_v1 ADMISSION_PLAN ADMISSION_OUTP
 后续模型采样还需通过任务池和对应消费资格核对。材料数量、工业准入数量、可运行数量及真实模型测量数量分别统计。[AHB 构建成本对照](ahb-build-cost.md)进一步解释，哪些重复编译可以优化，以及这种优化为什么不能代替新的实例验收。
 
 [后续三条真实模型求解](cross-domain-calibration.md)已沿共用消费入口完成，保留一条持续失败和一条实际修复。任务准入与模型测量分别记录，不将少量模型成功升级为生成器正确性的证明。
+
+本页保留第一轮的八份实例与成本分母。[第二轮生产研究](evidence-guided-production.md)使用相同生成／验证组件追加十二份候选、四份实际准入，并审查自动选择规则的作用与局限；当前任务池见第二轮证据。

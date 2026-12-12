@@ -10,7 +10,7 @@
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 选哪个任务、使用哪条执行路径 | [任务目录](task-catalog.md)、[有限工程任务指南](tasks/README.md) |
 | 工具能判断什么，尚不能证明什么 | [工具与证据层次](toolchain.md)、[VIP 接入范围](vip-inventory-r2020.12.md) |
-| 怎样交付并审计真实求解轨迹 | [当前 v5–v13 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
+| 怎样交付并审计真实求解轨迹 | [当前 v5–v14 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
 
 [I²C 历史研究](i2c-sink-evaluation.md)连接串行时序、事务边界、被拒绝的生成版本、实际修复和成本；[此前 Checker 与状态寄存器研究](task-production-stage-v2.md)保留各自冻结范围。
 
@@ -22,6 +22,7 @@
 | --- | --- |
 | 怎样判定一个任务可以进入模型评测 | [任务质量门禁](task-quality-gate.md) |
 | 怎样从此前不存在的合法契约生产可运行任务 | [两轮生产、分层准入与成本](task-space-production.md)、[生成包实际求解](generated-task-calibration.md) |
+| 成本与真实求解怎样影响下一批选择 | [第二轮跨域生产](evidence-guided-production.md)：实际准入、选择规则与反事实分数检查 |
 | 不同工程域怎样共用生产流程 | [跨域批量生产与实例准入](cross-domain-production.md)：材料、功能证据、任务池与修复起点分别统计 |
 | 求解数据怎样触发质量修正 | [三条真实试次与同步复位误拒绝](material-calibration-quality.md)、[v2 完整功能对照](register-verifier-v2.md)、[重新准入与消费边界](register-readmission-v2.md) |
 | 新任务怎样进入共用求解入口 | [共用消费接口、两域实际验收及复现](material-task-consumer.md) |
@@ -41,6 +42,7 @@
 
 | 研究问题 | 接口与实际结果 |
 | --- | --- |
+| 新生成任务能否留下可核查的修复轨迹 | [跨域真实求解与审计](cross-domain-calibration.md)：首次通过、有效修复与持续失败分别解释 |
 | 可以看到什么、获得什么测试反馈 | [Observation / Feedback Policy](observation-policy.md)、[原 Policy 实验](policy-evaluation-report.md) |
 | 编译与需求级诊断是否帮助修复 | [受控工程工具](engineering-tools.md)、[配对修复研究](engineering-tools-evaluation.md) |
 | 怎样观察握手并构造局部实验 | [运行时实验](runtime-experiments.md)、[事件导航 v2](runtime-events-v2.md)、[原版实测](runtime-tools-evaluation.md) |
@@ -76,5 +78,3 @@
 [第四阶段综合报告](task-production-stage-v4.md)解释原生交付、专业判据与数据用途之间的关系；[结构优化研究](bitfold-optimization-evaluation.md)提供功能回归的具体例子。
 
 [寄存器任务运行闭环](register-family-runtime.md)展示新 VIP 角色、设备语义判据与既有原生交互机制如何分别取得资格，并通过一条真实求解核查实际候选、反馈和成本。
-
-[新契约的真实求解与审计](cross-domain-calibration.md)：三条预声明跨域试次如何区分首次实现、有效修复与持续失败，以及对应成本和数据用途边界。

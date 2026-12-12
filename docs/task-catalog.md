@@ -22,9 +22,9 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v5](../environment/task_pool_v5.py)核对五份路由、两份组合、六份 AHB 转换和六份寄存器，共十九份当前匹配、可运行环境。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v5](../environment/task_pool_v5.py)核对五份路由、两份组合、九份 AHB 转换和七份寄存器，共二十三份当前匹配、可运行环境。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
-AHB 与寄存器共十二份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域批次](cross-domain-production.md)增加其中八份：24 份新材料中预选八份，每份完成独立工业对照；其余十六份仍未准入。[当前任务池快照](../experiments/task-space-v2/crossdomain-admission-round1/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+AHB 与寄存器共十六份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；其余二十四份仍未准入。[当前任务池快照](../experiments/task-space-v2/crossdomain-admission-round2/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
 python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
@@ -96,7 +96,7 @@ python3 scripts/tasks.py rollout axil_to_apb4_queue_003 -- \
 python3 -m environment.artifact_task.cli_v4 list
 ```
 
-这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；十九份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
+这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；二十三份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
 
 以下各阶段的数量属于当时的历史库存，并非当前总数。
 
