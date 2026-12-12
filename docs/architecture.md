@@ -13,7 +13,7 @@
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v2/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |
 | 新协议关系 | [AHB→APB 生成与工业对照](ahb-conversion-production.md)、[共用消费与真实求解](material-task-consumer.md)；角色资格、实例准入及求解分别验收 |
 | 跨域批次 | [材料与准入控制器](cross-domain-production.md)：冻结新契约，按既有领域判据验收；[新控制器](banked-crossdomain-production.md)对寄存器分组共享构建、AHB 逐例运行，恢复同一作业并离线重放成本 |
-| 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照；[可信控制集合共享构建](register-banked-admission.md)另具方法与消费资格 |
+| 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照；[可信控制集合共享构建](register-banked-admission.md)另具方法与消费资格；[AHB 跨实例方法](ahb-cross-instance-build.md)已有等工作量对照，尚未进入实例准入 |
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
 | 当前生成域任务池 | [task_pool_v7](../environment/task_pool_v7.py)，读取明确的准入／配置索引；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |

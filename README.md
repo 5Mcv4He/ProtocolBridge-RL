@@ -259,7 +259,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 四个有限生成域；40 份地址候选、36 份跨域候选，47 份来源匹配且当前开放 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
 | [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md)、[三条真实试次及复位质量挑战](docs/material-calibration-quality.md) 与[寄存器 v2 重新准入](docs/register-readmission-v2.md) | 更广参数与交互义务的独立挑战 |
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
-| 分层准入、可恢复批次；[修正版 23 对构建对照](docs/register-build-cost-v2.md)和[21 份批量准入](docs/banked-crossdomain-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
+| 分层准入、可恢复批次；[寄存器构建对照](docs/register-build-cost-v2.md)、[21 份批量准入](docs/banked-crossdomain-production.md)、[AHB 跨实例 40 对场景对照](docs/ahb-cross-instance-build.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
 | 160 条研究记录、119 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
 

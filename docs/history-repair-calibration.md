@@ -43,6 +43,8 @@ AHB-Lite 的请求携带系统地址，APB 目标在这里接收窗口内的局�
 
 ## 成本与实际验收范围
 
+实际运行版本为 VCS O-2018.09-SP2、AMBA VIP R-2020.12、**UVM 1.1d.Synopsys**。[版本标注复核](../experiments/task-space-v2/metadata-review-v1/history-repair-toolchain.json)核对全部八次评分日志，确认公开研究计划中的 UVM 1.2 是标注错误。原计划保留，更正在此独立追加；源码、实际执行配置、奖励和轨迹不变。
+
 两条合计 **80,476 Token**，控制器观察到执行耗时约 **475.2 秒**。8 次编译耗时 271.25 秒，8 次仿真耗时 34.64 秒；由于每次首场景即检出功能错误，实际执行数量小于完整通过时的预估，未将未运行场景计为通过。两条模型步骤墙钟时间分别为 14.180、17.081 秒，包含 SDK／服务等待，不能解释为纯推理时间。API 货币费用不可取得。
 
 新[批处理器](../environment/native_tools/history_repair_batch_v1.py)在启动前持久化意图，完成后封存原始记录并重放审计，再进入下一条。已启动但不完整的试次不自动重跑；环境或审计失效会阻止下一次启动。[完成批次恢复检查](../experiments/task-space-v2/history-repair-calibration-v1/resume-audit.json)在禁止新模型和远端执行的条件下返回相同结果，原证据保持不变。
