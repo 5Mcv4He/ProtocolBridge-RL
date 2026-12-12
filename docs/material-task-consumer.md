@@ -2,7 +2,9 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-目前 AHB→APB 与 APB 寄存器两个工程域已经通过**同一个原生工具消费入口**完成实际机制验收。入口按经过资格验证的工程域选择适配器，不按 Task ID 编写执行分支。当前来源匹配的任务池有 **11 份实例**；其中这两个域的四份实例可由新入口消费，其他七份仍使用其明确冻结的历史入口。这是本次机制验收时的口径。随后[三条真实模型试次与质量挑战](material-calibration-quality.md)已完成：寄存器评分出现合法结构误拒绝，当时的 v4 查询保留十一份匹配记录、仅九份可运行。随后[修正版独立重新准入](register-readmission-v2.md)已完成，当前 v5 池有十一份可运行实例；旧质量暂停未解除。下文原机制证据保持原样。
+当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **26 份实例**：其中十九份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/register-banked-admission-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
+
+三个 profile 共享四动作及原有候选评分规则，区别在被接受的准入证据：AHB 使用原 v1；寄存器逐项编译收据使用 v2；寄存器共享构建收据使用[实际重新验收的 v3](register-banked-admission.md)。旧寄存器评分的[质量暂停](material-calibration-quality.md)不因新资格而解除。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
 
 ## 共享生命周期，保留专业判断
 
@@ -12,9 +14,9 @@
 
 新入口采用两项独立资格：**实例准入**证明具体契约的功能对照与依赖；**消费入口资格**证明该版本的 SDK、控制器和域适配器实际能完成上述生命周期。任务池同时检查两者，文件或依赖不匹配时拒绝。增加同域实例无需增加 Task ID 分支，但仍须取得该实例自己的工业证据。
 
-实现关系可从[域注册](../environment/material_domains_v1.py)、[消费入口](../environment/task_consumer_v1.py)、[原生运行控制器](../environment/native_tools/run_material_v1.py)与[任务池 v3](../environment/task_pool_v3.py)逐层核查。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
+实现关系可从[当前任务池](../environment/task_pool_v6.py)、[消费分派](../environment/task_consumer_v4.py)、[新准入域注册](../environment/material_domains_v3.py)和[原生运行控制器](../environment/native_tools/run_material_v3.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
 
-## 哪些环节经过了真实执行
+## 早期双域机制验收与后续边界
 
 机制验收通过真实 DSH SDK 注册工具，确定性地读取规格、读取 RTL、编辑为已审查合法结构、执行公开测试、提交，并尝试提交后编辑。参考内容只用于零推理的机制条件；模型条件拒绝注入这种预编排动作。它不是让模型看答案，也不能计作模型成功解题。
 
@@ -31,23 +33,23 @@
 
 首次预检另有一次基础设施失败，发生在模型及 EDA 启动之前，原始记录保留。修正预检证据落盘后重新冻结两域验收；该失败没有计为 RTL 错误，也没有被伪装为一次模型试次。零模型 SDK 调用不计入研究轨迹库存。
 
-实际任务池查询得到 11 份唯一身份。重复 Task ID、缺少消费资格、缺失必要源码依赖均被拒绝；从池中选择新 AHB 实例能够生成冻结求解计划，无需增加任务专用运行代码。[公开验收摘要、成本与来源](../experiments/task-space-v2/material-consumer-v1/manifest.json)保留可核查身份；原始日志、私有输入和部署配置留在可信研究存储。
+该次历史任务池查询得到 11 份唯一身份。重复 Task ID、缺少消费资格、缺失必要源码依赖均被拒绝；从池中选择新 AHB 实例能够生成冻结求解计划，无需增加任务专用运行代码。[公开验收摘要、成本与来源](../experiments/task-space-v2/material-consumer-v1/manifest.json)保留可核查身份；原始日志、私有输入和部署配置留在可信研究存储。
 
 ## 怎样使用
 
-前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v5 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
+前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v6 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
 
 ```bash
 # 仅返回来源匹配、资格完整的条目；不启动 EDA 或模型。
-python3 -m environment.task_pool_v5 .local/pool-v5.json
+python3 -m environment.task_pool_v6 .local/pool-v6.json
 
 # 选择已准入身份，冻结公开、终局、保留输入及求解条件。
-python3 -m environment.task_consumer_v3 prepare \
-  .local/pool-v5.json TASK_ID .local/role-input-plan.json \
+python3 -m environment.task_consumer_v4 prepare \
+  .local/pool-v6.json TASK_ID .local/role-input-plan.json \
   .local/episode-plan.json trial-001
 
 # 新工作区和模型会话；凭据通过已有私有环境提供。
-python3 -m environment.task_consumer_v3 run \
+python3 -m environment.task_consumer_v4 run \
   .local/episode-plan.json .local/episode-001
 ```
 

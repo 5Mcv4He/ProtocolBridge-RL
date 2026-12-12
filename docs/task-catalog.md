@@ -22,19 +22,19 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v5](../environment/task_pool_v5.py)核对五份路由、两份组合、九份 AHB 转换和七份寄存器，共二十三份当前匹配、可运行环境。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v6](../environment/task_pool_v6.py)核对五份路由、两份组合、九份 AHB 转换和十份寄存器，共二十六份当前匹配、可运行环境。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
-AHB 与寄存器共十六份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；其余二十四份仍未准入。[当前任务池快照](../experiments/task-space-v2/crossdomain-admission-round2/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+AHB 与寄存器共十九份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后另三份通过[共享构建准入](register-banked-admission.md)，累计十五份通过，另二十一份仍未准入。[当前任务池快照](../experiments/task-space-v2/register-banked-admission-v1/pool.json)记录身份与来源。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
-python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX.json
 ```
 
-当前索引采用 `qualified-task-pool-index-v5`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
+当前索引采用 `qualified-task-pool-index-v6`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
 
-当前寄存器 v2 的验收、启动与审计命令见[重新准入说明](register-readmission-v2.md#当前入口如何与历史共存)；[原运行说明](register-family-runtime.md#怎样复用运行入口)保留历史作用域。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
+新增共享构建 profile 的验收与消费见[运行说明](register-banked-admission.md#如何复用)；逐项编译 profile 的验收、启动与审计命令见[重新准入说明](register-readmission-v2.md#当前入口如何与历史共存)；[原运行说明](register-family-runtime.md#怎样复用运行入口)保留历史作用域。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
 
-已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 23 份功能实例池计数。
+已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 26 份功能实例池计数。
 
 ## 四个原始 X2P 任务
 
@@ -98,7 +98,7 @@ python3 scripts/tasks.py rollout axil_to_apb4_queue_003 -- \
 python3 -m environment.artifact_task.cli_v4 list
 ```
 
-这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；二十三份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
+这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；二十六份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
 
 以下各阶段的数量属于当时的历史库存，并非当前总数。
 

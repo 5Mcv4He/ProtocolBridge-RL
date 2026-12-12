@@ -9,8 +9,8 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 当前公开成果 | 范围 |
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
-| 自动生产 | 路由两轮共 40 份；跨域两轮共 36 份候选，其中预选 12 份完成工业准入 |
-| 新准入任务池 | 23 份来源匹配、可运行；七份寄存器使用已验收 v2，旧版本仍暂停 |
+| 自动生产 | 路由两轮共 40 份；跨域两轮共 36 份候选，其中 15 份完成工业准入 |
+| 新准入任务池 | 26 份来源匹配、可运行；十份寄存器使用已验收 v2，旧版本仍暂停 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
 | 数据交付 | 153 条研究记录、112 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v14 |
 
@@ -89,9 +89,9 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 | [Task003](tasks/axil_to_apb4_queue_003/README.md) | 独立 AW/W/AR 请求队列、配对、轮询仲裁、有限未退休容量 |
 | [Task004](tasks/axil_to_apb4_decoupled_004/README.md) | APB 执行与 AXI 响应消费解耦、独立响应队列与数据快照 |
 
-最新生产研究不再仅从预定义目录复制任务，而是在支持域内从新契约装配 Spec、初始 RTL、两种合法结构、适用错误对照、激励、验证义务、独立判据和来源清单。生成成功仍只是候选；工业功能对照和运行准入另行完成。
+最新生产研究不再仅从预定义目录复制任务，而是在支持域内从新契约装配 Spec、初始 RTL、多种合法结构、适用错误对照、激励、验证义务、独立判据和来源清单。生成成功仍只是候选；工业功能对照和运行准入另行完成。
 
-[跨域两轮生产](docs/evidence-guided-production.md)沿用冻结生产器生成 20 份寄存器与 16 份 AHB 转换契约，预选的 12 份全部执行各自完整控制集合并进入任务池。第二轮以契约特征和实测成本调整选题；历史失败加分在该小批次未改变选中结果。复用的是有来源匹配证据的运行机制；新实例的功能结果没有从旧任务继承。新任务仍通过相同的域适配入口运行，无需增加 Task ID 分支。
+[跨域两轮生产](docs/evidence-guided-production.md)沿用冻结生产器生成 20 份寄存器与 16 份 AHB 转换契约，原批次预选的 12 份全部执行各自完整控制集合并进入任务池，另三份随后通过[共享构建实例准入](docs/register-banked-admission.md)。第二轮以契约特征和实测成本调整选题；历史失败加分在该小批次未改变选中结果。复用的是有来源匹配证据的运行机制；新实例的功能结果没有从旧任务继承。新任务仍通过相同的域适配入口运行，无需增加 Task ID 分支。
 
 ### 3.1 从新地址契约批量生产
 
@@ -122,7 +122,7 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 
 减少重复编译需要先确认验证工作没有减少。[AHB 等工作量构建对照](docs/ahb-build-cost.md)对两份契约重跑 40 对场景，判定与活动账目一致；封闭控制集合的编译次数从 24 次降为 2 次，两份总耗时分别从 593.1 / 487.6 秒降至 172.3 / 152.1 秒。每条路径只有一次测量，且这一复用不适用于任意 Agent 提交，也不继承旧奖励。
 
-[寄存器 v2 的新对照](docs/register-build-cost-v2.md)也保留修正版复位检查，23 对完整控制的结果与活动一致；一次编译封闭控制集合后，相同工具工作量耗时由 503.5 秒降至 131.8 秒。该路径尚未接入正式实例准入，不用于任意 Agent 提交，也不增加任务池或模型轨迹计数。
+[寄存器 v2 的新对照](docs/register-build-cost-v2.md)也保留修正版复位检查，23 对完整控制的结果与活动一致；一次编译封闭控制集合后，相同工具工作量耗时由 503.5 秒降至 131.8 秒。随后[三份新实例完成共享构建准入与消费资格](docs/register-banked-admission.md)：35 个完整对照共用一次编译、各自实际仿真。它只优化可信控制集合的构建，任意 Agent 提交仍独立评分；这次不增加模型轨迹。
 
 ### 3.2 新的资源角色如何扩大生产域
 
@@ -174,7 +174,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：二十三份来源匹配记录可运行；七份寄存器使用已验收的 v2，旧版质量暂停仍保留。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v5.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：二十六份来源匹配记录可运行；十份寄存器使用已验收的 v2，旧版质量暂停仍保留。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v6.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -302,10 +302,10 @@ python3 -m unittest discover -s tests -v
 另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的跨域实例需要匹配的可信本地任务包、准入与配置索引；当前质量审查另行限制可采样范围：
 
 ```bash
-python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX.json
 ```
 
-此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。新消费入口见[使用说明](docs/register-readmission-v2.md#当前入口如何与历史共存)。跨域材料生产与逐实例工业准入使用[批次入口](docs/cross-domain-production.md#如何复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器 v2 运行指南](docs/register-readmission-v2.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
+此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。当前消费入口见[使用说明](docs/material-task-consumer.md#怎样使用)。跨域材料生产与逐实例工业准入使用[批次入口](docs/cross-domain-production.md#如何复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器 v2 运行指南](docs/register-readmission-v2.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
 
 <details>
 <summary><strong>复现原始 Task003 的 reset / test / submit / quality / rollout</strong></summary>
