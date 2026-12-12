@@ -22,6 +22,7 @@
 | --- | --- |
 | 怎样判定一个任务可以进入模型评测 | [任务质量门禁](task-quality-gate.md) |
 | 怎样从此前不存在的合法契约生产可运行任务 | [两轮生产、分层准入与成本](task-space-production.md)、[生成包实际求解](generated-task-calibration.md) |
+| 不同工程域怎样共用生产流程 | [跨域批量生产与实例准入](cross-domain-production.md)：材料、功能证据、任务池与修复起点分别统计 |
 | 求解数据怎样触发质量修正 | [三条真实试次与同步复位误拒绝](material-calibration-quality.md)、[v2 完整功能对照](register-verifier-v2.md)、[重新准入与消费边界](register-readmission-v2.md) |
 | 新任务怎样进入共用求解入口 | [共用消费接口、两域实际验收及复现](material-task-consumer.md) |
 | 新资源角色如何进入任务池 | [APB 寄存器运行闭环](register-family-runtime.md)、[组合运行与失败分析](composed-runtime-calibration.md) |

@@ -9,12 +9,12 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 当前公开成果 | 范围 |
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
-| 自动生产 | 两轮各 20 份新地址契约；另有寄存器与组合任务生成域 |
-| 新准入任务池 | 11 份来源匹配、可运行；寄存器两份以 v2 重新准入，旧版本仍暂停 |
+| 自动生产 | 路由两轮共 40 份；新增跨域 24 份候选，其中预选 8 份完成工业准入 |
+| 新准入任务池 | 19 份来源匹配、可运行；六份寄存器使用已验收 v2，旧版本仍暂停 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
 | 数据交付 | 150 条研究记录、109 条已审查工具轨迹；另有一条单独审计的中断记录，计入研究记录；交换 v1–v13 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[生成与准入证据](docs/task-space-production.md)和[当前交换库存](experiments/task-space-v2/exchange-inventory-v4.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[跨域生成与准入证据](docs/cross-domain-production.md)和[当前交换库存](experiments/task-space-v2/exchange-inventory-v4.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 新增三条已审查轨迹中的一条保留原始零奖励，但因[同步复位评分误拒绝](docs/material-calibration-quality.md)暂停训练用途判断；轨迹审计通过不等于奖励依据可靠。
 
@@ -48,7 +48,7 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 
 | 工程资源 | 已实际用于哪些有限任务 | 项目补充的判断 |
 | :--- | :--- | :--- |
-| AMBA VIP | AXI4-Lite → APB4、测试生成、主动 APB Master 驱动寄存器 | 地址与数据映射、队列与退休、响应身份、寄存器更新 |
+| AMBA VIP | AXI4-Lite → APB4、AHB-Lite → APB4、测试生成、主动 APB Master 驱动寄存器 | 地址与数据阶段映射、队列与退休、错误响应身份、寄存器更新 |
 | UART VIP | 8N1／8E1 发送器修复 | 位时间、帧与接受事件、忙碌及停止位边界 |
 | I²C VIP | 写入接收、事务内组字、骨架补全 | ACK 时序、实际引脚解码、输出时刻与 STOP 状态 |
 | RFFE VIP | 有限 RW／W1C 寄存器设备 | 串行帧、方向、寄存器状态与读回 |
@@ -90,6 +90,8 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 | [Task004](tasks/axil_to_apb4_decoupled_004/README.md) | APB 执行与 AXI 响应消费解耦、独立响应队列与数据快照 |
 
 最新生产研究不再仅从预定义目录复制任务，而是在支持域内从新契约装配 Spec、初始 RTL、两种合法结构、适用错误对照、激励、验证义务、独立判据和来源清单。生成成功仍只是候选；工业功能对照和运行准入另行完成。
+
+[跨域批次](docs/cross-domain-production.md)已在冻结生产器下生成 16 份寄存器与 8 份 AHB 转换契约，预选的 8 份全部执行各自完整控制集合并进入任务池。复用的是有来源匹配证据的运行机制；新实例的功能结果没有从旧任务继承。新任务仍通过相同的域适配入口运行，无需增加 Task ID 分支。
 
 ### 3.1 从新地址契约批量生产
 
@@ -170,7 +172,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：十一份来源匹配记录可运行；两份寄存器使用重新验收的 v2，旧版质量暂停仍保留。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v5.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查：十九份来源匹配记录可运行；六份寄存器使用已验收的 v2，旧版质量暂停仍保留。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v5.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -257,7 +259,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
 | 150 条研究记录、109 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
 
-目前的关键瓶颈在实际工业准入与新任务域接入，不仅是生成材料速度。任务池查询覆盖四个生成域；AHB 转换与寄存器的共用消费入口已完成真实机制验收及三条模型试次，统一导出支持四个域。寄存器旧版因质量挑战暂停，v2 已独立重新准入；尚无 v2 新模型测量。仍有各域专用评分适配及审计路径；没有任意契约的通用生成或统一训练器。有限仿真、正反对照和独立参考不能证明所有可能输入均正确。
+目前的关键瓶颈在实际工业准入与新任务域接入，不仅是生成材料速度。任务池查询覆盖四个生成域；AHB 转换与寄存器的共用消费入口已完成真实机制验收并发布三条模型试次，统一导出支持四个域。寄存器旧版因质量挑战暂停，v2 已独立重新准入；v2 新模型结果尚未加入本页已审查交换库存。仍有各域专用评分适配及审计路径；没有任意契约的通用生成或统一训练器。有限仿真、正反对照和独立参考不能证明所有可能输入均正确。
 
 现有黑盒 API 轨迹缺少 Token IDs、行为策略 log probability 和精确权重版本，不是无损 on-policy 优化器输入。公开代码也可能被模型预训练接触，运行时文件隔离不等于长期未见测试。下一阶段重点是扩大实际合格资源与生产域、降低准入成本，并依据真实模型行为选择值得继续采样的任务。
 
@@ -299,7 +301,7 @@ python3 -m unittest discover -s tests -v
 python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
 ```
 
-此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。新消费入口见[使用说明](docs/register-readmission-v2.md#当前入口如何与历史共存)。新实例的批量生成、工业验证及模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器 v2 运行指南](docs/register-readmission-v2.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
+此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。新消费入口见[使用说明](docs/register-readmission-v2.md#当前入口如何与历史共存)。跨域材料生产与逐实例工业准入使用[批次入口](docs/cross-domain-production.md#如何复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器 v2 运行指南](docs/register-readmission-v2.md)和[组合运行指南](docs/composed-runtime-calibration.md)。
 
 <details>
 <summary><strong>复现原始 Task003 的 reset / test / submit / quality / rollout</strong></summary>
