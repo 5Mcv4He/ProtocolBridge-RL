@@ -38,3 +38,21 @@ python3 -m environment.register_instance_controls_v2 \
 生成入口拒绝覆盖已有目录。功能对照逐个独立编译；负例只有实际触发功能或协议时序错误才算检出，编译失败、超时和基础设施故障不能替代检错证据。磁盘不足或出现非预期结果时停止后续对照，保留已完成部分。
 
 源码检查使用 `python3 -m unittest tests.test_register_reset_v2`。工业运行、来源审计及最终任务准入是不同状态；当前是否可采样应查询[任务池](../../docs/material-task-consumer.md)，不能依据本目录存在推断已准入。
+
+## 从功能证据进入实际求解
+
+[重新准入报告](../../docs/register-readmission-v2.md)说明三个不同条件：具体实例功能对照、后端与 Session 资格，以及原生消费资格。新版入口保留原有任务 ID，不把评分器版本计为新任务；v1 的质量暂停保持不变。
+
+已有可信本地的原生机制记录和 v2 Session 记录时，可以独立核对并生成新资格文件：
+
+```bash
+python3 -m environment.register_admission_v2 qualify \
+  NATIVE_MECHANISM_EVIDENCE SESSION_V2_EVIDENCE MATERIALS CONFIG.json \
+  NEW_RUNTIME_RECEIPT.json
+python3 -m environment.register_admission_v2 admit \
+  MATERIALS INSTANCE_V2_EVIDENCE NEW_RUNTIME_RECEIPT.json CONFIG.json \
+  NEW_ADMISSION.json
+python3 -m environment.register_admission_v2 verify NEW_ADMISSION.json CONFIG.json
+```
+
+这些命令重放并核查真实证据，不生成仿真结果，也不启动模型。具体实例有准入后，原生消费路径仍需独立验收：以 `native-engineering-material-study-v2` 的 mechanism 计划运行 `environment.native_tools.run_material_v2`，再用 `environment.material_consumer_qualification_v2 PLAN.json EPISODE NEW_CONSUMER_RECEIPT.json` 核查实际 SDK、提交和三种评分角色。模型模式禁止机制预编排动作。当前池和模型准备命令见重新准入报告。

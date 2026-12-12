@@ -22,15 +22,17 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[APB 寄存器族](../task_families/apb_register_v1/README.md)的两份契约也已完成设备语义对照与运行准入；mixed 已有真实模型求解，status 尚未模型校准。[跨域入口 v4](../environment/task_pool_v4.py)核对五份路由、两份寄存器、两份组合及两份 AHB 转换，共十一份当前匹配环境。AHB 与寄存器四份实例使用已验收的共用消费代码，其他七份保持历史入口。后续[复位质量挑战](material-calibration-quality.md)暂停两个寄存器实例的新采样，因此当前为十一份匹配记录、九份可运行。它不把角色或实例功能资格自动当作运行权限；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v5](../environment/task_pool_v5.py)核对五份路由、两份组合、两份 AHB 转换和两份寄存器，共十一份当前匹配、可运行环境。寄存器两份保留原任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+
+AHB 与寄存器四份实例由版本化的共用消费入口处理，其他七份保持历史入口。mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 的原生验收为零模型机制检查，不新增模型成功记录。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
-python3 -m environment.task_pool_v4 PRIVATE_POOL_INDEX.json
+python3 -m environment.task_pool_v5 PRIVATE_POOL_INDEX.json
 ```
 
-索引采用 `qualified-task-pool-index-v2`，`entries` 中每项显式指定可信本地的 `admission` 与 `config` 路径；旧 v1 索引与入口保留原有范围。
+当前索引采用 `qualified-task-pool-index-v5`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
 
-新寄存器的验收、启动与审计命令见[运行说明](register-family-runtime.md#怎样复用运行入口)。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
+当前寄存器 v2 的验收、启动与审计命令见[重新准入说明](register-readmission-v2.md#当前入口如何与历史共存)；[原运行说明](register-family-runtime.md#怎样复用运行入口)保留历史作用域。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
 
 ## 四个原始 X2P 任务
 
