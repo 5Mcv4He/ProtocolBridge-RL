@@ -30,7 +30,7 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 24 个历史有限工程任务身份 | RTL、事务 JSON、Checker | `python3 -m environment.artifact_task.cli_v4 list`；参见[有限交付指南](tasks/README.md) |
 | 四十七份来源匹配且当前开放的实例 | 路由桥、APB 寄存器、组合桥、AHB 转换 RTL | `python3 -m environment.task_pool_v7 PRIVATE_POOL_INDEX`；各域匹配的生成包、工业对照及运行资格 |
 
-[修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。
+[修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。[历史 AHB 修复视图](historical-repair-production.md)复用相同分工，从已审查公开失败生成原字节起点；其独立运行资格不继承寄存器 profile，也不改变 AHB 功能评分。
 
 寄存器 v2 的[历史重新准入](register-readmission-v2.md)保留；[等价端口声明挑战](banked-task-calibration.md)确认入口过度限制，旧 v2 因此暂停新消费。质量登记是历史来源匹配之外的独立闸门。[语义入口与新原生消费资格](semantic-consumer-readmission.md)保留原始提交字节与 v2 功能判据，经过实际 SDK、逐份来源复核及一条真实模型校准，恢复二十二份实现任务。旧修复视图尚未取得这项新资格，不能自动恢复。旧执行入口与各自历史证据保持不变。当前任务池、公共运行机制与生成域统一导出有实际证据；评分适配器与输入派生仍保留领域专用实现，不是任意契约的万能运行器。新原生试次仍只开放四动作，特定历史 X2P 配置的九动作不会自动继承。
 

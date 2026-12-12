@@ -38,6 +38,8 @@ python3 -m environment.task_pool_v7 PRIVATE_POOL_INDEX.json
 
 已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 47 份功能实例计数；旧修复 profile 尚未取得新版语义消费资格，不因实现任务恢复而自动恢复采样。
 
+[历史 AHB 修复生产](historical-repair-production.md)另有两份保持原模型源码的起点，来自两份已有转换契约的实际公开失败。二者均完成完整材料复核和新消费计划准备；非零偏移窗口起点实际通过修复 SDK 机制验收，另一份尚未单独运行该路径。新增模型试次为零，功能实例总数不变。
+
 ## 四个原始 X2P 任务
 
 原始四个 Task 定义共用[任务目录](../tasks/registry.json)与[元数据Schema](../tasks/registry.schema.json)。目录描述工程能力、协议、版本、Spec/初始RTL、验证后端、reset/test/submit接口、Policy和Reward契约；它不通过“status=ready”授予评测权限，也不把换随机种子计为新任务。

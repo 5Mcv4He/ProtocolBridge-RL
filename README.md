@@ -213,7 +213,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 主动实验与事件导航支持受控激励及指定握手附近的时序观察，不开放任意内部信号、自建可执行 SV Testbench 或可信测试文件。[运行时实验](docs/runtime-experiments.md) · [事件导航](docs/runtime-events-v2.md) · [实际错误证据](experiments/runtime-tools-v1/observed-capacity-counterexample.json)。
 
-已有错误控制也可以成为独立的修复起点。[寄存器修复入口](docs/repair-material-consumption.md)已通过真实 SDK 和四次工业评分验收，初始错误、编辑、公开反馈及提交分别绑定源码身份；三份错误材料可准备修复计划。验收由脚本写入合法对照，新增模型试次数为零，不计作模型修复成功或新功能契约。
+同一功能契约还可以生产不同的修复起点。[历史 AHB 失败材料](docs/historical-repair-production.md)从两条已审查轨迹各取首次公开测试确认的错误源码，保持原字节与原功能判据；一个起点实际完成 SDK、FAIL→编辑→PASS 及独立评分验收，两个均可准备修复计划。这新增的是交付条件，没有新增功能契约或模型成功记录。早期[寄存器受控变异修复](docs/repair-material-consumption.md)保留自己的来源和资格边界，不能与真实模型错误混为一类。
 
 ## 6. Rollout 与数据策略
 

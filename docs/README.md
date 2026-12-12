@@ -44,7 +44,7 @@
 
 | 研究问题 | 接口与实际结果 |
 | --- | --- |
-| 已确认缺陷怎样成为可执行修复起点 | [修复材料消费](repair-material-consumption.md)：新起点身份、原独立判据与真实机制验收 |
+| 已确认缺陷怎样成为可执行修复起点 | [历史 AHB 错误生产](historical-repair-production.md)与[受控寄存器变异](repair-material-consumption.md)：区分来源、修复身份和实际运行资格 |
 | 怎样修正等价端口写法的误拒绝 | [源码正反对照](register-source-gate-v3.md)与[原生消费重新准入](semantic-consumer-readmission.md)：分层复核、SDK 实测、审计挑战及一条真实求解 |
 | 真实采样怎样挑战提交规则与验证决策 | [四条求解、v15 与等价端口声明误拒绝](banked-task-calibration.md)：保留全部已启动试次，按质量规则停止 |
 | 新生成任务能否留下可核查的修复轨迹 | [跨域真实求解与审计](cross-domain-calibration.md)：首次通过、有效修复与持续失败分别解释 |
