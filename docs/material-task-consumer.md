@@ -2,9 +2,11 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **26 份实例**：其中十九份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/register-banked-admission-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
+当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **47 份实例**：其中四十份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
 
 三个 profile 共享四动作及原有候选评分规则，区别在被接受的准入证据：AHB 使用原 v1；寄存器逐项编译收据使用 v2；寄存器共享构建收据使用[实际重新验收的 v3](register-banked-admission.md)。旧寄存器评分的[质量暂停](material-calibration-quality.md)不因新资格而解除。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
+
+新增的 [21 份准入条目](banked-crossdomain-production.md)已逐份通过同一 `task_consumer_v4.prepare` 准备计划，来源和输入身份匹配，未调用模型；计划准备不是新的运行轨迹。
 
 ## 共享生命周期，保留专业判断
 

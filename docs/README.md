@@ -23,6 +23,7 @@
 | 怎样判定一个任务可以进入模型评测 | [任务质量门禁](task-quality-gate.md) |
 | 怎样从此前不存在的合法契约生产可运行任务 | [两轮生产、分层准入与成本](task-space-production.md)、[生成包实际求解](generated-task-calibration.md) |
 | 成本与真实求解怎样影响下一批选择 | [第二轮跨域生产](evidence-guided-production.md)：实际准入、选择规则与反事实分数检查 |
+| 剩余候选怎样批量成为可运行任务 | [21 份跨域工业准入、成本与恢复审计](banked-crossdomain-production.md)；明确共享构建和逐例结果的边界 |
 | 共享编译如何进入真实准入与求解 | [完整对照、逐实例收据与消费资格](register-banked-admission.md)；不复用任意提交的评分 |
 | 不同工程域怎样共用生产流程 | [跨域批量生产与实例准入](cross-domain-production.md)：材料、功能证据、任务池与修复起点分别统计 |
 | 求解数据怎样触发质量修正 | [三条真实试次与同步复位误拒绝](material-calibration-quality.md)、[v2 完整功能对照](register-verifier-v2.md)、[重新准入与消费边界](register-readmission-v2.md) |

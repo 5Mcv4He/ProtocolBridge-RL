@@ -170,3 +170,6 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 [最新库存](../experiments/task-space-v2/exchange-inventory-v5.json)追加三条，累计153条研究记录、112条完整工具轨迹；一条单独审计的中断记录仍包含在研究总数内。新记录分别呈现首候选通过、持续功能失败、公开失败后的实际修复，不按 Reward 筛除失败，也不使用保留评估选择训练记录。Token IDs、行为概率及精确权重仍不可取得。
 
 修复起点的[新增 SDK 验收](repair-material-consumption.md)是零模型的确定性机制记录，不进入 v14 模型交换或上述 153／112 库存。后续真实修复试次需要单独冻结研究条件，并为原功能契约、修复身份和起始源码补充对应审计；不能把现有模型导出器的成功当作新 profile 已获验收。
+
+
+共享构建消费 profile v3 新增[离线重放适配](../scripts/check_material_replay_v3.py)，已核对实际确定性 SDK 记录及四类评分记录篡改；[证据](../experiments/task-space-v2/banked-backlog-v1/consumer-replay-v3.json)明确 `training_eligible=false`。它尚无对应真实模型轨迹的验收，不构成新交换版本，也不增加 153／112 库存；批量实例准入与消费计划准备同样不计作模型轨迹。

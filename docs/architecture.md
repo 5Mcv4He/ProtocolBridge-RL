@@ -1,8 +1,8 @@
 # 当前架构：任务生产、Agent 求解与数据策略
 
-[项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](cross-domain-production.md) · [路由生产研究](task-space-production.md)
+[项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
-当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。已有 35 个历史任务身份及二十六份新生成、来源匹配准入的实例；生产候选、实际准入与模型采样分别统计。尚未接入在线参数训练。
+当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。已有 35 个历史任务身份及四十七份新生成、来源匹配准入的实例；生产候选、实际准入与模型采样分别统计。尚未接入在线参数训练。
 
 ![工业资源与契约经过有限生成、分层准入和任务池，再进入实际求解与独立评分；数据策略反向指导生产。](diagrams/task-production-architecture.svg)
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v2/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |
 | 新协议关系 | [AHB→APB 生成与工业对照](ahb-conversion-production.md)、[共用消费与真实求解](material-task-consumer.md)；角色资格、实例准入及求解分别验收 |
-| 跨域批次 | [材料与准入控制器](cross-domain-production.md)：冻结新契约，按既有领域判据验收，恢复同一作业并离线重放成本 |
+| 跨域批次 | [材料与准入控制器](cross-domain-production.md)：冻结新契约，按既有领域判据验收；[新控制器](banked-crossdomain-production.md)对寄存器分组共享构建、AHB 逐例运行，恢复同一作业并离线重放成本 |
 | 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照；[可信控制集合共享构建](register-banked-admission.md)另具方法与消费资格 |
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
 | 当前生成域任务池 | [task_pool_v6](../environment/task_pool_v6.py)，读取明确的准入／配置索引；不自动授权历史任务 |
@@ -28,7 +28,7 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 四个原始 X2P 任务 | 协议桥 RTL | `scripts/tasks.py`；各任务专用 VIP/UVM |
 | 七个历史生成 X2P 契约 | 路由、队列或组合桥 RTL | `scripts/tasks.py --package PACKAGE`；各自冻结包与工业准入 |
 | 24 个历史有限工程任务身份 | RTL、事务 JSON、Checker | `python3 -m environment.artifact_task.cli_v4 list`；参见[有限交付指南](tasks/README.md) |
-| 二十六份新生成准入实例 | 路由桥、APB 寄存器、组合桥、AHB 转换 RTL | `python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX`；各域匹配的生成包、工业对照及运行资格 |
+| 四十七份新生成准入实例 | 路由桥、APB 寄存器、组合桥、AHB 转换 RTL | `python3 -m environment.task_pool_v6 PRIVATE_POOL_INDEX`；各域匹配的生成包、工业对照及运行资格 |
 
 [修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。
 
