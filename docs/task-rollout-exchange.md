@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/task-space-v2/exchange-inventory-v7.json)为 **158 条研究记录、117 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v16 统一导出入口为 `python3 -m scripts.generated_exchange_v5 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/task-space-v2/exchange-inventory-v8.json)为 **160 条研究记录、119 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v17 统一导出入口为 `python3 -m scripts.generated_exchange_v6 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -191,3 +191,12 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 [完整交换](../experiments/task-space-v2/semantic-consumer-v3/exchange/manifest.json)记录五次有效动作、一次编辑、一次公开 PASS 及同源码提交。终局 Reward=1；保留评估单独保存。7,699 tokens 与三次独立编译／仿真成本可追溯，没有中间候选事后测量。该轨迹能支持工程实现示范复核，尚不能支持失败后修复或训练收益判断。
 
 原生资格检查曾漏检结构化反馈副本变异，已通过独立 Controller／Session 重放修正，前后记录保留。模型记录另经[四项篡改挑战](../experiments/task-space-v2/semantic-consumer-v3/model-challenges.json)及已完成批次恢复检查；审计不重新执行模型或 EDA。使用 `scripts.check_material_replay_v4` 核对原始本地记录，`scripts.generated_exchange_v5` 按冻结 profile 导出。Token IDs、行为概率、温度数值和精确权重版本仍不可用。
+
+
+## 历史错误修复与 v17
+
+[两条预声明的真实 AHB 修复试次](history-repair-calibration.md)复用原功能判据，以实际历史错误作为初始材料。v17 显式区分 `task_id`（修复身份）与 `base_task_id`（功能契约），绑定原源码哈希、起点清单与公开错误见证；不把修复起点计为新功能契约。
+
+[`generated_exchange_v6`](../scripts/generated_exchange_v6.py)增加该 profile 的显式分派，保留原有 v10–v16 入口。新[重放审计](../scripts/check_history_repair_replay_v1.py)核对来源、SDK 收据、控制器状态、候选字节与独立评分归档，再由[导出器](../scripts/history_repair_exchange_v1.py)输出实际模型消息、参数和反馈。`training/` 保留终局结果，`evaluation/` 单列保留结果，`analysis/` 明确没有中间候选补测；离线公开日志解释另存，不能加入模型当时的反馈。
+
+两条都有效提交且 Reward=0，全部保留。一条最终源码未公开测试，另一条与已 FAIL 的旧版本完全相同，说明仅统计编辑动作不足以判断候选是否获得验证。[五类篡改及完成恢复检查](../experiments/task-space-v2/history-repair-calibration-v1/manifest.json)实际执行且没有新增模型或仿真。当前库存追加两条至 160 条研究记录／119 条已审查工具轨迹；这不是训练效果或成功率结论。

@@ -6,6 +6,8 @@
 
 [生产与来源](../experiments/task-space-v2/historical-repair-v1/production.json) · [机制验收](../experiments/task-space-v2/historical-repair-v1/qualification.json) · [材料挑战](../experiments/task-space-v2/historical-repair-v1/material-challenges.json) · [冻结范围与成本](../experiments/task-space-v2/historical-repair-v1/manifest.json)
 
+本页保留材料生产与零模型机制验收阶段；后续两条实际模型试次及 v17 见[修复校准报告](history-repair-calibration.md)，不改变本页历史计数。
+
 ## 同一功能契约可以有不同交付起点
 
 AHB-Lite 接收的地址与访问尺寸，必须正确映射到 APB 的局部地址和字节使能。例如窗口起始地址 `0x80001004` 应映射为局部地址 `0`；四字节写访问应启用四个字节，而不是只按地址低位选择一个字节。历史候选能编译、能发起 APB 访问，却不满足这两项关系。单端协议活动不能证明端到端转换正确。

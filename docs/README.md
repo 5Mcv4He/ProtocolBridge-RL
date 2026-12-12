@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v2/exchange-inventory-v7.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/task-space-v2/exchange-inventory-v8.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 ## 先理解系统，再选择任务
 
@@ -10,7 +10,7 @@
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 选哪个任务、使用哪条执行路径 | [任务目录](task-catalog.md)、[有限工程任务指南](tasks/README.md) |
 | 工具能判断什么，尚不能证明什么 | [工具与证据层次](toolchain.md)、[VIP 接入范围](vip-inventory-r2020.12.md) |
-| 怎样交付并审计真实求解轨迹 | [当前 v5–v16 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
+| 怎样交付并审计真实求解轨迹 | [当前 v5–v17 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |
 
 [I²C 历史研究](i2c-sink-evaluation.md)连接串行时序、事务边界、被拒绝的生成版本、实际修复和成本；[此前 Checker 与状态寄存器研究](task-production-stage-v2.md)保留各自冻结范围。
 
@@ -44,7 +44,7 @@
 
 | 研究问题 | 接口与实际结果 |
 | --- | --- |
-| 已确认缺陷怎样成为可执行修复起点 | [历史 AHB 错误生产](historical-repair-production.md)与[受控寄存器变异](repair-material-consumption.md)：区分来源、修复身份和实际运行资格 |
+| 已确认缺陷怎样成为可执行修复起点 | [历史 AHB 错误生产](historical-repair-production.md)与[受控寄存器变异](repair-material-consumption.md)：区分来源、修复身份和实际运行资格；[两条真实修复与候选选择](history-repair-calibration.md)进一步核对求解行为 |
 | 怎样修正等价端口写法的误拒绝 | [源码正反对照](register-source-gate-v3.md)与[原生消费重新准入](semantic-consumer-readmission.md)：分层复核、SDK 实测、审计挑战及一条真实求解 |
 | 真实采样怎样挑战提交规则与验证决策 | [四条求解、v15 与等价端口声明误拒绝](banked-task-calibration.md)：保留全部已启动试次，按质量规则停止 |
 | 新生成任务能否留下可核查的修复轨迹 | [跨域真实求解与审计](cross-domain-calibration.md)：首次通过、有效修复与持续失败分别解释 |

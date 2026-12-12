@@ -8,7 +8,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v7.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v8.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
@@ -38,7 +38,7 @@ python3 -m environment.task_pool_v7 PRIVATE_POOL_INDEX.json
 
 已准入双 RW 寄存器契约另有三份[来源绑定的修复材料](repair-material-consumption.md)，分别对应地址别名、字节使能和复位 Ready 错误。新修复入口具备实际运行机制资格，三份均完成计划准备；本次只有地址别名起点执行完整 SDK 验收，尚无新模型试次。这些是同一契约的交付条件，不加入上述 47 份功能实例计数；旧修复 profile 尚未取得新版语义消费资格，不因实现任务恢复而自动恢复采样。
 
-[历史 AHB 修复生产](historical-repair-production.md)另有两份保持原模型源码的起点，来自两份已有转换契约的实际公开失败。二者均完成完整材料复核和新消费计划准备；非零偏移窗口起点实际通过修复 SDK 机制验收，另一份尚未单独运行该路径。新增模型试次为零，功能实例总数不变。
+[历史 AHB 修复生产](historical-repair-production.md)另有两份保持原模型源码的起点，来自已有转换契约的实际公开失败。生产与 SDK 资格之后，[两份各完成一次真实修复求解](history-repair-calibration.md)，均有效提交、终局 Reward=0，已审计导出 v17；没有新增功能实例。
 
 ## 四个原始 X2P 任务
 
