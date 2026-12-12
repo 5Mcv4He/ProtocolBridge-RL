@@ -168,3 +168,5 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 [真实记录副本挑战](../experiments/task-space-v2/crossdomain-calibration-r1/v14-model-challenges.json)拒绝反馈、最终源码、奖励和完成清单的篡改；[批次恢复](../experiments/task-space-v2/crossdomain-calibration-r1/resume-audit.json)没有新模型或 EDA 调用。零模型机制验收不能伪装为模型轨迹。
 
 [最新库存](../experiments/task-space-v2/exchange-inventory-v5.json)追加三条，累计153条研究记录、112条完整工具轨迹；一条单独审计的中断记录仍包含在研究总数内。新记录分别呈现首候选通过、持续功能失败、公开失败后的实际修复，不按 Reward 筛除失败，也不使用保留评估选择训练记录。Token IDs、行为概率及精确权重仍不可取得。
+
+修复起点的[新增 SDK 验收](repair-material-consumption.md)是零模型的确定性机制记录，不进入 v14 模型交换或上述 153／112 库存。后续真实修复试次需要单独冻结研究条件，并为原功能契约、修复身份和起始源码补充对应审计；不能把现有模型导出器的成功当作新 profile 已获验收。

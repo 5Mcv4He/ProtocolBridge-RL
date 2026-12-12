@@ -211,6 +211,8 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 主动实验与事件导航支持受控激励及指定握手附近的时序观察，不开放任意内部信号、自建可执行 SV Testbench 或可信测试文件。[运行时实验](docs/runtime-experiments.md) · [事件导航](docs/runtime-events-v2.md) · [实际错误证据](experiments/runtime-tools-v1/observed-capacity-counterexample.json)。
 
+已有错误控制也可以成为独立的修复起点。[寄存器修复入口](docs/repair-material-consumption.md)已通过真实 SDK 和四次工业评分验收，初始错误、编辑、公开反馈及提交分别绑定源码身份；三份错误材料可准备修复计划。验收由脚本写入合法对照，新增模型试次数为零，不计作模型修复成功或新功能契约。
+
 ## 6. Rollout 与数据策略
 
 一个任务环境可以供未来不同模型反复执行；一次 Rollout 则是固定模型在特定任务、工具和预算下发生的实际求解。二者是不同的交付物。
