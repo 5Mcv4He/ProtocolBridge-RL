@@ -118,6 +118,8 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 
 [实际生产、选择和成本](docs/task-space-production.md) · [批量生成代码](task_families/router_v6/batch.py) · [选择器](task_families/router_v6/select_v2.py)。
 
+减少重复编译需要先确认验证工作没有减少。[AHB 等工作量构建对照](docs/ahb-build-cost.md)对两份契约重跑 40 对场景，判定与活动账目一致；封闭控制集合的编译次数从 24 次降为 2 次，两份总耗时分别从 593.1 / 487.6 秒降至 172.3 / 152.1 秒。每条路径只有一次测量，且这一复用不适用于任意 Agent 提交，也不继承旧奖励。
+
 ### 3.2 新的资源角色如何扩大生产域
 
 过去 X2P 使用主动 AXI Master 与 APB Slave 验证协议转换；主动 APB Master 是不同的验证角色。新角色探针实际完成六笔访问、十二个等待边沿，三个行为错误被拒绝后，才用于生成 APB 寄存器设备。
