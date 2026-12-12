@@ -126,7 +126,7 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 
 例如普通寄存器旧值 `0x12345678`，写入 `0xa1b2c3d4`，PSTRB 为 `0101`，全部位可写时应读回 `0x12b256d4`；若是 W1C，则写入 1 只清除允许修改的相应位。两种语义需要不同的验证义务。
 
-mixed 与 status 两份实例均完成各自正反对照和运行准入，其中 mixed 的真实模型试次首份编辑通过、提交同一源码，独立终局检查 582 笔访问及 51 项必要覆盖。[主动角色探针](verification_components/apb_master_v1/README.md) · [真实寄存器求解与成本](docs/register-family-runtime.md)。
+mixed 与 status 两份实例在早期评分版本下完成了正反对照和运行准入，其中 mixed 的历史模型试次首份编辑通过、提交同一源码，终局检查 582 笔访问及 51 项必要覆盖。后续合法结构挑战确认了同步复位观察误拒绝，当前新采样暂停；[v2 已重新完成两份契约的完整功能对照](docs/register-verifier-v2.md)，运行准入另行验收。[主动角色探针](verification_components/apb_master_v1/README.md) · [真实寄存器求解与成本](docs/register-family-runtime.md)。
 
 ### 3.3 工程能力组合产生新验证义务
 
