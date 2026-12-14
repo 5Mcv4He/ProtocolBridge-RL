@@ -22,7 +22,7 @@ def rollup(costs):
             cpu = g.get(stage+'_cpu_seconds_reported')
             if cpu is not None:
                 counts[stage+'_cpu_s'].append(cpu)
-        for name in ('synthesis','independent_reference','own_netlist','formal'):
+        for name in ('synthesis','independent_reference','own_netlist','formal','equivalence_flow'):
             if g.get(name+'_seconds') is not None:
                 counts[name+'_s'].append(g[name+'_seconds'])
                 counts[name+'_calls'].append(1)

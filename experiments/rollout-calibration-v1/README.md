@@ -134,3 +134,11 @@ python3 -m research.calibration_costs costs.json first-six reset finite repair
 [SWD 的读目标](../../tasks/swd_read_v1/spec.md)需要在确认阶段取得数据线控制权。[最终 RTL](serial/exchange/census-b2-01/training/rollouts.jsonl)把输出使能复位为零，却只在使能已经为一的分支里给它赋一。于是无法从空闲进入驱动状态。前两次测试用的是同一份源码，四次均报确认或输出归属错误。最后一次测试的失败源码原样提交，终局再次失败。这条包含一次非法编辑请求，但其后有真正生效的编辑，不能完全归因于动作协议。
 
 两条共用 231,696 个报告 Token，触发[批次停止规则](B2-plan.json)。第三个结构优化计划位没有启动，不进入通过率分母。保留结果分别见[检查器](checkers/independent.json)和[串行协议](serial/independent.json)。
+
+## 一次成功修复能否代表同类求解
+
+[尾零计数的四次重复](bitfold/summary.json)与 B1 的起点、工具、验证器一致。合计五次启动，四份有效提交通过，一次公开通过后未提交。只有最初那次出现了已确认的回归和恢复。其余样本不支持把回归描述为这个任务的常见行为。
+
+[另一组四份不同交付](restored/summary.json)展示了更容易核对的修复过程。UART 8E1 每帧有一个起始位、八个数据位、一个偶校验位和一个停止位，合计十一位。[实际编辑与反馈](restored/exchange/census-b3-00/training/rollouts.jsonl)显示，模型第一版只为十位预留空间。公开测试报告状态转换不符。它随后将帧宽、移位范围及发送计数一起改成十一位，公开复验通过，提交的同一份源码也通过终局判定。可以确认改动与帧长有关，无法仅凭动作推断模型如何理解提示。
+
+另外两份状态更新和饱和累加器修复均通过，深度三的 FIFO 检查器公开通过却没有提交。[下一组 UART 重复计划](C4-plan.json)将检验类似修复是否再次出现，保持相同起点和四次公开测试上限。保留评估分别见[尾零计数](bitfold/independent.json)与[其他交付](restored/independent.json)。
