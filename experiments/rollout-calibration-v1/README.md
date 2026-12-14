@@ -63,3 +63,20 @@ python3 -m unittest research.test_evaluation_inventory
 python3 -m research.calibration_map first-six-map.json --waves first-six --blocks A1 A2 A3
 python3 -m unittest research.test_calibration_map research.test_rollout_census
 ```
+
+## 复位时为什么会漏记响应
+
+三目标 AHB 桥的[第七条试次](reset/summary.json)再次暴露写数据不匹配，最后一次编辑没有公开复验，独立终局失败。第八条是另一种桥，AXI 写地址、写数据和读请求可以分别排队。模型两次测试都通过。第二次测试前它删去未使用的地址寄存器和冗余计数代码，随后提交了**第二次测试的同一份源码**。这说明它复验了修改，不能据此认定它修复了功能错误。
+
+为何终局没有给 1？以写响应 B 为例，[测试台](../../task_families/composed_v2/generate.py)先等到 VALID 为 1、READY 为 0，说明响应已产生但对方尚未接受。随后驱动复位。提交的 RTL 将 VALID 与复位释放信号相与，复位一开始就撤下 VALID。覆盖器在复位已经生效时才采样，于是看不到此前等待消费的响应。读响应 R 同理。只要三个目标都采用这种写法，就会缺失 3 × 2 项交互。
+
+[逐场景复核](reset-review.json)从原日志重放了 44 个终局场景。计划 868 笔，完成检查 756 笔、复位取消 112 笔。六次相关复位都有触发记录，但只命中 60/66 项必要覆盖。逐场景没有报错，仍然不能当成完整通过。原终局保留 null，原 v12 审计器拒绝导出，独立复核只用于研究。[保留评估](reset/independent.json)另存，没有用于选择或归因。
+
+[当前任务池](pool-v10.json)在原 53 份来源匹配实例上暂停两份共用这一观测逻辑的组合桥。只在 shifted 实例观察到该现象，另一份按共用风险隔离。恢复前需要在复位前锁存真实目标及阶段，用原提交、不同合法输出结构与复位失效反例重新验收。不能用声明的场景名补齐缺失的覆盖，也不回填这次分数。
+
+[复核脚本](../../research/composed_reset_review.py)仅在保有封存日志的可信工作区执行。公开计数检查不依赖商业工具。
+
+```bash
+python3 -m research.composed_reset_review SEALED_TRIAL NEW_REVIEW.json
+python3 -m unittest research.test_composed_reset_review
+```

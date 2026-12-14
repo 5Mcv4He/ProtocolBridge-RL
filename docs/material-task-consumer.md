@@ -2,7 +2,7 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **53 份实例**：其中四十六份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/ahb-router-qualification-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
+当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **53 份实例**：四十六份使用版本化共用入口，五份使用历史路由入口。两份路由与队列组合桥暂停新采样。[当前池快照](../experiments/rollout-calibration-v1/pool-v10.json)与[目录](task-catalog.md)分别提供身份和工程含义。
 
 [首批真实模型试次](../experiments/rollout-calibration-v1/README.md)已核对共享构建单目标桥、双目标桥和寄存器的原生交互、提交状态与交换。
 
@@ -18,13 +18,13 @@
 
 新入口采用两项独立资格：**实例准入**证明具体契约的功能对照与依赖；**消费入口资格**证明该版本的 SDK、控制器和域适配器实际能完成上述生命周期。任务池同时检查两者，文件或依赖不匹配时拒绝。增加同域实例无需增加 Task ID 分支，但仍须取得该实例自己的工业证据。
 
-实现关系可从[当前任务池](../environment/task_pool_v9.py)、[消费分派](../environment/task_consumer_v7.py)、[新准入域注册](../environment/material_domains_v6.py)和[原生运行控制器](../environment/native_tools/run_material_v6.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
+实现关系可从[当前任务池](../environment/task_pool_v10.py)、[消费分派](../environment/task_consumer_v7.py)、[新准入域注册](../environment/material_domains_v6.py)和[原生运行控制器](../environment/native_tools/run_material_v6.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
 
 ## 怎样把一个新拓扑接入任务池
 
 以双目标和三目标桥为例。两者共享工具权限与反馈格式，但每个目标都有独立存储和响应。即使桥在一个目标上工作正常，也可能在另一个目标等待时提前结束传输。因此每份实例需要自己的[目标选择与复位对照](ahb-router-controls.md)、[公开、终局和保留评分](ahb-router-grading.md)。[实例门禁](../environment/ahb_router_admission_v1.py)重新核对原始归档，只在控制器与权限机制完全匹配时复用历史运行证明。分类检查以三目标契约为共同挑战。
 
-[原生 SDK 验收](../experiments/task-space-v2/ahb-router-qualification-v1/pool.json)另外使用双目标桥。控制器实际接收六次工具请求，完成两次读取、一次编辑、一次公开测试和提交，拒绝了提交后的编辑。编辑使用直接传输写数据的合法参考，将时钟和复位从一组端口声明拆开。这项变化用于挑战曾经误拒绝等价端口写法的源码预检。公开、终局和保留各八个场景都通过，三份评分使用同一源码并分别编译。试次由脚本驱动 SDK，没有模型推理，不能用于估计求解能力。
+[原生 SDK 验收](../experiments/rollout-calibration-v1/pool-v10.json)另外使用双目标桥。控制器实际接收六次工具请求，完成两次读取、一次编辑、一次公开测试和提交，拒绝了提交后的编辑。编辑使用直接传输写数据的合法参考，将时钟和复位从一组端口声明拆开。这项变化用于挑战曾经误拒绝等价端口写法的源码预检。公开、终局和保留各八个场景都通过，三份评分使用同一源码并分别编译。试次由脚本驱动 SDK，没有模型推理，不能用于估计求解能力。
 
 任务池逐项检查[SDK 收据与原始证据](../environment/material_consumer_qualification_v6.py)。同一个 profile 的其他合格实例可复用这项证明。模型侧仍只有四个工具可见。隔离进程使用临时工作目录，运行身份和网络命名空间仍有共享，不能据此声称能抵御任意恶意代码。
 
@@ -44,7 +44,7 @@ python3 -m environment.native_tools.run_material_v6 .local/sdk/plan.json mechani
 python3 -m environment.material_consumer_qualification_v6 .local/sdk/plan.json .local/sdk/episode .local/sdk/qualification.json
 ```
 
-SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并调用商业仿真。可在授权环境中按需使用交互认证选项。索引顶层为 `{"schema":"qualified-task-pool-index-v9","entries":[...]}`。新增条目分别填写实例收据路径、可信配置路径和 SDK 资格路径。下文给出查询和采样命令。
+SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并调用商业仿真。可在授权环境中按需使用交互认证选项。索引顶层为 `{"schema":"qualified-task-pool-index-v9","entries":[...]}`。新增条目分别填写实例收据路径、可信配置路径和 SDK 资格路径。查询 v10 读取原 v9 索引，并在原核对结果上应用[组合桥暂停](../verification_components/composed-reset-hold-v1.json)。只从 tasks 选取新试次，不能直接运行冻结的旧入口来绕开 withheld。
 
 </details>
 
@@ -73,7 +73,7 @@ SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并�
 
 ```bash
 # 仅返回来源匹配、资格完整的条目；不启动 EDA 或模型。
-python3 -m environment.task_pool_v9 .local/pool-v9.json
+python3 -m environment.task_pool_v10 .local/pool-v9.json
 
 # 选择已准入身份，冻结公开、终局、保留输入及求解条件。
 python3 -m environment.task_consumer_v7 prepare \

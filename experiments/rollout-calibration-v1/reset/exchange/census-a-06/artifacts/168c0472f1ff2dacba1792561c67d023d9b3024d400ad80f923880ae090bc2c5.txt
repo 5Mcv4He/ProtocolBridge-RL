@@ -1,0 +1,206 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic[2:0]psel,output logic penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic[2:0]pready,pslverr,input logic[2:0][31:0]prdata);
+
+  typedef enum logic [2:0] {
+    ST_IDLE,
+    ST_APB_SETUP,
+    ST_APB_ACCESS,
+    ST_RSP_OK,
+    ST_ERR1,
+    ST_ERR2
+  } state_t;
+
+  state_t state;
+  logic [2:0]  target;
+  logic [31:0] saved_addr;
+  logic        write_q;
+  logic        wdata_saved;
+  logic [31:0] wdata_q;
+  logic [3:0]  strb_q;
+  logic [31:0] read_q;
+
+  logic [2:0]  accept_target_id;
+  logic [31:0] accept_local_addr;
+  logic [3:0]  accept_strb;
+  logic        accept_is_apb;
+  logic [31:0] accept_delta;
+
+  always_comb begin
+    accept_target_id = 3'd0;
+    accept_local_addr = 32'd0;
+    accept_strb       = 4'b0000;
+    accept_is_apb     = 1'b0;
+    accept_delta      = haddr;
+
+    if (hsize == 3'd2) begin
+      if ((haddr >= 32'hffff_ffe0) && (haddr <= 32'hffff_fffc)) begin
+        accept_is_apb     = 1'b1;
+        accept_target_id  = 3'd0;
+        accept_delta      = haddr - 32'hffff_ffe0;
+        accept_local_addr = {accept_delta[31:2], 2'b00};
+      end else if ((haddr >= 32'hffff_c004) && (haddr <= 32'hffff_c010)) begin
+        accept_is_apb     = 1'b1;
+        accept_target_id  = 3'd1;
+        accept_delta      = haddr - 32'hffff_c004;
+        accept_local_addr = {accept_delta[31:2], 2'b00};
+      end else if ((haddr >= 32'hffff_d000) && (haddr <= 32'hffff_d03c)) begin
+        accept_is_apb     = 1'b1;
+        accept_target_id  = 3'd2;
+        accept_delta      = haddr - 32'hffff_d000;
+        accept_local_addr = {accept_delta[31:2], 2'b00};
+      end
+
+      case (haddr[1:0])
+        2'b00: accept_strb = 4'b1111;
+        2'b01: accept_strb = 4'b1110;
+        2'b10: accept_strb = 4'b1100;
+        default: accept_strb = 4'b1000;
+      endcase
+    end
+  end
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'd0;
+    psel      = 3'b000;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'd0;
+    pwdata    = 32'd0;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (state)
+      ST_IDLE: begin
+      end
+
+      ST_APB_SETUP: begin
+        hreadyout    = 1'b0;
+        psel[target] = 1'b1;
+        penable      = 1'b0;
+        pwrite       = write_q;
+        paddr        = saved_addr;
+        pwdata       = wdata_q;
+        pstrb        = write_q ? strb_q : 4'b0000;
+      end
+
+      ST_APB_ACCESS: begin
+        hreadyout    = 1'b0;
+        psel[target] = 1'b1;
+        penable      = 1'b1;
+        pwrite       = write_q;
+        paddr        = saved_addr;
+        pwdata       = wdata_q;
+        pstrb        = write_q ? strb_q : 4'b0000;
+      end
+
+      ST_RSP_OK: begin
+        hreadyout = 1'b1;
+        hrdata    = read_q;
+      end
+
+      ST_ERR1: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      ST_ERR2: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state       <= ST_IDLE;
+      target      <= 3'd0;
+      saved_addr  <= 32'd0;
+      write_q     <= 1'b0;
+      wdata_saved <= 1'b0;
+      wdata_q     <= 32'd0;
+      strb_q      <= 4'b0000;
+      read_q      <= 32'd0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (hsel && htrans[1]) begin
+            if (accept_is_apb) begin
+              target      <= accept_target_id;
+              saved_addr  <= accept_local_addr;
+              write_q     <= hwrite;
+              strb_q      <= accept_strb;
+              wdata_saved <= 1'b0;
+              state       <= ST_APB_SETUP;
+            end else begin
+              state <= ST_ERR1;
+            end
+          end
+        end
+
+        ST_APB_SETUP: begin
+          if (write_q && !wdata_saved) begin
+            wdata_q     <= hwdata;
+            wdata_saved <= 1'b1;
+          end
+          state <= ST_APB_ACCESS;
+        end
+
+        ST_APB_ACCESS: begin
+          if (write_q && !wdata_saved) begin
+            wdata_q     <= hwdata;
+            wdata_saved <= 1'b1;
+          end
+          case (target)
+            3'd0: begin
+              if (pready[0]) begin
+                read_q <= prdata[0];
+                state  <= pslverr[0] ? ST_ERR1 : ST_RSP_OK;
+              end
+            end
+            3'd1: begin
+              if (pready[1]) begin
+                read_q <= prdata[1];
+                state  <= pslverr[1] ? ST_ERR1 : ST_RSP_OK;
+              end
+            end
+            3'd2: begin
+              if (pready[2]) begin
+                read_q <= prdata[2];
+                state  <= pslverr[2] ? ST_ERR1 : ST_RSP_OK;
+              end
+            end
+            default: begin
+              state <= ST_ERR1;
+            end
+          endcase
+        end
+
+        ST_RSP_OK: begin
+          state <= ST_IDLE;
+        end
+
+        ST_ERR1: begin
+          state <= ST_ERR2;
+        end
+
+        ST_ERR2: begin
+          state <= ST_IDLE;
+        end
+
+        default: begin
+          state <= ST_IDLE;
+        end
+      endcase
+    end
+  end
+endmodule

@@ -36,7 +36,8 @@ def reviewed(root, waves, schedule):
             raise ValueError('Broken review chain')
         prior = read(parent)
         for name in ('records','available_tool_trajectories'):
-            if inventory[name] != prior[name]+len(inventory['exports']):
+            extra = len(inventory.get('research_only',[])) if name=='records' else 0
+            if inventory[name] != prior[name]+len(inventory['exports'])+extra:
                 raise ValueError('Inventory totals differ')
         parent = index
         chunk = read(index.parent/'summary.json')
@@ -111,6 +112,19 @@ def build(root, waves, blocks):
     baseline = read(root/'baseline.json')
     schedule = plans(root, blocks)
     rows = reviewed(root, waves, schedule)
+    separate = {}
+    for wave in waves:
+        for review in read(root/wave/'inventory.json').get('research_only',[]):
+            path = Path(review['file'])
+            if sha(path)!=review['sha256']:
+                raise ValueError('Research review changed')
+            observation = read(path)
+            key = observation['trial_id']
+            if (key in rows or key in separate or observation['plan_sha256']!=schedule[key]['plan']
+                    or observation['task_id']!=schedule[key]['task'] or observation['training_exported']
+                    or observation['raw_reward'] is not None):
+                raise ValueError('Unresolved or duplicate research-only trial')
+            separate[key] = observation
     tasks = {}
     finite_check = dict(finite_sources())
     available = {x['task_id'] for x in baseline['tasks']}
@@ -120,6 +134,7 @@ def build(root, waves, blocks):
         key = t['task_id']
         planned = [k for k,x in schedule.items() if x['base']==key]
         current = [rows[k] for k in planned if k in rows]
+        excluded = [k for k in planned if k in separate]
         conditions = defaultdict(list)
         for r in current:
             conditions[r['condition_sha256']].append(r)
@@ -127,7 +142,9 @@ def build(root, waves, blocks):
             raise ValueError('Census quality reference drift')
         tasks[key] = dict(finite_source_check=finite_check.get(key), group=t['group'], family=t['family'], form=t['form'],
                           historical=t['historical'], baseline_status=t['status'], planned=planned,
-                          reviewed=results(current), conditions=[
+                          reviewed=results(current), research_only=excluded,
+                          actual=len(current)+len(excluded), raw_nulls=len(excluded)+sum(
+                              r['outcome']['reward'] is None for r in current), conditions=[
                               dict(condition_sha256=c, task_id=g[0]['task_id'],
                                    trials=[x['trial_id'] for x in g], assessment=calibration(g), **results(g))
                               for c,g in conditions.items()])
@@ -135,10 +152,13 @@ def build(root, waves, blocks):
     return dict(schema='rollout-calibration-map-v1', baseline_sha256=sha(root/'baseline.json'),
                 scope='Reviewed rows only. Unreconciled plan slots never imply a launch. No pooling for difficulty.',
                 waves=waves, blocks=blocks, planned=len(schedule),
-                unreconciled=sorted(set(schedule)-set(rows)),
+                unreconciled=sorted(set(schedule)-set(rows)-set(separate)),
+                research_only=list(separate), actual=len(rows)+len(separate),
+                tokens_including_research_only=sum(r['tokens'] for r in separate.values()) + sum(
+                    r['resources']['tokens'] for r in rows.values()),
                 reviewed=results(list(rows.values())), identities=len(tasks),
-                measured_now=sum(bool(t['conditions']) for t in tasks.values()),
-                ever_recorded=sum(bool(t['conditions'] or t['historical']['records']) for t in tasks.values()),
+                measured_now=sum(bool(t['actual']) for t in tasks.values()),
+                ever_recorded=sum(bool(t['actual'] or t['historical']['records']) for t in tasks.values()),
                 repeated_submission_hashes={k:v for k,v in final.items() if v>1}, tasks=tasks)
 
 
