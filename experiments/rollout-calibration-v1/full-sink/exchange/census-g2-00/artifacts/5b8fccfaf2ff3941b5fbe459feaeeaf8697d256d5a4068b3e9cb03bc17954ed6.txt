@@ -1,0 +1,128 @@
+module i2c_sink (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        scl,
+    input  logic        sda,
+    output logic        sda_drive_low,
+    output logic        item_valid,
+    output logic [15:0] item_data
+);
+    // Input history.  The oldest sample is delayed slightly from the pins;
+    // the newest sample also allows fast START/STOP detection.
+    logic [2:0] scl_sync, sda_sync;
+
+    logic scl_rise, scl_fall;
+    logic start_det, stop_det;
+
+    logic in_frame, data_byte;
+    logic [3:0] bit_count;
+    logic [6:0] shift_byte;
+    logic [6:0] pending_data;
+    logic pending_valid;
+    logic [1:0] ack_delay;
+    logic ack_pending;
+    logic [1:0] release_delay;
+    logic release_pending;
+
+    always_comb begin
+        scl_rise = scl_sync[2] && !scl_sync[1];
+        scl_fall = !scl_sync[2] && scl_sync[1];
+
+        start_det = 1'b0;
+        stop_det  = 1'b0;
+        if (!in_frame && !sda_drive_low && scl_sync[2]) begin
+            if (sda_sync[2] && (!sda_sync[1] || !sda_sync[0]))
+                start_det = 1'b1;
+            if (!sda_sync[2] && (sda_sync[1] || sda_sync[0]))
+                stop_det = 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            scl_sync        <= 3'b111;
+            sda_sync        <= 3'b111;
+            sda_drive_low   <= 1'b0;
+            item_valid      <= 1'b0;
+            item_data       <= 16'h0000;
+            in_frame        <= 1'b0;
+            data_byte       <= 1'b0;
+            bit_count       <= 4'd0;
+            shift_byte      <= 7'd0;
+            pending_data    <= 7'd0;
+            pending_valid   <= 1'b0;
+            ack_delay       <= 2'd0;
+            ack_pending     <= 1'b0;
+            release_delay   <= 2'd0;
+            release_pending <= 1'b0;
+        end else begin
+            scl_sync   <= {scl_sync[1:0], scl};
+            sda_sync   <= {sda_sync[1:0], sda};
+            item_valid <= 1'b0;
+
+            if (ack_pending) begin
+                if (ack_delay == 2'd0) begin
+                    sda_drive_low <= 1'b1;
+                    ack_pending   <= 1'b0;
+                end else
+                    ack_delay <= ack_delay - 2'd1;
+            end
+            if (release_pending) begin
+                if (release_delay == 2'd0) begin
+                    sda_drive_low   <= 1'b0;
+                    release_pending <= 1'b0;
+                end else
+                    release_delay <= release_delay - 2'd1;
+            end
+
+            if (start_det) begin
+                in_frame        <= 1'b1;
+                data_byte       <= 1'b0;
+                bit_count       <= 4'd0;
+                shift_byte      <= 7'd0;
+                pending_valid   <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (stop_det) begin
+                in_frame        <= 1'b0;
+                data_byte       <= 1'b0;
+                bit_count       <= 4'd0;
+                pending_valid   <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (in_frame) begin
+                if (scl_rise) begin
+                    if (bit_count < 4'd7)
+                        shift_byte <= {shift_byte[5:0], sda_sync[2]};
+                    bit_count <= bit_count + 4'd1;
+                end
+
+                if (scl_fall) begin
+                    if (bit_count == 4'd8) begin
+                        // Publish after this falling edge; the next edge is
+                        // the first ACK falling edge.
+                        if (data_byte && !pending_valid) begin
+                            pending_data  <= shift_byte;
+                            pending_valid <= 1'b1;
+                            item_valid    <= 1'b1;
+                            item_data     <= {8'h00, shift_byte, 1'b0};
+                        end
+                        ack_pending <= 1'b1;
+                        ack_delay   <= 2'd2;
+                    end else if (bit_count == 4'd9) begin
+                        release_pending <= 1'b1;
+                        release_delay   <= 2'd2;
+                    end else if (bit_count == 4'd10) begin
+                        // ACK was ended by the preceding falling edge.
+                        // Clear bit count before starting the next byte.
+                        if (!data_byte)
+                            data_byte <= 1'b1;
+                        bit_count <= 4'd0;
+                    end
+                end
+            end
+        end
+    end
+endmodule

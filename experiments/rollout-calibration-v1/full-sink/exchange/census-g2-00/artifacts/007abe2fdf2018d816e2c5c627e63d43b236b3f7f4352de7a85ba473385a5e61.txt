@@ -1,0 +1,132 @@
+module i2c_sink (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        scl,
+    input  logic        sda,
+    output logic        sda_drive_low,
+    output logic        item_valid,
+    output logic [15:0] item_data
+);
+    // Input history.  sda_hist[0]/[1] are successive flat-clock samples of
+    // SDA; scl_hist[0]/[1] likewise represent consecutive SCL samples.
+    logic [2:0] scl_hist, sda_hist;
+    logic scl_rise, scl_fall, start_det, stop_det;
+
+    logic in_frame, address_byte;
+    logic [3:0] bit_count;
+    logic [6:0] shift_byte;
+    logic [6:0] saved_byte;
+    logic saved_valid;
+    logic [1:0] ack_delay;
+    logic ack_pending;
+    logic [1:0] release_delay;
+    logic release_pending;
+
+    always_comb begin
+        scl_rise = scl_hist[1] && !scl_hist[0];
+        scl_fall = !scl_hist[1] && scl_hist[0];
+
+        start_det = 1'b0;
+        stop_det  = 1'b0;
+        if (!in_frame && !sda_drive_low && scl_hist[0]) begin
+            if (sda_hist[0] && (!sda_hist[1] || !sda_hist[2]))
+                start_det = 1'b1;
+            if (!sda_hist[0] && (sda_hist[1] || sda_hist[2]))
+                stop_det = 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            scl_hist        <= 3'b111;
+            sda_hist        <= 3'b111;
+            sda_drive_low   <= 1'b0;
+            item_valid      <= 1'b0;
+            item_data       <= 16'h0000;
+            in_frame        <= 1'b0;
+            address_byte    <= 1'b1;
+            bit_count       <= 4'd0;
+            shift_byte      <= 7'd0;
+            saved_byte      <= 7'd0;
+            saved_valid     <= 1'b0;
+            ack_delay       <= 2'd0;
+            ack_pending     <= 1'b0;
+            release_delay   <= 2'd0;
+            release_pending <= 1'b0;
+        end else begin
+            scl_hist <= {scl_hist[1:0], scl};
+            sda_hist <= {sda_hist[1:0], sda};
+            item_valid <= 1'b0;
+
+            // Both ACK transitions are delayed by 300 ns from the actual
+            // SCL falling edge, meeting the 300..1000 ns timing contract.
+            if (ack_pending) begin
+                if (ack_delay == 2'd0) begin
+                    sda_drive_low <= 1'b1;
+                    ack_pending   <= 1'b0;
+                end else
+                    ack_delay <= ack_delay - 2'd1;
+            end
+            if (release_pending) begin
+                if (release_delay == 2'd0) begin
+                    sda_drive_low   <= 1'b0;
+                    release_pending <= 1'b0;
+                end else
+                    release_delay <= release_delay - 2'd1;
+            end
+
+            if (start_det) begin
+                in_frame        <= 1'b1;
+                address_byte    <= 1'b1;
+                bit_count       <= 4'd0;
+                shift_byte      <= 7'd0;
+                saved_valid     <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (stop_det) begin
+                in_frame        <= 1'b0;
+                address_byte    <= 1'b1;
+                bit_count       <= 4'd0;
+                saved_valid     <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (in_frame) begin
+                if (scl_rise) begin
+                    if (bit_count < 4'd7) begin
+                        shift_byte <= {shift_byte[5:0], sda_hist[1]};
+                        bit_count  <= bit_count + 4'd1;
+                    end else if (bit_count == 4'd7) begin
+                        // Finish the byte.  saved_byte contains all eight
+                        // bits including sda_hist[1], the bit sampled on this
+                        // rising edge.
+                        saved_byte  <= {shift_byte[5:0], sda_hist[1]};
+                        saved_valid <= 1'b1;
+                        bit_count   <= 4'd8;
+                    end else if (bit_count < 4'd10) begin
+                        bit_count <= bit_count + 4'd1;
+                    end
+                end
+
+                if (scl_fall) begin
+                    if (bit_count == 4'd8) begin
+                        ack_pending <= 1'b1;
+                        ack_delay   <= 2'd29;
+                    end else if (bit_count == 4'd9) begin
+                        release_pending <= 1'b1;
+                        release_delay   <= 2'd29;
+                    end else if (bit_count == 4'd10) begin
+                        if (!address_byte && saved_valid) begin
+                            item_valid <= 1'b1;
+                            item_data  <= {8'h00, saved_byte};
+                        end
+                        saved_valid  <= 1'b0;
+                        address_byte <= 1'b0;
+                        bit_count    <= 4'd0;
+                    end
+                end
+            end
+        end
+    end
+endmodule

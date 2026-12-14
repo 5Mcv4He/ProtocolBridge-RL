@@ -53,7 +53,8 @@ def behavior(row, source):
     submit = next((e['index'] for e in row['actions'] if e['status']=='SUBMITTED'), None)
     first = edits[0]['sha256'] if edits else None
     final_tests = [t for t in tests if final and t['sha256'] == final]
-    return dict(trial=row['trial_id'], task=row['task_id'], condition=row['condition_sha256'],
+    last = [x['type'] for x in source['model_messages'][-1]['content']]
+    return dict(last_reply_types=last, trial=row['trial_id'], task=row['task_id'], condition=row['condition_sha256'],
                 reward=outcome['reward'], category=outcome['category'], submitted=bool(final),
                 submitted_sha256=final, edited=len(edits), changes=facts['changed_edits'],
                 first_edit_tested=any(t['sha256']==first and t['action']>edits[0]['index']
@@ -63,6 +64,9 @@ def behavior(row, source):
                 final_public=final_tests[-1]['status'] if final_tests else ('untested' if final else None),
                 feedback_before_submit=any(call[t['action']] in prior[call[submit]]
                                            for t in final_tests) if submit else None,
+                first_verdict_on_first_edit=next((t['status'] for t in tests
+                    if first and t['sha256']==first and t['action']>edits[0]['index']), None),
+                last_test=tests[-1]['status'] if tests else None,
                 changed_after=changed_after, tests=len(tests), tests_left=row['remaining_tests'],
                 received_failure_at=chronology, received_tests=sum(t['received'] for t in tests),
                 rejections=len(facts['rejections']), calls=row['calls'], executed=row['executed'],
@@ -92,8 +96,10 @@ def join_pool(baseline, pool, report, costs):
         rows = [costs['episodes'][k] for k in entry['planned'] if k in costs['episodes']]
         if len(rows) != entry['actual']:
             raise ValueError('Missing trial costs')
+        # A missing trial is not a zero reward. Costs below describe this window only.
         yield dict(task_id=key, group=item['group'], family=item['family'], base_form=item['form'],
                    capabilities='|'.join(item['capabilities']), status=state,
+                   initial_sha256=item['initial_sha256'], spec_sha256=item['spec_sha256'],
                    historical_records=history['records'], historical_full=history['tool_trajectories'],
                    historical_one=history['one'], historical_zero=history['zero'], historical_null=history['null'],
                    planned=len(entry['planned']), new=entry['actual'], audited=counts['audited'],
@@ -122,6 +128,17 @@ def release(root, waves, blocks):
     pool = root/'pool-v10.json'
     table = list(join_pool(read(root/'baseline.json'), read(pool), report, costs))
     report.update(pool_sha256=sha(pool), states=dict(Counter(x['status'] for x in table)))
+    report['audit_counts'] = dict(
+        proposed=sum(x['calls'] for x in features),
+        executed=sum(x['executed'] for x in features),
+        result_received=sum(x['received'] for x in features),
+        tests_received=sum(x['received_tests'] for x in features),
+        first_edits_tested=sum(bool(x['first_edit_tested']) for x in features),
+        pass_no_submission_text_only=sum(x['last_test']=='PASS' and not x['submitted']
+                                         and x['last_reply_types']==['text'] for x in features),
+        unique_passing_submissions=len({x['submitted_sha256'] for x in features if x['reward']==1}),
+        final_public_counts=dict(Counter(x['final_public'] or 'no_submission' for x in features)),
+        delivery_after_failure=sum(bool(x['received_failure_at']) and x['reward']==1 for x in features))
     return report, costs, table, features
 
 

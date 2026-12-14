@@ -43,3 +43,51 @@ class Release(unittest.TestCase):
         self.assertEqual(r['heldout']['simulation_calls'],2)
         self.assertNotIn('reward',r['heldout'])
         self.assertNotIn('compile_wall_s',r['solve_and_terminal'])
+
+
+class SealedWindow(unittest.TestCase):
+    def test_public_reconciliation(self):
+        results = ROOT/'results'
+        snapshot = read(results/'map.json')
+        m, c, table, behavior_rows = release(ROOT,snapshot['waves'],snapshot['blocks'])
+        self.assertEqual(m,snapshot)
+        self.assertEqual(c,read(results/'costs.json'))
+        self.assertEqual(behavior_rows,read(results/'behavior.json'))
+        import csv
+        with (results/'tasks.csv').open() as f:
+            self.assertEqual(list(csv.DictReader(f)),[{k:str(v) for k,v in row.items()} for row in table])
+        seals = read(results/'closure.json')
+        self.assertEqual(seals['tokens'],c['totals']['tokens'])
+        self.assertEqual(set(seals['episodes']),set(c['episodes']))
+        for k, item in seals['episodes'].items():
+            self.assertEqual(item['tokens'],c['episodes'][k]['tokens'])
+            self.assertLess(item['observed_start'],item['observed_seal'])
+        w = read(ROOT/'window.json')
+        self.assertLessEqual(seals['tokens'],w['reported_tokens_stop'])
+        self.assertGreater(seals['tokens']+w['conservative_reserve_before_next_episode'],w['reported_tokens_stop'])
+        review = read(results/'review.json')
+        self.assertEqual(set(m['unreconciled']),set(review['stop']['planned_but_not_started']))
+        self.assertEqual(set(m['research_only']),set(review['stop']['isolated']))
+        self.assertEqual(set(review['terminal_failure_witnesses']),
+                         {x['trial'] for x in behavior_rows if x['reward']==0})
+        repairs = {x['trial']:x for x in behavior_rows if x['reward']==1 and x['received_failure_at']}
+        self.assertEqual(set(repairs),set(review['reviewed_failure_to_success']))
+        for key, r in repairs.items():
+            self.assertTrue(r['changed_after'])
+            self.assertEqual(r['final_public']=='PASS' and r['feedback_before_submit'],
+                             review['reviewed_failure_to_success'][key]['public_recheck'])
+
+    def test_figure(self):
+        import xml.etree.ElementTree as ET
+        figure = ET.parse('docs/diagrams/rollout-calibration.svg')
+        data = read(ROOT/'results/map.json')
+        verdict = {x['trial']:x['reward'] for x in read(ROOT/'results/behavior.json')}
+        for name, task in data['tasks'].items():
+            if task['actual'] != 5:
+                continue
+            group = figure.find(f".//*[@id='{name}']")
+            condition, = task['conditions']
+            self.assertEqual([e.get('href') for e in group.findall('{*}use')],
+                             [{1:'#one',0:'#zero',None:'#none'}[verdict[t]] for t in condition['trials']])
+            self.assertAlmostEqual(float(group.find('{*}rect').get('width')),
+                                   0.32*condition['execution_s'],delta=0.051)

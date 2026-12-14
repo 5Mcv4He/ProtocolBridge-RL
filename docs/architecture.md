@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
-当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。已有 35 个历史任务身份及五十三份新生成、来源匹配准入的实例；二十二份寄存器经新版消费资格恢复，四份 AHB 共享构建实例与两份多目标桥已完成准入，[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)暂停两份组合桥，当前开放五十一份；生产候选、实际准入与模型采样分别统计。尚未接入在线参数训练。
+当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。已有 35 个历史任务身份及五十三份新生成、来源匹配准入的实例；二十二份寄存器经新版消费资格恢复，四份 AHB 共享构建实例与两份多目标桥已完成准入，[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)暂停两份组合桥，当前开放五十一份；生产候选、实际准入与模型采样分别统计。[求解研究](rollout-calibration-report.md)把启动记录、实际工具反馈、提交版本与独立判定逐层核对。尚未接入在线参数训练。
 
 ![工业资源与契约经过有限生成、分层准入和任务池，再进入实际求解与独立评分；数据策略反向指导生产。](diagrams/task-production-architecture.svg)
 
@@ -18,7 +18,7 @@
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
 | 当前生成域任务池 | [task_pool_v10](../environment/task_pool_v10.py)，读取明确的准入／配置索引；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
-| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/rollout-calibration-v1/registers/inventory.json) |
+| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/rollout-calibration-v1/full-sink/inventory.json) |
 
 Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或结构判据；Environment 控制权限、预算、候选身份及反馈；Quality Gate 检查这些材料与机制是否具备来源匹配的准入证据。公共控制机制可以复用，但新工程域仍须实际验收自己的设备语义、输入与评分适配。
 

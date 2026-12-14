@@ -2,6 +2,8 @@
 
 一份任务能通过功能对照，只说明可以用它考查模型。要判断模型是否理解了工程要求，还得看到它收到的反馈、修改过的交付物和独立评分。本研究从[运行计划](../../docs/rollout-calibration-research-plan.md)出发，先固定历史分母，再按真实启动记录增加观察。
 
+[综合报告](../../docs/rollout-calibration-report.md) · [逐任务表与复算命令](results/README.md) · [完整 I²C 实现试次](full-sink/summary.json) · [独立保留评估](full-sink/independent.json)
+
 ## 从可运行到已测量
 
 [普查起点](baseline.json)保留原审查集合的 86 个身份，另列多目标桥增量。同一工程对象换成修复起点，记录在相应对象下的独立条件中。例如 `a2p_r1_top_lanes_v1` 有从模板实现与历史错误修复两种起点。仅凭题目名称合并这两次结果，会丢失模型需要自己完成多少工作的差异。

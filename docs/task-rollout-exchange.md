@@ -1,6 +1,8 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/rollout-calibration-v1/registers/inventory.json)为 **220 条研究记录、178 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/rollout-calibration-v1/full-sink/inventory.json)为 **222 条研究记录、180 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+
+[本轮交付](rollout-calibration-report.md)中，62 条新试次有 61 条通过完整交换审计。[行为表](../experiments/rollout-calibration-v1/results/behavior.json)只投影已审查的模型交互，保留判定不参与数据用途选择。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 

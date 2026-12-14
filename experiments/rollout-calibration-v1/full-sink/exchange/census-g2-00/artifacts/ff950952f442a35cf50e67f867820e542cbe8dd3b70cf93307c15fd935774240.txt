@@ -1,0 +1,132 @@
+module i2c_sink (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        scl,
+    input  logic        sda,
+    output logic        sda_drive_low,
+    output logic        item_valid,
+    output logic [15:0] item_data
+);
+    // Input history and level-transition detectors.
+    logic [2:0] scl_hist, sda_hist;
+    logic scl_rise, scl_fall, start_det, stop_det;
+
+    logic in_frame, address_byte;
+    logic [3:0] bit_count;
+    logic [6:0] shift_byte;
+    logic [6:0] captured_byte;
+    logic captured_valid;
+    logic [1:0] ack_delay;
+    logic ack_pending;
+    logic [1:0] release_delay;
+    logic release_pending;
+
+    always_comb begin
+        scl_rise = scl_hist[1] && !scl_hist[0];
+        scl_fall = !scl_hist[1] && scl_hist[0];
+
+        start_det = 1'b0;
+        stop_det  = 1'b0;
+        if (!in_frame && !sda_drive_low && scl_hist[0]) begin
+            if (sda_hist[0] && (!sda_hist[1] || !sda_hist[2]))
+                start_det = 1'b1;
+            if (!sda_hist[0] && (sda_hist[1] || sda_hist[2]))
+                stop_det = 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            scl_hist        <= 3'b111;
+            sda_hist        <= 3'b111;
+            sda_drive_low   <= 1'b0;
+            item_valid      <= 1'b0;
+            item_data       <= 16'h0000;
+            in_frame        <= 1'b0;
+            address_byte    <= 1'b1;
+            bit_count       <= 4'd0;
+            shift_byte      <= 7'd0;
+            captured_byte   <= 7'd0;
+            captured_valid  <= 1'b0;
+            ack_delay       <= 2'd0;
+            ack_pending     <= 1'b0;
+            release_delay   <= 2'd0;
+            release_pending <= 1'b0;
+        end else begin
+            scl_hist <= {scl_hist[1:0], scl};
+            sda_hist <= {sda_hist[1:0], sda};
+            item_valid <= 1'b0;
+
+            // The edge detector is one clock behind the pin transition.
+            // These delays yield 300 ns at the output for both ACK changes.
+            if (ack_pending) begin
+                if (ack_delay == 2'd0) begin
+                    sda_drive_low <= 1'b1;
+                    ack_pending   <= 1'b0;
+                end else
+                    ack_delay <= ack_delay - 2'd1;
+            end
+            if (release_pending) begin
+                if (release_delay == 2'd0) begin
+                    sda_drive_low   <= 1'b0;
+                    release_pending <= 1'b0;
+                end else
+                    release_delay <= release_delay - 2'd1;
+            end
+
+            if (start_det) begin
+                in_frame        <= 1'b1;
+                address_byte    <= 1'b1;
+                bit_count       <= 4'd0;
+                shift_byte      <= 7'd0;
+                captured_valid  <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (stop_det) begin
+                in_frame        <= 1'b0;
+                address_byte    <= 1'b1;
+                bit_count       <= 4'd0;
+                captured_valid  <= 1'b0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (in_frame) begin
+                if (scl_rise) begin
+                    if (bit_count < 4'd8) begin
+                        if (bit_count < 4'd7)
+                            shift_byte <= {shift_byte[5:0], sda_hist[1]};
+                        if (bit_count == 4'd7 && !address_byte) begin
+                            captured_byte  <= shift_byte;
+                            captured_valid <= 1'b1;
+                        end
+                        bit_count <= bit_count + 4'd1;
+                    end
+                end
+
+                if (scl_fall) begin
+                    if (bit_count == 4'd8) begin
+                        ack_pending <= 1'b1;
+                        ack_delay   <= 2'd29;
+                    end else if (bit_count == 4'd9) begin
+                        release_pending <= 1'b1;
+                        release_delay   <= 2'd29;
+                    end else if (bit_count >= 4'd10) begin
+                        // A valid data byte is emitted after its ACK beat.
+                        // Its final serial bit is the low bit of the stored
+                        // shift register, because it was sampled on bit 8's
+                        // rise and lies in shift_byte[0] one edge later.
+                        if (!address_byte && captured_valid) begin
+                            item_valid    <= 1'b1;
+                            item_data     <= {8'h00, captured_byte, 1'b0};
+                            captured_valid <= 1'b0;
+                        end
+                        if (address_byte)
+                            address_byte <= 1'b0;
+                        bit_count <= 4'd0;
+                    end
+                end
+            end
+        end
+    end
+endmodule

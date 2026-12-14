@@ -1,0 +1,126 @@
+module i2c_sink (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        scl,
+    input  logic        sda,
+    output logic        sda_drive_low,
+    output logic        item_valid,
+    output logic [15:0] item_data
+);
+    // Input history.  Bit 0 is the most recent sample; bits 1 and 2 are
+    // delayed samples.  Slow SCL levels are therefore never missed.
+    logic [2:0] scl_hist, sda_hist;
+
+    logic scl_rise, scl_fall;
+    logic start_det, stop_det;
+
+    logic in_frame, address_byte;
+    logic [3:0] edge_count;
+    logic [6:0] shift_byte;
+    logic [1:0] ack_delay;
+    logic ack_pending;
+    logic [1:0] release_delay;
+    logic release_pending;
+
+    always_comb begin
+        // Use the one-cycle-delayed 1->0 / 0->1 history transitions as the
+        // reliable sampling edge.
+        scl_rise = scl_hist[1] && !scl_hist[0];
+        scl_fall = !scl_hist[1] && scl_hist[0];
+
+        start_det = 1'b0;
+        stop_det  = 1'b0;
+        if (!in_frame && !sda_drive_low && scl_hist[0]) begin
+            if (sda_hist[0] && (!sda_hist[1] || !sda_hist[2]))
+                start_det = 1'b1;
+            if (!sda_hist[0] && (sda_hist[1] || sda_hist[2]))
+                stop_det = 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            scl_hist        <= 3'b111;
+            sda_hist        <= 3'b111;
+            sda_drive_low   <= 1'b0;
+            item_valid      <= 1'b0;
+            item_data       <= 16'h0000;
+            in_frame        <= 1'b0;
+            address_byte    <= 1'b1;
+            edge_count      <= 4'd0;
+            shift_byte      <= 7'd0;
+            ack_delay       <= 2'd0;
+            ack_pending     <= 1'b0;
+            release_delay   <= 2'd0;
+            release_pending <= 1'b0;
+        end else begin
+            scl_hist <= {scl_hist[1:0], scl};
+            sda_hist <= {sda_hist[1:0], sda};
+            item_valid <= 1'b0;
+
+            // The falling-edge detector is asserted one clock after the pin
+            // edge.  A delay of 29 clocks puts each ACK change 300 ns after
+            // the pin's falling edge (with the synchronizer latency), inside
+            // the specified 300..1000 ns setup/hold range.
+            if (ack_pending) begin
+                if (ack_delay == 2'd0) begin
+                    sda_drive_low <= 1'b1;
+                    ack_pending   <= 1'b0;
+                end else
+                    ack_delay <= ack_delay - 2'd1;
+            end
+            if (release_pending) begin
+                if (release_delay == 2'd0) begin
+                    sda_drive_low   <= 1'b0;
+                    release_pending <= 1'b0;
+                end else
+                    release_delay <= release_delay - 2'd1;
+            end
+
+            if (start_det) begin
+                in_frame        <= 1'b1;
+                address_byte    <= 1'b1;
+                edge_count      <= 4'd0;
+                shift_byte      <= 7'd0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (stop_det) begin
+                in_frame        <= 1'b0;
+                address_byte    <= 1'b1;
+                edge_count      <= 4'd0;
+                ack_pending     <= 1'b0;
+                release_pending <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (in_frame) begin
+                if (scl_rise) begin
+                    if (edge_count < 4'd8) begin
+                        if (edge_count < 4'd7)
+                            shift_byte <= {shift_byte[5:0], sda_hist[1]};
+                        edge_count <= edge_count + 4'd1;
+                        if ((edge_count == 4'd7) && !address_byte) begin
+                            item_valid <= 1'b1;
+                            item_data  <= {8'h00, shift_byte, sda_hist[1]};
+                        end
+                    end
+                end
+
+                if (scl_fall) begin
+                    if (edge_count == 4'd8) begin
+                        ack_pending <= 1'b1;
+                        ack_delay   <= 2'd29;
+                    end else if (edge_count == 4'd9) begin
+                        release_pending <= 1'b1;
+                        release_delay   <= 2'd29;
+                    end else if (edge_count >= 4'd10) begin
+                        // The low interval after the ACK falling edge marks
+                        // the beginning of the next byte.
+                        if (address_byte)
+                            address_byte <= 1'b0;
+                        edge_count <= 4'd0;
+                    end
+                end
+            end
+        end
+    end
+endmodule

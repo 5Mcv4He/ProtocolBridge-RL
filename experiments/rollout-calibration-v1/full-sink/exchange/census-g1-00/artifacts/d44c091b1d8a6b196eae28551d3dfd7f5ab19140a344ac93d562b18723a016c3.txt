@@ -1,0 +1,130 @@
+module i2c_sink (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        scl,
+    input  logic        sda,
+    output logic        sda_drive_low,
+    output logic        item_valid,
+    output logic [15:0] item_data
+);
+
+    /* Two-flop sampling stages.  State changes are qualified with the
+       sampled bus levels, rather than using raw asynchronous edges. */
+    logic [2:0] scl_hist;
+    logic [1:0] sda_hist;
+
+    logic in_frame;
+    logic in_byte;
+    logic [2:0] bit_count;
+    logic [7:0] byte_shift;
+    logic have_first_byte;
+    logic [15:0] word_shift;
+    logic ack_active;
+    logic ack_phase;
+    logic [3:0] ack_wait;
+
+    wire scl_sample = scl_hist[1];
+    wire sda_sample = sda_hist[1];
+    wire scl_rose   = (scl_hist[2:1] == 2'b01);
+    wire scl_fell   = (scl_hist[2:1] == 2'b10);
+    wire start_cond = in_frame && scl_sample && scl_hist[2] &&
+                      sda_hist[2] && !sda_sample;
+    wire stop_cond  = in_frame && scl_sample && scl_hist[2] &&
+                      !sda_hist[2] && sda_sample;
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            scl_hist       <= 3'b111;
+            sda_hist       <= 2'b11;
+            in_frame       <= 1'b0;
+            in_byte        <= 1'b0;
+            bit_count      <= 3'd0;
+            byte_shift     <= 8'd0;
+            have_first_byte <= 1'b0;
+            word_shift     <= 16'd0;
+            ack_active     <= 1'b0;
+            ack_phase      <= 1'b0;
+            ack_wait       <= 4'd0;
+            sda_drive_low  <= 1'b0;
+            item_valid     <= 1'b0;
+            item_data      <= 16'd0;
+        end else begin
+            scl_hist   <= {scl_hist[1:0], scl};
+            sda_hist   <= {sda_hist[0], sda};
+            item_valid <= 1'b0;
+
+            /* The ACK output is released a fixed 300 ns after the falling
+               edge which ends the ninth SCL pulse.  With a 100 MHz clock,
+               a count of 30 gives that delay, including sampling latency. */
+            if (ack_active && ack_phase && (ack_wait != 4'd0)) begin
+                ack_wait <= ack_wait - 1'b1;
+                if (ack_wait == 4'd1) begin
+                    ack_active    <= 1'b0;
+                    ack_phase     <= 1'b0;
+                    sda_drive_low <= 1'b0;
+                    in_byte       <= 1'b0;
+                end
+            end
+
+            if (start_cond) begin
+                in_frame        <= 1'b1;
+                in_byte         <= 1'b0;
+                bit_count       <= 3'd0;
+                have_first_byte <= 1'b0;
+                ack_active      <= 1'b0;
+                ack_phase       <= 1'b0;
+                sda_drive_low   <= 1'b0;
+            end else if (stop_cond) begin
+                in_frame        <= 1'b0;
+                in_byte         <= 1'b0;
+                bit_count       <= 3'd0;
+                have_first_byte <= 1'b0;
+                ack_active      <= 1'b0;
+                ack_phase       <= 1'b0;
+                ack_wait        <= 4'd0;
+                sda_drive_low   <= 1'b0;
+            end else if (in_frame && scl_rose) begin
+                if (!ack_phase) begin
+                    if (in_byte) begin
+                        byte_shift <= {byte_shift[6:0], sda_sample};
+                        if (bit_count == 3'd7) begin
+                            bit_count <= 3'd0;
+                            in_byte   <= 1'b0;
+                            if (have_first_byte) begin
+                                word_shift <= {word_shift[7:0],
+                                               byte_shift[6:0], sda_sample};
+                                have_first_byte <= 1'b0;
+                                item_data  <= {word_shift[7:0],
+                                               byte_shift[6:0], sda_sample};
+                                item_valid <= 1'b1;
+                            end else begin
+                                word_shift[15:8] <= {byte_shift[6:0], sda_sample};
+                                have_first_byte  <= 1'b1;
+                            end
+                        end else begin
+                            bit_count <= bit_count + 1'b1;
+                        end
+                    end
+                end else begin
+                    /* Rising edge of the ninth pulse. */
+                    ack_phase <= 1'b1;
+                end
+            end else if (in_frame && scl_fell) begin
+                if (ack_active && !ack_phase) begin
+                    /* Falling edge ending the eighth pulse: assert ACK
+                       approximately 300 ns later (three clocks after the
+                       two-clock input synchronizer). */
+                    sda_drive_low <= 1'b1;
+                    ack_wait      <= 4'd0;
+                end else if (ack_phase) begin
+                    /* Falling edge ending the ninth pulse: start the
+                       release interval. */
+                    ack_wait <= 4'd30;
+                end else if (!in_byte) begin
+                    /* Data bit zero is transferred on the following pulse. */
+                    in_byte <= 1'b1;
+                end
+            end
+        end
+    end
+endmodule

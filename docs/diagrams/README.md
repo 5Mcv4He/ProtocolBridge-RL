@@ -49,3 +49,5 @@ SVG 内含系统深色偏好样式，不支持时仍可使用浅色画布；不�
 - [同一偏移与独立目标](ahb-target-identity.svg)展示双目标地址换算、选中响应和分目标核对，见[多目标组合实验](../ahb-router-controls.md)。
 
 - [历史失败到修复交付](historical-repair-boundary.svg)：历史公开错误见证、受控求解与独立新评分的边界；对应[生产及实际机制验收](../historical-repair-production.md)。图不把确定性 SDK 正对照描述为模型修复。
+
+[五次独立求解](rollout-calibration.svg)把未提交留在原来的启动位置。每行对应[条件表](../../experiments/rollout-calibration-v1/results/map.json)中的一个任务，方格依次对应五个试次，蓝条按每秒 0.32 个绘图单位编码累计执行时间。颜色与符号同时表示结果。
