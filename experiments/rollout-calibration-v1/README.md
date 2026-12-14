@@ -80,3 +80,38 @@ python3 -m unittest research.test_calibration_map research.test_rollout_census
 python3 -m research.composed_reset_review SEALED_TRIAL NEW_REVIEW.json
 python3 -m unittest research.test_composed_reset_review
 ```
+
+## 怎样区分修复与回归
+
+[历史任务恢复批次](finite/summary.json)的四条记录都有完整工具轨迹。两个 Checker 各在第一次编辑后公开通过、同源码提交并终局通过。I²C 补全也在第一次编辑后公开通过，但模型最后给出文字说明，没有调用提交。系统不自动代交，因而保留 null。仅看有没有出现 PASS，无法区分这三条记录。
+
+[尾零计数修复](finite/exchange/census-b1-03/training/rollouts.jsonl)给出了另一条路径。原任务要求把数据相关循环改写成可综合组合电路，仍要准确计算从最低位起连续的零。用输入 4（末三位为 100）即可理解三次修改为什么不同。这里用源码举例，不是给模型追加的测试。
+
+| 动作 | 源码与实际结果 |
+| --- | --- |
+| 3–4 | 低位连续为零的标志被当作二进制编码。输入 4 会给出 3，正确值是 2。公开测试失败 |
+| 5–6 | 用模式匹配找最低有效位。公开通过，源码摘要以 `7ce8b5dd` 开头 |
+| 7–8 | 循环从低位扫到高位，后一次赋值覆盖前一次，又用 7 减下标。对 4 得到 5。公开测试失败 |
+| 9–10 | 写回与第 5 步逐字节一致的源码并提交。没有再测，独立终局通过 |
+
+这条轨迹既有失败后修复，也有公开通过后的回归和恢复。最终交付通过独立整数模型、可信参考等价、综合及自身网表等价。恢复时复用了**已公开测过的源码**，没有在第 9 步后再次调用测试。它可以进入修复示范复核和回归研究，但总数只计一条。对照[功能契约](../../tasks/bitfold_trailing_zero_repair_v1/spec.md)与[独立保留结果](finite/independent.json)可以核查两种判据的职责。
+
+## 换成修复起点以后，错误消失了吗？
+
+前四条单目标桥的六次公开地址错误促使我们把一部分采样移到[两个真实历史起点](D1-plan.json)。两者都在旧试次的第二次公开测试中失败。沿用原工程契约，初始源码来自模型，可能同时包含多处缺陷。没有根据私有成绩挑选起点。
+
+| 起点 | 这次模型做了什么 | 独立终局 |
+| --- | --- | --- |
+| 字节访问桥的地址错误 | 8 次有效源码变化，两次公开测试都在窗口起点输出系统地址。最后编辑后没有再测 | 事务错误，0 |
+| 整字桥缺少 Setup | 9 次有效源码变化，两次公开测试都暴露局部地址与写掩码不符。用完 20 个动作仍未提交 | 无提交，null |
+
+[第一条](repair/exchange/census-d1-00/training/rollouts.jsonl)算出局部偏移后又加回基址，窗口起点输出 `0x100C` 而非零。[第二条](repair/exchange/census-d1-01/training/rollouts.jsonl)在整字写时仅使能一个字节。模型实际收到的是错误类别，数字差异来自事后读取公开执行证据。第二条暴露另一种违例，不能据此断言原时序问题已全面修复。
+
+两次共消耗 339,271 个报告 Token，首条完成时尚未触发块级停止线，第二条结束后已越过 220,000 的逐条检查线。没有第三条。两个起点与前四个实现任务的基址及起始代码都不同，不能据此估计修复相对实现的因果收益。作为对照，[四条历史有限任务](finite/summary.json)共使用 43,966 个报告 Token，出现了一条可核查的回归恢复。于是另行冻结[四次同条件尾零计数重复](C3-plan.json)，观察这类修复是否再次出现。这组是看到首条轨迹后的探索，不能作为事先随机选定的样本。
+
+[成本汇总程序](../../research/calibration_costs.py)按公开、终局、保留三种角色分列实际调用。前十四条含组合桥共 1,466,717 个报告 Token，47 次编译、214 次仿真。组合桥四次编译和 172 次仿真仅提供工具 CPU 时间，不能与其他任务的子进程墙钟相加。未取得货币费用。
+
+```bash
+python3 -m research.calibration_map map.json --waves first-six reset finite repair --blocks A1 A2 A3 A3b A4 B1 D1
+python3 -m research.calibration_costs costs.json first-six reset finite repair
+```
