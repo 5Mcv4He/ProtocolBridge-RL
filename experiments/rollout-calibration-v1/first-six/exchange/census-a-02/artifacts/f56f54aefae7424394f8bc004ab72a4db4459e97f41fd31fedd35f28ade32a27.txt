@@ -1,0 +1,149 @@
+// Finite AHB-Lite to APB4 bridge (aligned SINGLE transfers only).
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  // An AHB transfer has an address phase followed by a data phase.  The
+  // registers below hold the accepted address-phase information while its
+  // corresponding data phase is in progress.
+  typedef enum logic [2:0] {
+    IDLE,       // ready for an address phase
+    SETUP,      // APB setup; the AHB transfer is in its data phase
+    ACCESS,     // APB access; still in the same AHB data phase
+    EVAL,       // one internal cycle before publishing a result
+    ERROR_WAIT, // error response, HREADY low
+    ERROR_DONE  // error response, HREADY high (AHB completion)
+  } state_t;
+
+  state_t state;
+  logic [31:0] addr_q, wdata_q;
+  logic        write_q;
+  logic        result_err_q;
+  logic [3:0]  strb_q;
+
+  wire [32:0] offset_ext = {1'b0,haddr} - 33'h080000004;
+  wire in_aperture = (offset_ext[32] == 1'b0) &&
+                     (offset_ext[31:0] < 32'd28);
+  wire size_ok = (hsize == 3'd2);
+  wire address_ready = (state == IDLE) || (state == ERROR_DONE);
+  wire accept = hsel && htrans[1] && hreadyout;
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = prdata;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'd0;
+    pwdata    = 32'd0;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (state)
+      SETUP: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b0;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      ACCESS: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b1;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      EVAL: begin
+        hreadyout = 1'b0;
+      end
+      ERROR_WAIT: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+      ERROR_DONE: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state        <= IDLE;
+      addr_q       <= 32'd0;
+      wdata_q      <= 32'd0;
+      write_q      <= 1'b0;
+      result_err_q <= 1'b0;
+      strb_q       <= 4'b0000;
+    end else begin
+      case (state)
+        IDLE: begin
+          if (accept) begin
+            if (in_aperture && size_ok) begin
+              addr_q  <= 32'h80000004 + {offset_ext[31:2],2'b00};
+              write_q <= hwrite;
+              wdata_q <= hwdata;
+              strb_q  <= (4'b0001 << offset_ext[1:0]);
+              state   <= SETUP;
+            end else begin
+              state <= ERROR_WAIT;
+            end
+          end
+        end
+
+        SETUP: begin
+          state <= ACCESS;
+        end
+
+        ACCESS: begin
+          if (pready) begin
+            result_err_q <= pslverr;
+            state        <= EVAL;
+          end
+        end
+
+        EVAL: begin
+          if (result_err_q)
+            state <= ERROR_WAIT;
+          else
+            state <= IDLE;
+        end
+
+        ERROR_WAIT: begin
+          state <= ERROR_DONE;
+        end
+
+        ERROR_DONE: begin
+          // This is the AHB data-phase completion cycle.  It is also the
+          // possible address phase of the next transfer.
+          if (accept)
+            result_err_q <= 1'b0;
+          state <= IDLE;
+        end
+
+        default: begin
+          state <= IDLE;
+        end
+      endcase
+    end
+  end
+
+  // address_ready is intentionally named so the permitted address-phase
+  // condition is explicit; hreadyout itself already implements it.
+  logic unused_ok;
+  assign unused_ok = address_ready;
+endmodule

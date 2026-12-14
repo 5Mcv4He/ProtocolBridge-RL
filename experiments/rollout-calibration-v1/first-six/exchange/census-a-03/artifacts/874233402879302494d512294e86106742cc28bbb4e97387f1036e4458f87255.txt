@@ -1,0 +1,135 @@
+// Project-owned finite converter. Generated constants are part of the contract.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [2:0] {
+    S_IDLE, S_SETUP, S_ACCESS, S_OK, S_ERRSETUP, S_ERRWAIT
+  } state_t;
+
+  state_t state;
+  logic        saved_write;
+  logic [31:0] saved_addr;
+  logic [3:0]  saved_strb;
+  logic [31:0] saved_wdata;
+  logic [31:0] saved_rdata;
+  logic        address_is_supported;
+
+  always_comb begin
+    address_is_supported = (haddr[31:4] == 28'hffff_fff) &&
+                           (hsize == 3'd2);
+  end
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'b0;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'b0;
+    pwdata    = 32'b0;
+    pstrb     = 4'b0;
+    pprot     = 3'b000;
+
+    case (state)
+      S_SETUP: begin
+        psel    = 1'b1;
+        pwrite  = saved_write;
+        paddr   = saved_addr;
+        pwdata  = saved_wdata;
+        pstrb   = saved_write ? saved_strb : 4'b0000;
+      end
+
+      S_ACCESS: begin
+        psel    = 1'b1;
+        penable = 1'b1;
+        pwrite  = saved_write;
+        paddr   = saved_addr;
+        pwdata  = saved_wdata;
+        pstrb   = saved_write ? saved_strb : 4'b0000;
+      end
+
+      S_OK: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        hrdata    = saved_rdata;
+      end
+
+      S_ERRSETUP: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      S_ERRWAIT: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        hrdata    = 32'b0;
+      end
+    endcase
+  end
+
+  // Drive the address-phase write data from the captured AHB data phase.
+  // The saved_wdata register starts as zero, so inactive lanes are always
+  // defined.
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state        <= S_IDLE;
+      saved_write  <= 1'b0;
+      saved_addr   <= 32'b0;
+      saved_strb   <= 4'b0;
+      saved_wdata  <= 32'b0;
+      saved_rdata  <= 32'b0;
+    end else begin
+      case (state)
+        S_IDLE: begin
+          if (hsel && htrans[1]) begin
+            if (address_is_supported) begin
+              saved_write <= hwrite;
+              saved_addr  <= (haddr - 32'hffff_fff0) & 32'hffff_fffc;
+              saved_strb  <= 4'b1111;
+              state       <= S_SETUP;
+            end else begin
+              state <= S_ERRSETUP;
+            end
+          end
+        end
+
+        // The AHB data phase begins immediately after acceptance.  Capture WDATA
+        // at its first edge, which is also the edge entering the APB setup state.
+        S_SETUP: begin
+          if (saved_write)
+            saved_wdata <= hwdata;
+          state <= S_ACCESS;
+        end
+
+        S_ACCESS: begin
+          if (pready) begin
+            if (pslverr) begin
+              state <= S_ERRSETUP;
+            end else begin
+              if (!saved_write)
+                saved_rdata <= prdata;
+              state <= S_OK;
+            end
+          end
+        end
+
+        S_OK:        state <= S_IDLE;
+        S_ERRSETUP:  state <= S_ERRWAIT;
+        S_ERRWAIT:   state <= S_IDLE;
+        default:     state <= S_IDLE;
+      endcase
+    end
+  end
+
+endmodule

@@ -1,0 +1,139 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  // An AHB address phase is represented by IDLE.  Its accepted address is
+  // held in *_q while the data phase runs.  APB setup is the first wait cycle
+  // of that data phase, followed by access cycles until PREADY.
+  typedef enum logic [2:0] {
+    IDLE, SETUP, ACCESS, BAD0, BAD1
+  } state_t;
+
+  state_t state;
+  logic [31:0] addr_q, wdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+
+  wire [32:0] offset_ext = {1'b0,haddr} - 33'h080000004;
+  wire in_aperture = (offset_ext[32] == 1'b0) &&
+                     (offset_ext[31:0] < 32'd28);
+  wire size_ok = (hsize == 3'd2);
+  wire accept  = hsel && htrans[1] && hreadyout;
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = prdata;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'd0;
+    pwdata    = 32'd0;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (state)
+      SETUP: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b0;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      ACCESS: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b1;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      BAD0: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+      BAD1: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state   <= IDLE;
+      addr_q  <= 32'd0;
+      wdata_q <= 32'd0;
+      write_q <= 1'b0;
+      strb_q  <= 4'b0000;
+    end else begin
+      case (state)
+        IDLE: begin
+          // This edge accepts the address phase and starts the data phase.
+          // Write data belongs to that data phase and is captured after it
+          // has been presented by the master.
+          if (accept) begin
+            if (in_aperture && size_ok) begin
+              addr_q  <= 32'h80000004 + {offset_ext[31:2],2'b00};
+              write_q <= hwrite;
+              strb_q  <= (4'b0001 << offset_ext[1:0]);
+              state   <= SETUP;
+            end else begin
+              wdata_q <= hwdata;
+              state   <= BAD0;
+            end
+          end
+        end
+
+        SETUP: begin
+          // HWData now belongs to the active AHB data phase.  It is held
+          // unchanged during all following APB access cycles.
+          wdata_q <= hwdata;
+          state   <= ACCESS;
+        end
+
+        ACCESS: begin
+          if (pready)
+            state <= pslverr ? BAD0 : IDLE;
+        end
+
+        BAD0: begin
+          state <= BAD1;
+        end
+
+        BAD1: begin
+          // The error data phase completes on this edge.  Its final cycle
+          // also has HREADY high, permitting a following address phase.
+          if (accept) begin
+            if (in_aperture && size_ok) begin
+              addr_q  <= 32'h80000004 + {offset_ext[31:2],2'b00};
+              write_q <= hwrite;
+              strb_q  <= (4'b0001 << offset_ext[1:0]);
+              wdata_q <= 32'd0;
+              state   <= SETUP;
+            end else begin
+              wdata_q <= hwdata;
+              state   <= BAD0;
+            end
+          end else begin
+            state <= IDLE;
+          end
+        end
+
+        default: state <= IDLE;
+      endcase
+    end
+  end
+endmodule

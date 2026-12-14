@@ -4,6 +4,8 @@
 
 当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **53 份实例**：其中四十六份使用版本化共用入口，其余七份保留各自历史入口。[当前池快照](../experiments/task-space-v2/ahb-router-qualification-v1/pool.json)与[目录](task-catalog.md)分别提供身份和工程含义。
 
+[首批真实模型试次](../experiments/rollout-calibration-v1/README.md)已核对共享构建单目标桥、双目标桥和寄存器的原生交互、提交状态与交换。
+
 单目标 AHB 由原 profile v1 和[共享构建 profile v5](ahb-banked-production.md)处理。多目标桥使用 profile v6。寄存器使用[语义接口 profile v4](semantic-consumer-readmission.md)，通过新 SDK 资格与分层收据连接未变的完整功能对照。它同时支持原逐项编译与共享构建的证据来源。原 profile v2／v3 以及旧寄存器评分的质量暂停保留，新资格不改写历史结果。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
 
 新增的 [21 份准入条目](banked-crossdomain-production.md)已逐份通过同一 `task_consumer_v4.prepare` 准备计划，来源和输入身份匹配，未调用模型；计划准备不是新的运行轨迹。

@@ -1,0 +1,150 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [3:0] {
+    IDLE,
+    APB_SETUP,
+    APB_ACCESS,
+    AHB_OK,
+    AHB_ERR1,
+    AHB_ERR2
+  } state_t;
+
+  state_t state, next_state;
+
+  // Address phase information, retained across the bridge wait states.
+  logic        q_write;
+  logic [1:0]  q_addr;
+  logic [3:0]  q_strb;
+
+  // Write data belongs to the AHB data phase.  It must not change while APB
+  // access wait states are being inserted.
+  logic [31:0] q_wdata;
+  logic [31:0] q_rdata;
+
+  logic        accept;
+  logic        request_ok;
+  logic [31:0] requested_addr;
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'b0;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'b0;
+    pwdata    = 32'b0;
+    pstrb     = 4'b0;
+    pprot     = 3'b0;
+
+    requested_addr = haddr - 32'hffff_fff0;
+    accept = (state == IDLE) && hsel && htrans[1];
+    request_ok = (haddr[31:4] == 28'hfff_ffff) &&
+                 (hsize == 3'd2);
+
+    case (state)
+      APB_SETUP, APB_ACCESS: begin
+        psel    = 1'b1;
+        penable = (state == APB_ACCESS);
+        pwrite  = q_write;
+        paddr   = {30'b0, q_addr};
+        pwdata  = q_wdata;
+        pstrb   = q_write ? q_strb : 4'b0000;
+      end
+
+      AHB_OK: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        hrdata    = q_write ? 32'b0 : q_rdata;
+      end
+
+      AHB_ERR1: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      AHB_ERR2: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+      end
+    endcase
+  end
+
+  always_comb begin
+    next_state = state;
+    case (state)
+      IDLE: begin
+        if (accept)
+          next_state = request_ok ? APB_SETUP : AHB_ERR1;
+      end
+
+      APB_SETUP: begin
+        next_state = APB_ACCESS;
+      end
+
+      APB_ACCESS: begin
+        if (pready) begin
+          if (pslverr)
+            next_state = AHB_ERR1;
+          else
+            next_state = AHB_OK;
+        end
+      end
+
+      AHB_OK:   next_state = IDLE;
+      AHB_ERR1: next_state = AHB_ERR2;
+      AHB_ERR2: next_state = IDLE;
+      default:  next_state = IDLE;
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state   <= IDLE;
+      q_write <= 1'b0;
+      q_addr  <= 2'b00;
+      q_strb  <= 4'b0000;
+      q_wdata <= 32'b0;
+      q_rdata <= 32'b0;
+    end else begin
+      state <= next_state;
+
+      if ((state == IDLE) && accept) begin
+        if (request_ok) begin
+          q_write <= hwrite;
+          q_addr  <= {requested_addr[31:2], 2'b00};
+          q_strb  <= 4'b1111;
+        end
+      end
+
+      // Capture the read result at the APB completion edge so it remains
+      // stable throughout the AHB response phase.
+      if ((state == APB_ACCESS) && pready && !pslverr)
+        q_rdata <= prdata;
+    end
+  end
+
+  // q_wdata is the AHB data-phase sample.  A legal write request reaches
+  // APB_SETUP on the edge after acceptance; hwdata is still the corresponding
+  // data-phase value at that edge and is held in q_wdata for the APB access
+  // and any wait states.
+  always_ff @(posedge clk) begin
+    if (!rst_n)
+      q_wdata <= 32'b0;
+    else if ((state == APB_SETUP) && q_write)
+      q_wdata <= hwdata;
+  end
+
+endmodule

@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/task-space-v2/exchange-inventory-v8.json)为 **160 条研究记录、119 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v17 统一导出入口为 `python3 -m scripts.generated_exchange_v6 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/rollout-calibration-v1/first-six/inventory.json)为 **166 条研究记录、125 条已审查工具轨迹**，另有一条单独审计的中断记录（计入研究记录，未导入训练目录）。新生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -199,4 +199,9 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 
 [`generated_exchange_v6`](../scripts/generated_exchange_v6.py)增加该 profile 的显式分派，保留原有 v10–v16 入口。新[重放审计](../scripts/check_history_repair_replay_v1.py)核对来源、SDK 收据、控制器状态、候选字节与独立评分归档，再由[导出器](../scripts/history_repair_exchange_v1.py)输出实际模型消息、参数和反馈。`training/` 保留终局结果，`evaluation/` 单列保留结果，`analysis/` 明确没有中间候选补测；离线公开日志解释另存，不能加入模型当时的反馈。
 
-两条都有效提交且 Reward=0，全部保留。一条最终源码未公开测试，另一条与已 FAIL 的旧版本完全相同，说明仅统计编辑动作不足以判断候选是否获得验证。[五类篡改及完成恢复检查](../experiments/task-space-v2/history-repair-calibration-v1/manifest.json)实际执行且没有新增模型或仿真。当前库存追加两条至 160 条研究记录／119 条已审查工具轨迹；这不是训练效果或成功率结论。
+两条都有效提交且 Reward=0，全部保留。一条最终源码未公开测试，另一条与已 FAIL 的旧版本完全相同，说明仅统计编辑动作不足以判断候选是否获得验证。[五类篡改及完成恢复检查](../experiments/task-space-v2/history-repair-calibration-v1/manifest.json)实际执行且没有新增模型或仿真。该版库存追加两条至 160 条研究记录／119 条已审查工具轨迹；这不是训练效果或成功率结论。
+
+
+## 单目标与多目标 AHB 的 v18 交换
+
+[消费分派](../scripts/generated_exchange_v7.py)为共享构建的单目标 profile v5 和多目标 profile v6 选择[对应重放器](../scripts/check_material_replay_v6.py)，旧 profile 保持原有导出版本。[首六条普查](../experiments/rollout-calibration-v1/README.md)含五条 v18 和一条寄存器 v16。未提交的记录也能完整重放，奖励仍为 null。复核工具行为时，[分析入口](../research/rollout_census.py)按动作序号和源码摘要关联实际测试，并单独检查送达。识别修复还需审查错误与修改的工程关系。

@@ -1,0 +1,138 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [3:0] {
+    IDLE,
+    APB_SETUP,
+    APB_ACCESS,
+    AHB_OK,
+    AHB_ERR1,
+    AHB_ERR2
+  } state_t;
+
+  state_t state, next_state;
+  // The accepted address and direction are retained for both phases.
+  logic        q_write;
+  logic [31:0] q_addr;
+  logic [3:0]  q_strb;
+
+  logic accept;
+  logic request_ok;
+  logic apb_error;
+  logic [31:0] local_address;
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'b0;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'b0;
+    pwdata    = 32'b0;
+    pstrb     = 4'b0;
+    pprot     = 3'b0;
+
+    accept = (state == IDLE) && hsel && htrans[1];
+
+    local_address = haddr - 32'hffff_fff0;
+    request_ok = (haddr[31:4] == 28'hfff_ffff) &&
+                 (hsize == 3'd2);
+
+    case (state)
+      APB_SETUP: begin
+        psel    = 1'b1;
+        penable = 1'b0;
+        pwrite  = q_write;
+        paddr   = {30'b0, q_addr[1:0]};
+        pwdata  = hwdata;
+        pstrb   = q_write ? q_strb : 4'b0000;
+      end
+
+      APB_ACCESS: begin
+        psel    = 1'b1;
+        penable = 1'b1;
+        pwrite  = q_write;
+        paddr   = {30'b0, q_addr[1:0]};
+        pwdata  = hwdata;
+        pstrb   = q_write ? q_strb : 4'b0000;
+      end
+
+      AHB_OK: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        hrdata    = q_write ? 32'b0 : prdata;
+      end
+
+      AHB_ERR1: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      AHB_ERR2: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+      end
+    endcase
+  end
+
+  always_comb begin
+    next_state = state;
+    case (state)
+      IDLE: begin
+        if (accept)
+          next_state = request_ok ? APB_SETUP : AHB_ERR1;
+      end
+
+      APB_SETUP: begin
+        next_state = APB_ACCESS;
+      end
+
+      APB_ACCESS: begin
+        if (pready) begin
+          if (pslverr)
+            next_state = AHB_ERR1;
+          else
+            next_state = AHB_OK;
+        end
+      end
+
+      AHB_OK:   next_state = IDLE;
+      AHB_ERR1: next_state = AHB_ERR2;
+      AHB_ERR2: next_state = IDLE;
+      default:  next_state = IDLE;
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state   <= IDLE;
+      q_write <= 1'b0;
+      q_addr  <= 2'b0;
+      q_strb  <= 4'b0;
+    end else begin
+      state <= next_state;
+
+      if ((state == IDLE) && accept && request_ok) begin
+        // Retain the address, direction, and byte selects.  For the legal
+        // word size, hsize selects all four lanes.  The write data itself
+        // is sampled in the following AHB data phase.
+        q_write <= hwrite;
+        q_addr  <= {local_address[31:2], 2'b00};
+        q_strb  <= 4'b1111;
+      end
+    end
+  end
+
+endmodule

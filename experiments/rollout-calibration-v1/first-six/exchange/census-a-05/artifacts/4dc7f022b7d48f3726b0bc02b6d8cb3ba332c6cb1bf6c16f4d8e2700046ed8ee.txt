@@ -1,0 +1,237 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic[1:0]psel,output logic penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic[1:0]pready,pslverr,input logic[1:0][31:0]prdata);
+
+  typedef enum logic [2:0] {
+    ST_IDLE, ST_SETUP, ST_ACCESS, ST_RETIRE, ST_ERROR1, ST_ERROR2
+  } state_t;
+  state_t state;
+
+  logic [1:0] sel;
+  logic [1:0] paddr_lo;
+  logic [31:0] full_addr;
+  logic [2:0] size_q;
+  logic write_q;
+  logic mapped_q;
+  logic [1:0] target_q;
+  logic [31:0] lane_addr_q;
+  logic [1:0] offset_q;
+  logic [3:0] strb_q;
+  logic err_q;
+  logic [31:0] rdata_q;
+  logic [1:0] apb_err_q;
+
+  function automatic logic [31:0] apb_address(input logic [31:0] a);
+    begin
+      apb_address = {a[31:2], 2'b00};
+    end
+  endfunction
+
+  function automatic logic [3:0] byte_enables(input logic [2:0] sz,
+                                               input logic [1:0] off);
+    case (sz)
+      3'd1: byte_enables = 4'b0001 << off;
+      3'd2: byte_enables = 4'b0011 << off;
+      default: byte_enables = 4'b1111;
+    endcase
+  endfunction
+
+  // Classify the address and size in the AHB address phase.  The windows are
+  // half-open; in addition to the window check, the selected APB word is
+  // checked so that a transfer at the end of a window cannot spill into a
+  // different local word.
+  always_comb begin
+    sel = 2'b00;
+    paddr_lo = haddr[1:0];
+    full_addr = apb_address(haddr);
+    if (haddr >= 32'h0000100c && haddr < 32'h00001020 &&
+        (apb_address(haddr) + 32'd4) <= 32'h00001020 &&
+        (hsize == 3'd1 || hsize == 3'd2 || hsize == 3'd4) &&
+        (haddr[1:0] + hsize[1:0] <= 3'd4))
+      sel = 2'b01;
+    else if (haddr >= 32'h0000200c && haddr < 32'h00002028 &&
+             (apb_address(haddr) + 32'd4) <= 32'h00002028 &&
+             (hsize == 3'd1 || hsize == 3'd2 || hsize == 3'd4) &&
+             (haddr[1:0] + hsize[1:0] <= 3'd4))
+      sel = 2'b10;
+  end
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp = 1'b0;
+    hrdata = 32'd0;
+    psel = 2'b00;
+    penable = 1'b0;
+    pwrite = 1'b0;
+    paddr = 32'd0;
+    pwdata = 32'd0;
+    pstrb = 4'b0000;
+    pprot = 3'b000;
+
+    case (state)
+      ST_SETUP: begin
+        hreadyout = 1'b0;
+        psel = target_q == 2'd1 ? 2'b01 : 2'b10;
+        penable = 1'b0;
+        pwrite = write_q;
+        paddr = lane_addr_q;
+        pwdata = hwdata;
+        pstrb = write_q ? strb_q : 4'b0000;
+      end
+      ST_ACCESS: begin
+        hreadyout = 1'b0;
+        psel = target_q == 2'd1 ? 2'b01 : 2'b10;
+        penable = 1'b1;
+        pwrite = write_q;
+        paddr = lane_addr_q;
+        pwdata = hwdata;
+        pstrb = write_q ? strb_q : 4'b0000;
+      end
+      ST_RETIRE: begin
+        hreadyout = 1'b1;
+        hresp = err_q;
+        hrdata = (write_q || err_q) ? 32'd0 : apb_rdata;
+      end
+      ST_ERROR1: begin
+        hreadyout = 1'b0;
+        hresp = 1'b1;
+      end
+      ST_ERROR2: begin
+        hreadyout = 1'b1;
+        hresp = 1'b1;
+      end
+      default: begin
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  // Select only the response belonging to the currently executing target.
+  always_comb begin
+    apb_rdata = 32'd0;
+    if (target_q == 2'd1) begin
+      apb_rdata = prdata[0];
+      apb_ready = pready[0];
+      apb_error = pslverr[0];
+    end else if (target_q == 2'd2) begin
+      apb_rdata = prdata[1];
+      apb_ready = pready[1];
+      apb_error = pslverr[1];
+    end else begin
+      apb_ready = 1'b0;
+      apb_error = 1'b0;
+    end
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state <= ST_IDLE;
+      target_q <= 2'd0;
+      write_q <= 1'b0;
+      lane_addr_q <= 32'd0;
+      size_q <= 3'd0;
+      strb_q <= 4'b0000;
+      mapped_q <= 1'b0;
+      err_q <= 1'b0;
+      rdata_q <= 32'd0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (hsel && htrans[1]) begin
+            write_q <= hwrite;
+            lane_addr_q <= full_addr;
+            size_q <= hsize;
+            mapped_q <= |sel;
+            if (sel == 2'b01)
+              target_q <= 2'd1;
+            else if (sel == 2'b10)
+              target_q <= 2'd2;
+            else
+              target_q <= 2'd0;
+            strb_q <= byte_enables(hsize, paddr_lo);
+            rdata_q <= 32'd0;
+            err_q <= 1'b0;
+            if (|sel)
+              state <= ST_SETUP;
+            else
+              state <= ST_ERROR1;
+          end
+        end
+
+        ST_SETUP: begin
+          // The Setup cycle has completed; this edge starts Access.
+          state <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (apb_ready) begin
+            err_q <= apb_error;
+            if (!write_q && !apb_error)
+              rdata_q <= apb_rdata;
+            state <= ST_RETIRE;
+          end
+        end
+
+        ST_RETIRE: begin
+          // The preceding response retires at this edge.  This is also the
+          // first opportunity to accept a new, overlapping address phase.
+          if (hsel && htrans[1]) begin
+            write_q <= hwrite;
+            lane_addr_q <= full_addr;
+            size_q <= hsize;
+            mapped_q <= |sel;
+            if (sel == 2'b01)
+              target_q <= 2'd1;
+            else if (sel == 2'b10)
+              target_q <= 2'd2;
+            else
+              target_q <= 2'd0;
+            strb_q <= byte_enables(hsize, paddr_lo);
+            err_q <= 1'b0;
+            rdata_q <= 32'd0;
+            if (|sel)
+              state <= ST_SETUP;
+            else
+              state <= ST_ERROR1;
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        ST_ERROR1: begin
+          state <= ST_ERROR2;
+        end
+
+        ST_ERROR2: begin
+          if (hsel && htrans[1]) begin
+            write_q <= hwrite;
+            lane_addr_q <= full_addr;
+            size_q <= hsize;
+            mapped_q <= |sel;
+            if (sel == 2'b01)
+              target_q <= 2'd1;
+            else if (sel == 2'b10)
+              target_q <= 2'd2;
+            else
+              target_q <= 2'd0;
+            strb_q <= byte_enables(hsize, paddr_lo);
+            err_q <= 1'b0;
+            rdata_q <= 32'd0;
+            if (|sel)
+              state <= ST_SETUP;
+            else
+              state <= ST_ERROR1;
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        default: state <= ST_IDLE;
+      endcase
+    end
+  end
+endmodule

@@ -1,0 +1,142 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+ localparam logic [2:0] IDLE   = 3'd0,
+                        SETUP  = 3'd1,
+                        ACCESS = 3'd2,
+                        WRSP0  = 3'd3,
+                        WRSP1  = 3'd4,
+                        BREQ   = 3'd5,
+                        BRSP0  = 3'd6,
+                        BRSP1  = 3'd7;
+
+ logic [2:0] state;
+ logic        dir, err, good_rdata;
+ logic [31:0] addr_q, wdata_q, rdata_q;
+ logic [3:0]  strb_q;
+
+ wire accept = hsel && htrans[1] && hreadyout;
+ wire [31:0] offset = haddr - 32'h0001fff0;
+ wire mapped = (haddr >= 32'h0001fff0) && (haddr < 32'h00020014);
+ wire good_size = (hsize == 3'd0) || (hsize == 3'd1) || (hsize == 3'd2);
+ wire good_req = mapped && good_size;
+ logic [3:0] new_strb;
+
+ always_comb begin
+  new_strb = 4'd0;
+  if (hsize == 3'd0)
+   new_strb = 4'b0001 << offset[1:0];
+  else if (hsize == 3'd1)
+   new_strb = 4'b0011 << offset[1:0];
+  else if (hsize == 3'd2)
+   new_strb = 4'b1111;
+ end
+
+ // Registered response payload and the complete APB request are presented
+ // directly from state so they remain stable during Access waits.
+ always_comb begin
+  hreadyout = 1'b1;
+  hresp     = 1'b0;
+  psel      = 1'b0;
+  penable   = 1'b0;
+  pwrite    = dir;
+  paddr     = addr_q;
+  pwdata    = wdata_q;
+  pstrb     = dir ? strb_q : 4'd0;
+  pprot     = 3'd0;
+  hrdata    = (good_rdata && !err) ? rdata_q : 32'd0;
+
+  case (state)
+   SETUP: begin
+    psel = 1'b1;
+   end
+   ACCESS: begin
+    psel    = 1'b1;
+    penable = 1'b1;
+   end
+   WRSP0: begin
+    hreadyout = 1'b0;
+    hresp     = 1'b1;
+   end
+   WRSP1: begin
+    hreadyout = 1'b1;
+    hresp     = 1'b1;
+   end
+   BRSP0: begin
+    hreadyout = 1'b0;
+    hresp     = 1'b1;
+   end
+   BRSP1: begin
+    hreadyout = 1'b1;
+    hresp     = 1'b1;
+   end
+   default: begin
+   end
+  endcase
+ end
+
+ always_ff @(posedge clk) begin
+  if (!rst_n) begin
+   state     <= IDLE;
+   dir       <= 1'b0;
+   addr_q    <= 32'd0;
+   wdata_q   <= 32'd0;
+   rdata_q   <= 32'd0;
+   strb_q    <= 4'd0;
+   err       <= 1'b0;
+   good_rdata<= 1'b0;
+  end else begin
+   // A request is accepted only while the data phase permits completion.
+   if (accept) begin
+    dir        <= hwrite;
+    addr_q     <= {haddr[31:2], 2'b00};
+    wdata_q    <= hwdata;
+    strb_q     <= new_strb;
+    rdata_q    <= 32'd0;
+    good_rdata <= 1'b0;
+    if (good_req) begin
+     state <= SETUP;
+     err   <= 1'b0;
+    end else begin
+     state <= BREQ;
+     err   <= 1'b1;
+    end
+   end else begin
+    case (state)
+     SETUP: state <= ACCESS;
+
+     ACCESS: if (pready) begin
+      if (pslverr) begin
+       err   <= 1'b1;
+       state <= dir ? WRSP0 : BRSP0;
+       rdata_q    <= 32'd0;
+       good_rdata <= 1'b0;
+      end else if (dir) begin
+       err   <= 1'b0;
+       state <= IDLE;
+       rdata_q    <= 32'd0;
+       good_rdata <= 1'b0;
+      end else begin
+       err        <= 1'b0;
+       rdata_q    <= prdata;
+       good_rdata <= 1'b1;
+       state      <= IDLE;
+      end
+     end
+
+     WRSP0: state <= WRSP1;
+     BRSP0: state <= BRSP1;
+     WRSP1: state <= IDLE;
+     BRSP1: state <= IDLE;
+     BREQ:  state <= BRSP0;
+     default: state <= IDLE;
+    endcase
+   end
+  end
+ end
+endmodule

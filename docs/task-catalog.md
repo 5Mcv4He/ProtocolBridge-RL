@@ -8,7 +8,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/task-space-v2/exchange-inventory-v8.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/rollout-calibration-v1/README.md)另列历史实测与消费资格。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/rollout-calibration-v1/first-six/inventory.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
@@ -34,7 +34,7 @@ mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 �
 python3 -m environment.task_pool_v9 PRIVATE_POOL_INDEX.json
 ```
 
-当前索引采用 `qualified-task-pool-index-v8`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
+当前索引采用 `qualified-task-pool-index-v9`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。
 
 新增共享构建 profile 的验收与消费见[寄存器运行说明](register-banked-admission.md#如何复用)与[AHB 运行说明](ahb-banked-production.md#可复现的生产与收据)；逐项编译 profile 的验收、启动与审计命令见[重新准入说明](register-readmission-v2.md#当前入口如何与历史共存)；[原运行说明](register-family-runtime.md#怎样复用运行入口)保留历史作用域。组合任务的运行与审计另见[对应入口](composed-runtime-calibration.md#怎样复用这条路径)。
 

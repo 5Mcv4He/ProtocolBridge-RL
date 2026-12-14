@@ -1,0 +1,117 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [2:0] {
+    IDLE, SETUP, ACCESS, ERR0, ERR1
+  } state_t;
+
+  state_t state;
+  logic [31:0] addr_q, wdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+
+  wire [32:0] offset_ext = {1'b0,haddr} - 33'h080000004;
+  wire in_aperture = (offset_ext[32] == 1'b0) &&
+                     (offset_ext[31:0] < 32'd28);
+  wire size_ok = (hsize == 3'd2);
+  wire accept  = hsel && htrans[1] && hreadyout;
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = prdata;
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'd0;
+    pwdata    = 32'd0;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (state)
+      SETUP: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b0;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      ACCESS: begin
+        hreadyout = 1'b0;
+        psel      = 1'b1;
+        penable   = 1'b1;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = wdata_q;
+        pstrb     = write_q ? strb_q : 4'b0000;
+      end
+      ERR0: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+      ERR1: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+      default: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state   <= IDLE;
+      addr_q  <= 32'd0;
+      wdata_q <= 32'd0;
+      write_q <= 1'b0;
+      strb_q  <= 4'b0000;
+    end else begin
+      case (state)
+        IDLE: begin
+          if (accept) begin
+            if (in_aperture && size_ok) begin
+              addr_q  <= 32'h80000004 + {offset_ext[31:2],2'b00};
+              write_q <= hwrite;
+              wdata_q <= hwdata;
+              strb_q  <= (4'b0001 << offset_ext[1:0]);
+              state   <= SETUP;
+            end else begin
+              state <= ERR0;
+            end
+          end
+        end
+
+        SETUP: begin
+          state <= ACCESS;
+        end
+
+        ACCESS: begin
+          if (pready)
+            state <= pslverr ? ERR0 : IDLE;
+        end
+
+        ERR0: begin
+          state <= ERR1;
+        end
+
+        ERR1: begin
+          // The error data phase completes on this edge. A waiting address is
+          // deliberately not accepted until the next edge.
+          state <= IDLE;
+        end
+
+        default: state <= IDLE;
+      endcase
+    end
+  end
+endmodule

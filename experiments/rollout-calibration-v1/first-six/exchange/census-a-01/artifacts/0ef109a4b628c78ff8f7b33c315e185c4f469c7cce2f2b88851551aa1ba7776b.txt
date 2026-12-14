@@ -1,0 +1,145 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+ localparam logic [2:0] ST_IDLE   = 3'd0,
+                        ST_SETUP  = 3'd1,
+                        ST_ACCESS = 3'd2,
+                        ST_NEXT   = 3'd3,
+                        ST_WERR0  = 3'd4,
+                        ST_WERR1  = 3'd5;
+
+ logic [2:0] state;
+ logic        dir, good_size, err;
+ logic [31:0] addr_q, wdata_q, rdata_q;
+ logic [3:0]  strb_q;
+ logic        next_kind;       // 0: mapped APB request, 1: immediate error
+
+ // A single transfer is either completing or in its address phase.  As in
+ // AHB-Lite, idle cycles may supply address information to determine whether
+ // a following data phase requires local ERROR response.
+ wire w = hsel && htrans[1];
+ wire is_mapped = (haddr >= 32'h0001fff0) && (haddr < 32'h00020014);
+ wire size_ok = (hsize <= 3'd2);
+ wire good_req = is_mapped && size_ok;
+ wire [31:0] offset = haddr - 32'h0001fff0;
+ wire [3:0] transfer_strb = (hsize == 3'd0) ? (4'b0001 << offset[1:0]) :
+                            (hsize == 3'd1) ? (4'b0011 << offset[1:0]) : 4'b1111;
+
+ // Load a queued request on the completion edge.  Liveness is guaranteed
+ // because a legal AHB master supplies address-phase information during an
+ // idle completion cycle when it did not pipeline another address.
+ task automatic load_next;
+  input logic kind;
+  begin
+   dir       <= hwrite;
+   addr_q    <= {haddr[31:2], 2'b00};
+   wdata_q   <= hwdata;
+   strb_q    <= transfer_strb;
+   rdata_q   <= 32'd0;
+   err       <= kind;
+   if (kind) state <= ST_WERR0;
+   else begin
+    good_size <= size_ok;
+    state     <= ST_SETUP;
+   end
+  end
+ endtask
+
+ always_comb begin
+  hreadyout = 1'b1;
+  hresp     = 1'b0;
+  psel      = 1'b0;
+  penable   = 1'b0;
+  pwrite    = dir;
+  paddr     = addr_q;
+  pwdata    = wdata_q;
+  pstrb     = dir ? strb_q : 4'd0;
+  pprot     = 3'd0;
+  hrdata    = (!err && !dir) ? rdata_q : 32'd0;
+
+  case (state)
+   ST_SETUP:  psel = 1'b1;
+   ST_ACCESS: begin psel = 1'b1; penable = 1'b1; end
+   ST_WERR0:  begin hreadyout = 1'b0; hresp = 1'b1; end
+   ST_WERR1:  begin hreadyout = 1'b1; hresp = 1'b1; end
+   default: begin end
+  endcase
+ end
+
+ always_ff @(posedge clk) begin
+  if (!rst_n) begin
+   state     <= ST_IDLE;
+   dir       <= 1'b0;
+   good_size <= 1'b0;
+   err       <= 1'b0;
+   addr_q    <= 32'd0;
+   wdata_q   <= 32'd0;
+   rdata_q   <= 32'd0;
+   strb_q    <= 4'd0;
+   next_kind <= 1'b0;
+  end else begin
+   // Once a transfer was accepted at the IDLE edge, an address phase seen
+   // before its final data cycle is retained for that edge.
+   if (w) begin
+    // Only a non-ERROR data phase or a successful final data cycle creates
+    // the opportunity for a following address phase.
+    if ((state == ST_IDLE && hreadyout) ||
+        (state == ST_ACCESS && pready && !pslverr) ||
+        (state == ST_WERR0)) begin
+     // These forms account for the actual completion/transition timing below;
+     // the explicit old-state decisions overwrite this where appropriate.
+    end
+   end
+
+   case (state)
+    ST_IDLE: begin
+     if (w && hreadyout) load_next(!good_req);
+     else state <= ST_IDLE;
+    end
+
+    ST_SETUP: state <= ST_ACCESS;
+
+    ST_ACCESS: begin
+     if (pready) begin
+      if (pslverr) begin
+       err      <= 1'b1;
+       rdata_q  <= 32'd0;
+       state    <= ST_WERR0;
+      end else begin
+       err      <= 1'b0;
+       rdata_q  <= dir ? 32'd0 : prdata;
+       // A queued address is observed on this completion edge.
+       if (w) load_next(!good_req);
+       else state <= ST_IDLE;
+      end
+     end
+    end
+
+    ST_WERR0: begin
+     // First ERROR cycle: bus held not-ready.  A pipelined address can wait
+     // for the final cycle, so preserve whether a pending request existed.
+     next_kind <= w && !good_req;
+     state <= ST_WERR1;
+    end
+
+    ST_WERR1: begin
+     // ERROR completion.  The master may have a following address, or may be
+     // supplying the terminal address phase of this failed transfer.
+     if (w) begin
+      // During an unpreceded WERR0 no pending address exists; determine the
+      // transfer from current signals.  The detector below is replaced by the
+      // pending flag in the corrected implementation.
+      load_next(!good_req);
+     end else state <= ST_IDLE;
+    end
+
+    default: state <= ST_IDLE;
+   endcase
+  end
+ end
+endmodule
