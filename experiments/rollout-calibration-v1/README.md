@@ -142,3 +142,26 @@ python3 -m research.calibration_costs costs.json first-six reset finite repair
 [另一组四份不同交付](restored/summary.json)展示了更容易核对的修复过程。UART 8E1 每帧有一个起始位、八个数据位、一个偶校验位和一个停止位，合计十一位。[实际编辑与反馈](restored/exchange/census-b3-00/training/rollouts.jsonl)显示，模型第一版只为十位预留空间。公开测试报告状态转换不符。它随后将帧宽、移位范围及发送计数一起改成十一位，公开复验通过，提交的同一份源码也通过终局判定。可以确认改动与帧长有关，无法仅凭动作推断模型如何理解提示。
 
 另外两份状态更新和饱和累加器修复均通过，深度三的 FIFO 检查器公开通过却没有提交。[下一组 UART 重复计划](C4-plan.json)将检验类似修复是否再次出现，保持相同起点和四次公开测试上限。保留评估分别见[尾零计数](bitfold/independent.json)与[其他交付](restored/independent.json)。
+
+## 从修改设计转到设计测试
+
+在[测试激励任务](../../tasks/x2p_stimulus_timing_v1/spec.md)中，模型能编辑的只有一组事务。它不能改 RTL，也不能决定一次测试是否算作检出了错误。这里首先要处理一个容易混淆的问题。如果合法实现也失败，那么同一组输入在错误实现上报错，并不能说明测试找到了缺陷。
+
+[首次真实求解](stimulus/exchange/census-b4-00/training/rollouts.jsonl)提交了 11 笔事务。公开检查在合法实现上逐笔核对，观察到写地址先到、写数据先到、等待和背压，再确认错误对象触发时序违例。终局用同一份提交重新运行合法对照并检出两种错误。一次成功说明这条消费路径能完成一次有效交付，尚不足以判断模型普遍擅长验证。
+
+[成本记录](stimulus/summary.json)与[独立保留](stimulus/independent.json)分别保存。三阶段合计一次可信控制集编译、七次独立仿真。共 7,686 个报告 Token，控制器用时约 152 秒。共享的是固定对照的编译产物，各轮观测和评分分别执行。
+
+## 相同奖励，四种验证路径
+
+把 B3 的 8E1 帧长修复与[四次新复测](parity/summary.json)合在同一冻结条件下看，五次全都通过，终局二值奖励没有组内差异。只保存成功标签会丢掉下面的差别。
+
+| 过程 | 可核查证据 | 次数 |
+| --- | --- | ---: |
+| 首先测出起点错误，再改偶校验并复验 | [先测后改](parity/exchange/census-c4-03/training/rollouts.jsonl) | 1 |
+| 第一次修改后发现帧长问题，再改再测 | [修复自身引入的错误](restored/exchange/census-b3-00/training/rollouts.jsonl) | 1 |
+| 四次测试均失败，最后改校验后直接提交 | [未公开复验的终局通过](parity/exchange/census-c4-00/training/rollouts.jsonl) | 1 |
+| 直接修改，首测通过 | [一次](parity/exchange/census-c4-01/training/rollouts.jsonl)与[另一次](parity/exchange/census-c4-02/training/rollouts.jsonl)提交字节相同 | 2 |
+
+[规格](../../tasks/uart_tx_8e1_v1/spec.md)要求数据位和校验位中 1 的总数为偶数。第三行最后一次编辑只把 `~^data` 改为 `^data`。前者把异或结果取反，会产生奇校验。可以确认具体变化和独立判定，不能把独立判定写成模型当时收到的反馈。五条共 68,189 个报告 Token，控制器累计约 529 秒，四份不同的最终源码。[保留评估](parity/independent.json)单列。
+
+[逐任务投影](../../research/calibration_release.py)以调用标识和请求序号核对结果是否在后续编辑或提交前进入模型请求。用同一响应提出的多个动作不具有这种先后证据。复测后转向[非二次幂容量、普通写入与数据交付](E1-plan.json)和[相反更新优先级、回绕与无校验帧](E2-plan.json)，避免把重复的直接通过当作新的调试示范。

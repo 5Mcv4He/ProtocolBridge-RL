@@ -1,0 +1,41 @@
+module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,
+               output logic ready,tx);
+  localparam logic [3:0] BIT_LAST = 4'd15;
+
+  logic [9:0]  frame;
+  logic [3:0]  bit_count;
+  logic [3:0]  cycle_count;
+  logic        busy;
+
+  assign ready = ~busy;
+  assign tx    = busy ? frame[0] : 1'b1;
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      frame       <= 10'h3ff;
+      bit_count   <= 4'd0;
+      cycle_count <= 4'd0;
+      busy        <= 1'b0;
+    end else if (busy) begin
+      if (cycle_count == BIT_LAST) begin
+        cycle_count <= 4'd0;
+        if (bit_count == 4'd9) begin
+          busy <= 1'b0;
+        end else begin
+          frame     <= {1'b1, frame[9:1]};
+          bit_count <= bit_count + 4'd1;
+        end
+      end else begin
+        cycle_count <= cycle_count + 4'd1;
+      end
+    end else if (valid) begin
+      // Start bit, data[0..7], even parity, then stop bit.
+      frame       <= {1'b1, ^data, data, 1'b0};
+      bit_count   <= 4'd0;
+      cycle_count <= 4'd0;
+      busy        <= 1'b1;
+    end else begin
+      cycle_count <= 4'd0;
+    end
+  end
+endmodule
