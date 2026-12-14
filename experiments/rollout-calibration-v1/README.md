@@ -165,3 +165,17 @@ python3 -m research.calibration_costs costs.json first-six reset finite repair
 [规格](../../tasks/uart_tx_8e1_v1/spec.md)要求数据位和校验位中 1 的总数为偶数。第三行最后一次编辑只把 `~^data` 改为 `^data`。前者把异或结果取反，会产生奇校验。可以确认具体变化和独立判定，不能把独立判定写成模型当时收到的反馈。五条共 68,189 个报告 Token，控制器累计约 529 秒，四份不同的最终源码。[保留评估](parity/independent.json)单列。
 
 [逐任务投影](../../research/calibration_release.py)以调用标识和请求序号核对结果是否在后续编辑或提交前进入模型请求。用同一响应提出的多个动作不具有这种先后证据。复测后转向[非二次幂容量、普通写入与数据交付](E1-plan.json)和[相反更新优先级、回绕与无校验帧](E2-plan.json)，避免把重复的直接通过当作新的调试示范。
+
+## 计数器什么时候不该动
+
+[深度五的 FIFO 检查器](../../tasks/fifo_checker_d5_v1/spec.md)要追踪尚未退休的请求身份。设队列已满，每拍退休队首并加入一个新请求。队首的身份在变，占用量始终应为五。
+
+[第一条提交](extension/exchange/census-e1-00/training/rollouts.jsonl)在出队时减一，入队时却只在没有同时出队时才加一。因此第一次交换后，尾部写入位置正确，计数却降成了四。继续交换，合法请求会被误报。第二版把尾部索引的计算移到组合逻辑中，计数的更新条件没有变。两次公开测试均失败，第二版仍被提交并在终局失败。
+
+[四次独立重复](depth/summary.json)带来三个可信通过和一个未提交。通过的实现可以[按 push、pop 组合统一更新计数](depth/exchange/census-e3-01/training/rollouts.jsonl)，也可以[为同时交换单列数据移动分支](depth/exchange/census-e3-03/training/rollouts.jsonl)。五次中已经观察到正负两种奖励，但只有四个可信判定。未提交的一条采用环形指针，不能把它的公开 PASS 当作终局证据。单槽组也只有四个可信判定，暂时不能把组间差异归因于容量。
+
+### 改变状态语义和交付方式
+
+[长期保持的状态](priorities/summary.json)与[另一组工程交付](extension/summary.json)各选用四种问题。硬件置位与软件清除同周期发生时，清除优先的修复通过。累加器改为回绕和串行帧去掉校验也分别通过。深度二检查器在编辑请求被拒后，第二次测试的字节仍与第一次相同。两次公开通过，最终没有提交。
+
+[I²C 组字](extension/exchange/census-e1-03/training/rollouts.jsonl)保留串行接收骨架，每帧内两个字节拼成一项数据，遇到 STOP 时要丢弃残余半字。公开检查实测 8 帧共 51 字节，其中 5 帧长度为奇数，输出了 (51 − 5) / 2 = 23 项。模型在 STOP 分支清除暂存标志，提交通过。下一步按已冻结的[组字](E5-plan.json)和[位计数](E4-plan.json)条件检查不同交付的可重复性。独立保留结果分列于[第一组](extension/independent.json)、[第二组](priorities/independent.json)和[深度五复测](depth/independent.json)。
