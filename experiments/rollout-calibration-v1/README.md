@@ -179,3 +179,9 @@ python3 -m research.calibration_costs costs.json first-six reset finite repair
 [长期保持的状态](priorities/summary.json)与[另一组工程交付](extension/summary.json)各选用四种问题。硬件置位与软件清除同周期发生时，清除优先的修复通过。累加器改为回绕和串行帧去掉校验也分别通过。深度二检查器在编辑请求被拒后，第二次测试的字节仍与第一次相同。两次公开通过，最终没有提交。
 
 [I²C 组字](extension/exchange/census-e1-03/training/rollouts.jsonl)保留串行接收骨架，每帧内两个字节拼成一项数据，遇到 STOP 时要丢弃残余半字。公开检查实测 8 帧共 51 字节，其中 5 帧长度为奇数，输出了 (51 − 5) / 2 = 23 项。模型在 STOP 分支清除暂存标志，提交通过。下一步按已冻结的[组字](E5-plan.json)和[位计数](E4-plan.json)条件检查不同交付的可重复性。独立保留结果分列于[第一组](extension/independent.json)、[第二组](priorities/independent.json)和[深度五复测](depth/independent.json)。
+
+## 公开验过，为什么仍然缺少终局奖励
+
+位计数修复要把输入中 1 的数量算对，还要满足综合和等价检查。将[最初一次](extension/summary.json)与[四次复测](population/summary.json)按相同条件连接，五次首测都通过，只有两次提交。因而启动口径是 2/5，可判定口径是 2/2。其余三次没有独立终局判定，也没有证据说明一定会通过。保留评估另见[独立记录](population/independent.json)。
+
+[后续抽样顺序](adaptive-selection.json)优先补足尚未覆盖的寄存器语义和完整串行接口实现。每组各一次，依次检查全局余量。高地址混合属性、带只读邻居、两个不同掩码的可写寄存器分别观察不同更新规则。I²C 全实现要求同时处理引脚时序与数据事件，可与提供时序骨架时到达的检查阶段比较。任务说明、初始材料与样本量不同，不估算单一因果效应。
