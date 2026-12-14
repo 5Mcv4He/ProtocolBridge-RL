@@ -185,3 +185,16 @@ python3 -m research.calibration_costs costs.json first-six reset finite repair
 位计数修复要把输入中 1 的数量算对，还要满足综合和等价检查。将[最初一次](extension/summary.json)与[四次复测](population/summary.json)按相同条件连接，五次首测都通过，只有两次提交。因而启动口径是 2/5，可判定口径是 2/2。其余三次没有独立终局判定，也没有证据说明一定会通过。保留评估另见[独立记录](population/independent.json)。
 
 [后续抽样顺序](adaptive-selection.json)优先补足尚未覆盖的寄存器语义和完整串行接口实现。每组各一次，依次检查全局余量。高地址混合属性、带只读邻居、两个不同掩码的可写寄存器分别观察不同更新规则。I²C 全实现要求同时处理引脚时序与数据事件，可与提供时序骨架时到达的检查阶段比较。任务说明、初始材料与样本量不同，不估算单一因果效应。
+
+## 读懂等待周期
+
+[三条补充的寄存器试次](registers/summary.json)中，只读邻居和两个可写寄存器分别首次编辑通过。高地址混合属性的提交在状态语义得到充分检查之前就暴露了等待错误。
+
+| 要求 | 第一个 Access 沿 | 第二个 | 第三个 | 第四个 |
+| --- | --- | --- | --- | --- |
+| 等待三拍 | 等待 | 等待 | 等待 | 完成 |
+| [混合寄存器提交](registers/exchange/census-f1-00/training/rollouts.jsonl) | 等待 | 等待 | 完成 | 已结束 |
+
+模型在计数器等于 2 时拉高 PREADY。公开检查两次报告时序失败，离线日志将问题定位为等待沿数不符。两版之间只是去掉了使能条件，完成门槛不变。另一个[要求等待两拍的提交](registers/exchange/census-f2-00/training/rollouts.jsonl)也用了计数值 2，却符合该题的契约。这个例子说明等待变化有可独立验证的含义，尚不能证明改变等待数会稳定改变难度。
+
+[组字骨架复测](assembly/summary.json)加上首次试验共五次，首测都通过，三次提交且终局通过，两次未提交。五次控制器累计约 645 秒，报告 60,842 个 Token。在新增同类样本之前，应先核查公开通过后没有提交的交付损失。[组字保留结果](assembly/independent.json)与[寄存器保留结果](registers/independent.json)只用于独立评估。
