@@ -93,6 +93,8 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 
 [跨域两轮生产](docs/evidence-guided-production.md)使用冻结生产器生成 20 份寄存器与 16 份 AHB 转换契约，36 份现均完成[独立实例验收](docs/banked-crossdomain-production.md)。寄存器和 AHB 的完整控制集合均已有来源匹配的共享构建方法；[新四份 AHB 契约](docs/ahb-banked-production.md)进一步完成实例准入与消费资格。每个实现仍实际仿真，领域独立判据保持不变。复用的是来源匹配的机制，新实例的功能结果不会从旧任务继承，也无需为新身份增加运行器分支。第二轮选题使用契约特征和实测成本；历史失败加分在该小批次未改变选中结果，尚不能据此宣称模型反馈改善了生产分布。
 
+把单目标桥接到两个外设会带来新的问题。两个地址都换算成偏移 4，桥怎么知道应返回谁的数据？[多目标转换实验](docs/ahb-router-controls.md)分别检查每个目标的存储、等待、响应和复位，并直接统计上一笔退休和下一笔接受同拍发生时的目标切换。两份组合候选单列，尚未进入模型采样池。
+
 ### 3.1 从新地址契约批量生产
 
 下面是[字对齐路由生产器](task_families/router_v6/README.md)支持的一份示例契约。窗口以基址和字节长度表示，接口仍为 32-bit AXI4-Lite 到三个 APB4 目标、全局最多一笔未退休事务。
@@ -256,7 +258,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 | 已有实际证据 | 尚待验证或扩展 |
 | :--- | :--- |
-| 四个有限生成域；40 份地址候选、40 份跨域候选，51 份来源匹配且当前开放 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
+| 四个已开放生成域共 51 份来源匹配实例，另有两份多目标 AHB 功能对照候选 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
 | [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md)、[三条真实试次及复位质量挑战](docs/material-calibration-quality.md) 与[寄存器 v2 重新准入](docs/register-readmission-v2.md) | 更广参数与交互义务的独立挑战 |
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[寄存器构建对照](docs/register-build-cost-v2.md)、[21 份批量准入](docs/banked-crossdomain-production.md)、[AHB 跨实例对照](docs/ahb-cross-instance-build.md)与[四实例准入／消费](docs/ahb-banked-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |

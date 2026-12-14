@@ -12,6 +12,7 @@
 | --- | --- |
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v2/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |
 | 新协议关系 | [AHB→APB 生成与工业对照](ahb-conversion-production.md)、[共用消费与真实求解](material-task-consumer.md)；角色资格、实例准入及求解分别验收 |
+| 组合候选 | [多目标 AHB 桥](ahb-router-controls.md)将单目标转换核心与译码器组合，分别实例化 APB 从端和 Monitor，独立核对跨目标切换、响应及复位。仅限功能对照 |
 | 跨域批次 | [材料与准入控制器](cross-domain-production.md)：冻结新契约，按既有领域判据验收；[新控制器](banked-crossdomain-production.md)保留原跨域分组和恢复路径；[新增 AHB 共享构建与实例收据](ahb-banked-production.md)单独版本化，逐例重算功能判据 |
 | 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照；[可信控制集合共享构建](register-banked-admission.md)另具方法与消费资格；[AHB 跨实例方法](ahb-cross-instance-build.md)已有等工作量对照，并完成[四实例准入及消费资格](ahb-banked-production.md) |
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |

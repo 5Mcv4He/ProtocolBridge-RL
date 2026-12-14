@@ -46,5 +46,6 @@ SVG 内含系统深色偏好样式，不支持时仍可使用浅色画布；不�
 - [功能优先的结构优化](function-first-optimization.svg)：四类前置检查与资源判定边界，对应[实际研究](../bitfold-optimization-evaluation.md)。颜色沿用可信工具／任务语义，不将较小结构直接画作正确结果。
 
 - [AHB 转换检查职责](ahb-conversion-checks.svg)：AHB 主端、候选桥、APB 从端与独立接口账本；对应[候选生产研究](../ahb-conversion-production.md)。图不表示已通过任务池运行准入。
+- [同一偏移与独立目标](ahb-target-identity.svg)展示双目标地址换算、选中响应和分目标核对，见[多目标组合实验](../ahb-router-controls.md)。
 
 - [历史失败到修复交付](historical-repair-boundary.svg)：历史公开错误见证、受控求解与独立新评分的边界；对应[生产及实际机制验收](../historical-repair-production.md)。图不把确定性 SDK 正对照描述为模型修复。
