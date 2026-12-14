@@ -14,7 +14,7 @@
 
 ## 新契约生成与当前可运行池
 
-[多目标 AHB→APB 生成器](ahb-router-controls.md)另有双目标与三目标候选。两份均使用独立的逐目标功能对照，尚未取得任意提交评分与运行资格，不计入下述可运行池。
+[多目标 AHB→APB 生成器](ahb-router-controls.md)另有双目标与三目标候选。两份均完成逐目标功能对照，双目标另有[独立评分与会话验收](ahb-router-grading.md)。原生求解资格仍待验证，两份均不计入下述可运行池。
 
 新生产研究另外生成两轮各 20 份地址契约。当前五份实例有修订后来源匹配准入：`batcha`、`batche`、`roundwordn`、`roundworda`、`roundwordq`（完整身份均为 `x2p_router_<名称>_v1`）。其余候选与历史通过版本分别记录，不自动计为当前可运行任务。[生产报告](task-space-production.md)给出工程差异、拒绝原因与实际成本；[工业证据](../experiments/task-space-v1/production/word-controls-v1/manifest.json)不能被材料生成结果代替。
 

@@ -29,7 +29,7 @@
 | 求解数据怎样触发质量修正 | [三条真实试次与同步复位误拒绝](material-calibration-quality.md)、[v2 完整功能对照](register-verifier-v2.md)、[重新准入与消费边界](register-readmission-v2.md) |
 | 新任务怎样进入共用求解入口 | [共用消费接口、两域实际验收及复现](material-task-consumer.md) |
 | 新资源角色如何进入任务池 | [APB 寄存器运行闭环](register-family-runtime.md)、[组合运行与失败分析](composed-runtime-calibration.md) |
-| 新协议关系怎样增加转换义务 | [AHB→APB 候选生产与独立检查](ahb-conversion-production.md)、[任意候选评分与审计](ahb-independent-grading.md)、[AHB 主动角色资格](../verification_components/ahb_master_v1/README.md)、[多目标转换与响应身份](ahb-router-controls.md) |
+| 新协议关系怎样增加转换义务 | [AHB→APB 候选生产与独立检查](ahb-conversion-production.md)、[任意候选评分与审计](ahb-independent-grading.md)、[AHB 主动角色资格](../verification_components/ahb_master_v1/README.md)、[多目标转换与响应身份](ahb-router-controls.md)、[双目标独立评分](ahb-router-grading.md) |
 | 如何降低工业构建成本且保留检查 | [修正版寄存器等工作量对照](register-build-cost-v2.md)、[历史 v1 对照](shared-register-build.md)、[AHB 逐场景复核](ahb-build-cost.md)、[跨实例构建与 40 对场景](ahb-cross-instance-build.md)、[四实例共享构建准入及消费](ahb-banked-production.md) |
 | 地址窗口变化会引入哪些验证义务 | [路由族生产](task-family-production.md)、[漏检与校准](router-family-evaluation.md)、[生成器入口](../task_families/router_v1/README.md) |
 | 容量变化怎样影响回绕与退休账目 | [队列族生产](queue-family-production.md)、[实际验收与模型研究](queue-family-evaluation.md)、[生成器入口](../task_families/queue_v1/README.md) |
