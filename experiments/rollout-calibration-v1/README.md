@@ -48,3 +48,18 @@ python3 -m unittest research.test_evaluation_inventory
 ```
 
 [窗口与停止规则](window.json)约束全部批次。[A1](A1-plan.json)先验收一条共享构建 AHB 真实求解的审计与交换，再按 [A2](A2-plan.json) 扩展。[A3](A3-plan.json) 交错安排寄存器和双目标桥。[A3b](A3b-plan.json) 以首条多目标桥能够完整重放为前提。批次内 Token 阈值在每条结束后检查，单条可能超过该值。计划行不计为真实启动。
+
+## 怎样重复测量同一项能力
+
+把一个 FIFO 从深度 1 改成 3，检查器除了判断同时入队和出队，还要记住不同位置的数据身份和回绕。两种任务都叫 FIFO Checker，合并统计却回答不了模型处理哪一种状态时遇到了困难。
+
+为此，在看到本轮两项 Checker 的首个结果前就固定了[第一组](C1-plan.json)与[第二组](C2-plan.json)交错重复。加上 B1，单槽 FIFO 和 W1C 状态预测分别计划五次。[后者](../../tasks/register_checker_w1c_v1/spec.md)要记住 16 个独立地址的状态，写入 1 清除对应位，遇到错误读回也要保留原来的预测值。两项使用各自固定的输入、起始文件和评分器。以五次可信评分为描述分布的最低观察数，只标记全 1、全 0 或混合。少于五次或评分有疑问时暂不判断。没有结果驱动的补抽。
+
+[串行协议与结构约束](B2-plan.json)和[旧任务恢复](B3-plan.json)用于补足这些重复没有涉及的能力。B3 将原生运行入口与具体任务的门禁依赖一起冻结。例如 UART 使用重新检查停止位边界的[第五版判据](../../docs/task-production-stage-v2.md)，旧成绩只供历史研究。优先顺序为 B1、D1、C1、C2、B2、B3，受窗口和各块停止条件约束。各组计划均不等同于已执行数量。
+
+[逐任务汇总](../../research/calibration_map.py)从已审查批次的训练侧交换核对试次、来源和终局交付。它把任务池中的材料入口与历史包入口分开，也检查有限任务门禁列出的每个依赖。依赖相符只说明源码仍能对上原证据，仍需单独核验运行条件。下例可在公开仓库重算首六条记录，无需访问保留结果。
+
+```bash
+python3 -m research.calibration_map first-six-map.json --waves first-six --blocks A1 A2 A3
+python3 -m unittest research.test_calibration_map research.test_rollout_census
+```

@@ -141,9 +141,15 @@ def summarize(rows):
 
 def block(directory):
     directory = Path(directory)
+    results = read(directory/'runs/results.json')
+    composed = 'trials' in results and 'completed_records' not in results
+    expected = results['completed'] if composed else results['completed_records']
+    if composed and (len(results['trials']) != expected or
+                     sha(directory/'study-plan.json') != sha(directory/'runs/study-plan.json')):
+        raise ValueError('Unmatched package study')
     rows = []
     for path in sorted(directory.glob('exchange/*/manifest.json')):
-        plan = directory/(path.parent.name+'.json')
+        plan = directory/('study-plan.json' if composed else path.parent.name+'.json')
         receipt = read(directory/(path.parent.name+'-export.json'))
         h = receipt['manifest_sha256']
         if sha(path)!=h:
@@ -156,7 +162,7 @@ def block(directory):
             raise ValueError('Missing grade binding')
         row.update(export_seconds=receipt['wall_seconds'])
         rows.append(row)
-    if not rows or len(rows)!=read(directory/'runs/results.json')['completed_records']:
+    if not rows or len(rows)!=expected:
         raise ValueError('Reconcile missing exports before aggregating')
     return rows
 
