@@ -115,3 +115,22 @@ python3 -m unittest research.test_composed_reset_review
 python3 -m research.calibration_map map.json --waves first-six reset finite repair --blocks A1 A2 A3 A3b A4 B1 D1
 python3 -m research.calibration_costs costs.json first-six reset finite repair
 ```
+
+## 五次独立求解能看到什么
+
+固定输入和起点后，将 B1 的两个检查器分别与 [C1、C2 的八条新轨迹](checkers/summary.json)按条件摘要连接。两组共十次都在第一次编辑后调用公开测试并通过。只有九次真的提交，九份提交的文件哈希都不同。字节不同并不能证明采用了九种不同算法。
+
+| 检查器 | 终局通过 / 启动 | 通过 / 可信判定 | null | 报告 Token |
+| --- | ---: | ---: | ---: | ---: |
+| 单槽 FIFO | 4/5 | 4/4 | 1 | 32,305 |
+| W1C 寄存器 | 5/5 | 5/5 | 0 | 31,878 |
+
+[未提交的 FIFO 试次](checkers/exchange/census-c1-00/training/rollouts.jsonl)只有公开结果。它和 I²C 一样，提示应把“任务可以做出来”与“模型完成交付”分开测量。W1C 在这个小组内没有二值奖励差异，FIFO 只有四个可判定样本，未达到事先设定的五个。两组均没有观察到公开失败后的修复。若目标是收集调试过程，继续复制相似的检查器并不划算。
+
+### 有测试机会却仍然失败
+
+[串行协议批次](serial/summary.json)换成了真实引脚的输出控制。RFFE 三次公开测试依次遇到总线未按时释放、数据校验不符和总线未按时释放。提交版未再公开测试，终局仍在释放时序上失败。不同首错交替出现，没有证明它曾修复第一处错误。
+
+[SWD 的读目标](../../tasks/swd_read_v1/spec.md)需要在确认阶段取得数据线控制权。[最终 RTL](serial/exchange/census-b2-01/training/rollouts.jsonl)把输出使能复位为零，却只在使能已经为一的分支里给它赋一。于是无法从空闲进入驱动状态。前两次测试用的是同一份源码，四次均报确认或输出归属错误。最后一次测试的失败源码原样提交，终局再次失败。这条包含一次非法编辑请求，但其后有真正生效的编辑，不能完全归因于动作协议。
+
+两条共用 231,696 个报告 Token，触发[批次停止规则](B2-plan.json)。第三个结构优化计划位没有启动，不进入通过率分母。保留结果分别见[检查器](checkers/independent.json)和[串行协议](serial/independent.json)。

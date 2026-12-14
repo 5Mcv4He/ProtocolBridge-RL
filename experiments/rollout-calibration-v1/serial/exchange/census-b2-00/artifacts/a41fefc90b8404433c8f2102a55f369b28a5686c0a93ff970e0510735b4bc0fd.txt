@@ -1,0 +1,167 @@
+module rffe_register(
+  input  logic clk,
+  input  logic rst_n,
+  input  logic sclk,
+  input  logic sdata,
+  output logic sdata_out,
+  output logic sdata_oe
+);
+
+  logic sclk_d;
+  logic sdata_d;
+  logic sclk_rise;
+  logic sclk_fall;
+  logic [7:0] regs [0:15];
+
+  // Clock-domain crossing state.  The pulse flags are generated in the
+  // 500 MHz domain and each one is held for one sample interval.
+  logic rx_rise_t;
+  logic rx_fall_t;
+  logic rx_rise_s1, rx_rise_s2;
+  logic rx_fall_s1, rx_fall_s2;
+  logic rx_rise;
+  logic rx_fall;
+
+  logic rx_active;
+  logic rx_is_read;
+  logic [3:0] rx_addr;
+  logic [2:0] rx_count;
+  logic [8:0] rx_shift;
+  logic rx_parity;
+
+  logic tx_active;
+  logic tx_start_pending;
+  logic [3:0] tx_addr;
+  logic [3:0] tx_count;
+  logic [8:0] tx_shift;
+  logic tx_oe;
+
+  integer i;
+
+  // Detect the two active SCLK edges.  Their short registered pulses are
+  // transferred through two flip-flops into the fast clock domain.
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      sclk_d     <= 1'b0;
+      sdata_d    <= 1'b0;
+      rx_rise_t  <= 1'b0;
+      rx_fall_t  <= 1'b0;
+      rx_rise_s1 <= 1'b0;
+      rx_rise_s2 <= 1'b0;
+      rx_fall_s1 <= 1'b0;
+      rx_fall_s2 <= 1'b0;
+    end else begin
+      sclk_d     <= sclk;
+      sdata_d    <= sdata;
+      rx_rise_t  <= sclk & ~sclk_d;
+      rx_fall_t  <= ~sclk & sclk_d;
+      rx_rise_s1 <= rx_rise_t;
+      rx_rise_s2 <= rx_rise_s1;
+      rx_fall_s1 <= rx_fall_t;
+      rx_fall_s2 <= rx_fall_s1;
+    end
+  end
+
+  assign rx_rise = rx_rise_s1 & ~rx_rise_s2;
+  assign rx_fall = rx_fall_s1 & ~rx_fall_s2;
+
+  // Input frame collector and register file.
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      rx_active     <= 1'b0;
+      rx_is_read    <= 1'b0;
+      rx_addr       <= 4'b0000;
+      rx_count      <= 3'b000;
+      rx_shift      <= 9'b0;
+      rx_parity     <= 1'b0;
+      for (i = 0; i < 16; i = i + 1)
+        regs[i] <= 8'b0;
+    end else begin
+      if (rx_fall) begin
+        // A new command always begins with the first falling edge.  The
+        // information in the shift register is completed on the following
+        // rising edge, while the master parks the bus with a zero.
+        if (!rx_active) begin
+          rx_active  <= 1'b1;
+          rx_shift   <= {8'b0, sdata };
+          rx_parity  <= sdata;
+          rx_count   <= 3'd1;
+          rx_is_read <= 1'b0;
+          rx_addr    <= 4'b0000;
+        end else begin
+          rx_shift <= {rx_shift[7:0], sdata};
+          rx_parity <= rx_parity ^ sdata;
+          if (rx_count == 3'd7) begin
+            rx_count <= 3'd0;
+          end else begin
+            rx_count <= rx_count + 3'd1;
+          end
+        end
+      end
+
+      if (rx_rise) begin
+        // The rising edge which follows the command parity ends reception.
+        // Only the command itself is interpreted here; data/parity frames are
+        // completed after their own bus-park edge.
+        rx_parity <= rx_parity ^ sdata;
+      end
+    end
+  end
+
+  // The two-stage protocol state machine is kept in its own always block so
+  // that the physical output is never asserted during input or idle time.
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      tx_active      <= 1'b0;
+      tx_start_pending <= 1'b0;
+      tx_addr        <= 4'b0000;
+      tx_count       <= 4'd0;
+      tx_shift       <= 9'b0;
+      tx_oe          <= 1'b0;
+      sdata_out      <= 1'b0;
+      sdata_oe       <= 1'b0;
+    end else begin
+      sdata_oe  <= tx_oe;
+      rx_active <= rx_active; // keep the protocol state visible to synthesis
+
+      // A read command is recognized after 13 sampled command bits.  The
+      // command is assembled directly from the current shift frame.  The
+      // first park edge is handled by the read-state machine below.
+      if (rx_rise && rx_active && (rx_count == 3'd1) && sdata) begin
+        // Placeholder: command validation is performed at the frame boundary
+        // below; this branch deliberately has no effect.
+      end
+
+      if (tx_start_pending) begin
+        tx_start_pending <= 1'b0;
+        tx_active        <= 1'b1;
+        tx_addr          <= tx_addr;
+        tx_count         <= 4'd0;
+        tx_oe            <= 1'b0;
+      end
+
+      if (tx_active) begin
+        if (rx_fall) begin
+          if (tx_count < 4'd8) begin
+            sdata_out <= tx_shift[8];
+            tx_shift  <= {tx_shift[7:0], 1'b0};
+            tx_oe     <= 1'b1;
+            tx_count  <= tx_count + 4'd1;
+          end else if (tx_count == 4'd8) begin
+            sdata_out <= ~^(tx_shift[8:1]);
+            tx_oe     <= 1'b1;
+            tx_count  <= tx_count + 4'd1;
+          end else begin
+            sdata_out <= 1'b0;
+            tx_oe     <= 1'b0;
+            tx_active <= 1'b0;
+          end
+        end
+      end else begin
+        sdata_out <= 1'b0;
+        tx_oe     <= 1'b0;
+      end
+    end
+  end
+
+endmodule

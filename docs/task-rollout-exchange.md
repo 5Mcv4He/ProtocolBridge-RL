@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/rollout-calibration-v1/repair/inventory.json)为 **174 条研究记录、132 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/rollout-calibration-v1/serial/inventory.json)为 **184 条研究记录、142 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 相同的任务名称不足以确定一条轨迹的含义：Spec、验证器、公开工具和反馈版本都可能不同。统一导出入口先确认**产生轨迹的源码与所提供的任务包一致**，再使用该包自己的审计逻辑，核对模型当时真正收到的反馈。
 
@@ -69,13 +69,13 @@ python3 -m scripts.artifact_exchange_v3 NEW_EXCHANGE RAW_TRIAL_1 RAW_TRIAL_2
 python3 -m scripts.analyze_artifact_study_v2 NEW_RESULTS.json RAW_TRIAL_1 RAW_TRIAL_2
 ```
 
-这两条记录使当时的[阶段库存](../experiments/i2c-sink-v1/exchange-inventory.json)达到 **174 条研究记录、132 条已审查工具轨迹**。字节试次的最后候选未公开测试却终局通过；组字试次提交同一已失败源码。分析另报候选身份、实际曝光、编译／仿真耗时，详见[行为证据](../experiments/i2c-sink-v1/behavior-cases.json)。可信侧离线诊断不补入模型实际观察；保留评估仍不用于选择训练记录。
+这两条记录使当时的[阶段库存](../experiments/i2c-sink-v1/exchange-inventory.json)达到 **184 条研究记录、142 条已审查工具轨迹**。字节试次的最后候选未公开测试却终局通过；组字试次提交同一已失败源码。分析另报候选身份、实际曝光、编译／仿真耗时，详见[行为证据](../experiments/i2c-sink-v1/behavior-cases.json)。可信侧离线诊断不补入模型实际观察；保留评估仍不用于选择训练记录。
 
 ## 多验证资源的 v8 记录
 
 [导出器修订 4](../scripts/artifact_exchange_v4.py)为 runner v10／Session v4 增加明确版本，同时保留旧导出器及冻结结果。原始回复仍在可信本地重放；公开记录保存实际动作、送达反馈、候选内容、提交及终局奖励，保留评估放在独立分区。新审计还核对控制器结果与实际评分结果文件，拒绝仅修改最终奖励的记录。
 
-综合任务的 `synthesis_error` 是明确结构条件未满足；它与编译错误、功能不一致和基础设施失败分别记录。成本分析单列 DC、独立参考 Formality 和自身网表 Formality，避免将几个不同判断揉成一个“形式通过”。首批四条真实记录已完成审计；[导出器修订 5](../scripts/artifact_exchange_v5.py)兼容 runner v11／Session v5，另交付一条动作拒绝提示改进试次。后者没有提交，保留 null，未执行终局或保留评估；末次公开检查没有送达下一轮模型请求，不能算作模型观察。两个版本不混合计算效果。该阶段[库存](../experiments/task-production-v3/exchange-inventory.json)为 174 条研究记录、132 条已审查工具轨迹，详见[阶段报告](task-production-stage-v3.md)。
+综合任务的 `synthesis_error` 是明确结构条件未满足；它与编译错误、功能不一致和基础设施失败分别记录。成本分析单列 DC、独立参考 Formality 和自身网表 Formality，避免将几个不同判断揉成一个“形式通过”。首批四条真实记录已完成审计；[导出器修订 5](../scripts/artifact_exchange_v5.py)兼容 runner v11／Session v5，另交付一条动作拒绝提示改进试次。后者没有提交，保留 null，未执行终局或保留评估；末次公开检查没有送达下一轮模型请求，不能算作模型观察。两个版本不混合计算效果。该阶段[库存](../experiments/task-production-v3/exchange-inventory.json)为 184 条研究记录、142 条已审查工具轨迹，详见[阶段报告](task-production-stage-v3.md)。
 
 ```bash
 python3 -m scripts.artifact_exchange_v5 NEW_EXCHANGE RAW_TRIAL_1 RAW_TRIAL_2
