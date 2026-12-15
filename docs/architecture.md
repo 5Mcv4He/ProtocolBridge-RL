@@ -34,7 +34,7 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 五十三份来源匹配，完整资格下全部开放 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
 | SPMI 的扩展读写 | 补全字节定位与告警表达式 | [读回契约](../tasks/spmi_scoreboard_completion_v1/spec.md)与[独立账本](../verification_resources/spmi_capture_v1/readback.py) |
 | 双通道板级时序 | 有限整数约束表 | [DC 和 PrimeTime](../task_families/io_timing_v1/bank.py)比较相同网表上的八个路径变化。绝对余量不参与评分 |
-| 四座历史桥的受限修复 | 选通、读目标、容量或队头表达式 | `python3 -m scripts.activity_pool_v5 --domain x2p`，[单笔桥](../task_families/legacy_repair_v1/combined.py)与[其余三座桥](../task_families/bridge_sites_v1/task.py)分别绑定评分范围 |
+| 五座历史桥的受限修复 | 选通、读目标、容量或队头表达式 | `python3 -m scripts.activity_pool_v5 --domain x2p`，[单笔桥](../task_families/legacy_repair_v1/combined.py)、[三座原始桥](../task_families/bridge_sites_v1/task.py)与[生成桥](../task_families/capsule_repair_v1/task.py)分别绑定评分范围 |
 | UART 与 SPMI 的三项接收边界义务 | 有限断言体 | [实测引脚与误报、漏报验收](../experiments/activity-v3/README.md) |
 | 43 个诊断条件，绑定 21 个已有对象 | 事务或事件序列 | [候选生成](../scripts/diagnostic_candidates_v1.py)、[共享控制构建](../task_families/diagnostics_v2/batch.py) |
 | 九个序列派生起点 | 按契约自由修改、只删行或只追加 | [原件、最短边界与实际输入检查](../experiments/activity-v3/README.md)，[独立交付验收](../scripts/sequence_acceptance_v1.py) |
