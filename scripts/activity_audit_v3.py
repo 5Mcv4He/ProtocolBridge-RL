@@ -6,6 +6,7 @@ from pathlib import Path
 from scripts.activity_pool_v3 import _resolve, catalog
 from scripts.activity_replay_v3 import review
 from scripts.native_exchange import export
+from scripts.native_exchange_nested_v1 import export as nested_export
 from research.trajectory_uses import load_training
 from task_families.diagnostics_v3.pool import HOME, read, require, sha
 
@@ -41,7 +42,10 @@ def audit(private, output, groups):
             jobs, independent = review(root)
             require(jobs == row['grade_audit'] and independent == held[i]['independent'], 'Grade mismatch')
             dest = output/eid
-            export(path, batch, dest)
+            # v9 manifests include the exact exporter hash. The nested build counter
+            # was introduced after D and before R. Preserve both sealed versions.
+            emit = nested_export if group in ("R","X") else export
+            emit(path, batch, dest)
             h = sha(dest/'manifest.json')
             require(h == row['manifest_sha256'], 'Changed export')
             example, = load_training(dest/'manifest.json', h)

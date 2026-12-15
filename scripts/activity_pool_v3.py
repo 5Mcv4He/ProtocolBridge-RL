@@ -5,7 +5,7 @@ import json
 from environment import activity_feedback_v1
 from scripts import activity_pool_v2 as prior
 from scripts.activity_replay_v3 import review
-from scripts.native_exchange import export
+from scripts.native_exchange_nested_v1 import export
 from task_families.serial_assertions_v1 import task as serial
 from task_families.serial_assertions_v2 import task as grouped
 from task_families.spmi_scoreboard_v1 import task as scoreboard

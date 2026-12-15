@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/activity-v3/results/inventory.json)为 **372 条研究记录、328 条公开可复核工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。本轮沿用 v9 交换。E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
+当前[研究库存](../experiments/activity-v3/results/inventory.json)为 **373 条研究记录、329 条公开可复核工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。本轮沿用 v9 交换。E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
 
 [诊断与接收覆盖](../experiments/activity-v2/README.md)的十个历史会话仍用 v9。按计划中的反馈条件、起点与目标区分试次，不能只看交换版本。[当时的统一复核](../scripts/activity_pool_v2.py)在原生回放后重算公开与独立作业，再核对[导出哈希](../experiments/activity-v2/replay.json)。
 
@@ -217,3 +217,7 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 ## 单目标 AHB 新资格与 v19 轨迹
 
 [导出器](../scripts/generated_exchange_v8.py)先核对 v13 的新消费资格、计划和执行封存，再重放受控动作、实际送达和每次公开评分。[两条路径](../experiments/activity-v1/H-review.json)都取得了模型动作和真实仿真证据。两条轨迹均未提交，终局保持空值。旧计划仍由旧适配器处理，不能仅凭控制器版本相同沿用新资格。
+
+### 多工程活动的同版重放
+
+[六个批次](../experiments/activity-v3/replay.json)都使用 v9，清单还固定了导出程序的文件哈希。前四组使用[原导出入口](../scripts/native_exchange.py)，R 和 X 使用[可记录嵌套编译的版本](../scripts/native_exchange_nested_v1.py)。同一份 X2P 提交先做引脚检查再跑原套件，每个通过的角色实际编译两次。用新版重建早期清单会因程序哈希不同而失败。[批量复核](../scripts/activity_audit_v3.py)按冻结批次选择版本，重新执行轨迹和证据核对，重建的 54 份清单与各自原件逐字节一致。没有改写旧清单。
