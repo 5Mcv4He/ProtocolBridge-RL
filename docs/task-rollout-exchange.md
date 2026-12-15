@@ -220,4 +220,6 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 
 ### 多工程活动的同版重放
 
-[六个批次](../experiments/activity-v3/replay.json)都使用 v9，清单还固定了导出程序的文件哈希。前四组使用[原导出入口](../scripts/native_exchange.py)，R 和 X 使用[可记录嵌套编译的版本](../scripts/native_exchange_nested_v1.py)。同一份 X2P 提交先做引脚检查再跑原套件，每个通过的角色实际编译两次。用新版重建早期清单会因程序哈希不同而失败。[批量复核](../scripts/activity_audit_v3.py)按冻结批次选择版本，重新执行轨迹和证据核对，重建的 54 份清单与各自原件逐字节一致。没有改写旧清单。
+[六个批次](../experiments/activity-v3/replay.json)都使用 v9，清单还固定了导出程序的文件哈希。前四组使用[原导出入口](../scripts/native_exchange.py)，R 和 X 使用[可记录嵌套编译的版本](../scripts/native_exchange_nested_v1.py)。X 组的 001 提交先做引脚检查再跑原套件，每个通过的角色实际编译两次。用新版重建早期清单会因程序哈希不同而失败。[批量复核](../scripts/activity_audit_v3.py)按冻结批次选择版本，重新执行轨迹和证据核对，重建的 54 份清单与各自原件逐字节一致。没有改写旧清单。
+
+[002 至 004 的受限修复](../experiments/activity-v3/README.md#把完整工程收窄到可以逐项验收的修复)只在终局引脚检查通过后继续运行完整套件。三条交付验收和[六条序列验收](../experiments/activity-v3/sequence-sdk-plan.json)都没有调用模型。做跨批次拆分时，还需核对[初始文件和中间编辑](../experiments/activity-v3/ancestry.json)。只比较终稿会遗漏从历史失败派生的同源任务。
