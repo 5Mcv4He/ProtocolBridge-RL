@@ -8,13 +8,15 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/rollout-calibration-v2/results/tasks.csv)另列历史实测与消费资格。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/rollout-calibration-v2/transplant/inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/rollout-calibration-v2/results/tasks.csv)另列历史实测与消费资格。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/semantic-calibration-v1/access/inventory.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
 [逐任务结果表](../experiments/rollout-calibration-v2/results/tasks.csv)保留首轮状态和当前资格，分别列出历史、首轮与第二轮的次数。合看两轮，24 个有限任务都有实跑证据，11 个旧 X2P 身份的[恢复缺口](../experiments/rollout-calibration-v2/legacy-review.json)另列。88 个基础身份中，67 个有求解记录。历史记录不能直接授予当前运行资格。
 
 同一个基础契约还可以换起点。例如原本需要独立实现的寄存器组，可以从一份已证实掩码截断的候选开始修复。[18 份条件材料](../experiments/rollout-calibration-v2/results/materials.csv)按基础身份和初始字节归并为 17 组，未增加基础契约数量。见[第二轮研究与质量边界](rollout-calibration-round2.md)。
+
+[寄存器缺陷生成](../experiments/semantic-calibration-v1/README.md)在同一个基础任务上增加四种受控修复条件，独立记录起点、验证和交付，不增加基础身份。
 
 ## 新契约生成与当前可运行池
 

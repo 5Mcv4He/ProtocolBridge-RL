@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/rollout-calibration-v2/transplant/inventory.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/semantic-calibration-v1/access/inventory.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 ## 先理解系统，再选择任务
 
@@ -39,6 +39,8 @@
 | 检查器自己怎样接受评价，状态更新怎样独立核验 | [新生产方法与真实修复](task-production-stage-v2.md)、[当前阶段证据](../experiments/task-production-v2/README.md) |
 
 ## Agent 怎样利用工具和反馈
+
+[同一组寄存器错误的不同交付](../experiments/semantic-calibration-v1/README.md)解释为什么正确交付数量与多轮修复数量相差很大。
 
 [原生工具交付研究](native-tool-delivery-evaluation.md)区分提案、执行与实际送达；[数据用途规则](trajectory-data-uses.md)说明历史成功、修复与失败材料怎样进入不同的待审查集合。
 
