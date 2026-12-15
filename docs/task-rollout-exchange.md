@@ -1,8 +1,10 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/activity-v1/results/inventory.json)为 **309 条研究记录、266 条已审查工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。库存版本 v20 串接旧清单。实际交互按运行条件保留原格式，重新导出不增加试次。
+当前[研究库存](../experiments/activity-v2/results/inventory.json)为 **319 条研究记录、276 条已审查工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。库存版本 v21 串接旧清单。实际交互按运行条件保留原格式，重新导出不增加试次。
 
-[诊断激励](../experiments/activity-v1/README.md)沿用 v9 交换，另行[复核原始测试台与事件记录](../scripts/diagnostic_replay_v1.py)。生成域 v10–v19 统一入口为 `python3 -m scripts.generated_exchange_v8 STUDY_PLAN EPISODE_OR_RUNS OUT`。
+[诊断与接收覆盖](../experiments/activity-v2/README.md)的十个新会话仍用 v9。按计划中的反馈条件、起点与目标区分试次，不能只看交换版本。[统一复核](../scripts/activity_pool_v2.py)在原生回放后重算公开与独立作业，再核对[导出哈希](../experiments/activity-v2/replay.json)。
+
+[首轮诊断激励](../experiments/activity-v1/README.md)沿用 v9 交换，另行[复核原始测试台与事件记录](../scripts/diagnostic_replay_v1.py)。生成域 v10–v19 统一入口为 `python3 -m scripts.generated_exchange_v8 STUDY_PLAN EPISODE_OR_RUNS OUT`。
 
 第二轮使用 v19 库存串接既有轨迹格式，逐批绑定前驱清单和新交付的摘要。已审查轨迹可以包含未提交和空奖励。见[两轮分母与修复证据](rollout-calibration-round2.md)、[提交对照](../experiments/rollout-calibration-v2/README.md)与[源码预检误拒](../experiments/rollout-calibration-v2/bridge-local.md)。
 

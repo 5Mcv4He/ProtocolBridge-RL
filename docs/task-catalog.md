@@ -4,17 +4,20 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| 22 个诊断条件与一个 UART 接收覆盖任务 | [活动及准入清单](../experiments/activity-v2/results/activities.csv) | `python3 -m scripts.activity_pool_v2 --compact` |
 | 原始单笔、路由、队列、解耦桥（4 个） | 根 [Registry](../tasks/registry.json) | `python3 scripts/tasks.py list`，下文给出生命周期命令 |
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v1/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v1/results/inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v2/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v2/results/inventory.json)，它不是任务准入证书。
 
-**按工程交付选择。** [六个诊断条件](../experiments/activity-v1/D-plan.json)复用两组 APB 寄存器、一个 AHB 桥和一个 FIFO Checker。交付物为 `tests.json`，可分别考察检出、故障区分或最短合法复现。[静态候选](../experiments/activity-v1/candidates.json)不授予运行资格，具体任务和采样范围见[独立门禁与实测](../experiments/activity-v1/README.md)。旧 X2P 的 11 份[材料恢复核查](../experiments/activity-v1/legacy.json)已逐文件验证，尚未授予当前原生消费资格。
+**按工程交付选择。** 当前 89 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，72 个有研究记录。另有 22 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [11 个对象](../experiments/activity-v2/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。合并已证明等价的两对目标后，连同 UART 共 21 个采样选项。实际运行另需匹配私有材料与配置。
+
+11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。当前入口仍缺功能复验，不授予模型运行资格。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
-[前两轮逐任务结果表](../experiments/rollout-calibration-v2/results/tasks.csv)保留当时资格，分别列出历史、首轮与第二轮的次数。合看两轮，24 个有限任务都有实跑证据，11 个旧 X2P 身份的[恢复缺口](../experiments/semantic-calibration-v1/legacy-review.json)另列。88 个基础身份中，67 个有求解记录。历史记录不能直接授予当前运行资格。
+[前两轮逐任务结果表](../experiments/rollout-calibration-v2/results/tasks.csv)保留当时资格，分别列出历史、首轮与第二轮的次数。合看两轮，24 个有限任务都有实跑证据，11 个旧 X2P 身份的[恢复缺口](../experiments/semantic-calibration-v1/legacy-review.json)另列。在后续语义校准的冻结快照中，88 个基础身份里有 67 个有求解记录。历史记录不能直接授予当前运行资格。
 
 同一个基础契约还可以换起点。例如原本需要独立实现的寄存器组，可以从一份已证实掩码截断的候选开始修复。[18 份条件材料](../experiments/rollout-calibration-v2/results/materials.csv)按基础身份和初始字节归并为 17 组，未增加基础契约数量。见[第二轮研究与质量边界](rollout-calibration-round2.md)。
 
