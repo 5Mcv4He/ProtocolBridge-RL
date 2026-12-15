@@ -45,3 +45,12 @@ class Calibration(unittest.TestCase):
         for bad in [log+' extra','UVM_ERROR prior\n'+log,log.replace('0c/','0x/'),log.replace('0c/','04/')]:
             with self.assertRaises(ValueError):
                 observed_address(bad)
+
+    def test_verified_chain(self):
+        fail = dict(action=2,sha256='a',status='FAIL',received=True)
+        passed = dict(action=4,sha256='b',status='PASS',received=True)
+        changes = [action(1,'a'), action(3,'b')]
+        self.assertTrue(case(changes,[fail,passed],'b')['verified_repair_chain'])
+        self.assertFalse(case(changes+[action(5,'b')],[fail,passed],'b')['verified_repair_chain'])
+        self.assertFalse(case(changes,[fail,dict(passed,received=False)],'b')['verified_repair_chain'])
+        self.assertFalse(case(changes,[dict(fail,status='INVALID'),passed],'b')['verified_repair_chain'])

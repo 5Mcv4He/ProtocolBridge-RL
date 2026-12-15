@@ -39,3 +39,23 @@ python3 -m research.rollout_round2 reminder-first reminder-second --out .local/r
 [材料生成器](../../task_families/register_repair_v2.py)只接收已经审计、实际送达的公开功能失败。它逐项核对候选、激励及执行身份，保留基础任务的完整终局判据。对第二条会话的第七个动作尝试生成修复起点时，程序拒绝了已通过文件。两组均是观察到失败后追加的探索，不能与从模板开始且只有两次测试的条件直接比较通过率。
 
 [提交与测试材料](repair-profile.md) · [AHB 任务梯度与误拒复核](bridge-local.md) · [复位观察器修正](reset-observation.md) · [历史入口检查](legacy-review.json)
+
+## 同一份弱测试，能补出不同的检错能力吗？
+
+两组起点都是可以在合法桥上跑完的[短事务表](../../fixtures/stimulus/weak.json)。[第一种任务](../../tasks/rc2_stimulus_mapping_v1/spec.md)要求用地址、部分写与读回检出数据错误。[第二种](../../tasks/rc2_stimulus_timing_v1/spec.md)要求制造等待、背压和错开的通道。两者分别继承完整的合法桥、必要活动和错误对照，生成器检查起点以前的真实漏检或活动缺口。参见[生成与准入绑定](../../task_families/stimulus_extension_v2.py)。
+
+| 真实交付 | 合法桥核对笔数 | 终局检出 | 报告 Token |
+| --- | ---: | --- | ---: |
+| [原始地址激励](mask-transfer/exchange/rc2-h1-00/training/rollouts.jsonl) | 31 | 写选通、读数据 | 9,450 |
+| [已有激励补强，地址](strengthen/exchange/rc2-t1-00/training/rollouts.jsonl) | 29 | 写选通、读数据 | 24,036 |
+| [已有激励补强，时序](strengthen/exchange/rc2-t2-00/training/rollouts.jsonl) | 13 | 错误响应、时序 | 8,145 |
+
+三个交付均通过独立终局。地址补强的首份文件含未对齐地址，在部署前被判无效，模型重写后才进入仿真。它提供了有效输入构造的纠错案例，不能计作已经完成过一次功能检错再改进的轨迹。每个条件只有一次，长度和成本无法直接推断难度。
+
+## 补测与反馈决策
+
+[历史入口复核](legacy-review.json)保留 11 个未恢复的 X2P 身份。上一轮只验证了依赖的三个有限任务已实跑。结构优化和地址激励通过，[RFFE 试次](serial/summary.json)的四次公开和一次终局都先遇到非二值帧信号，不能据此评价写一清零逻辑。
+
+[第一次路由求解](route-first/summary.json)两次公开测试与最终提交的源码相同，AXI 接收超过 16 周期。[另一个路由任务](route-second/summary.json)首次出现 APB 未完成就响应的错误。第六个动作改为在本拍地址握手时使用新译码结果，同时调整了选中目标的就绪信号。第七个动作复验通过，第十个动作提交，终局也通过。多个位置同时改变，不能单独归因于其中一行。
+
+[AHB 反馈研究](address-feedback/summary.json)的两臂各两次，全部独立终局失败，四次都在最后一次测试后又编辑，最终文件均无公开测试记录。起始说明只增加一对实测地址，没能使这两条记录摆脱错误。四个最终文件都包含对齐后再加回基址的表达式。按 450,000 报告 Token 的逐试次停止线，第四条启动前累计 334,834，结束时为 516,741。单次请求上限不能保证整个会话的消耗，批次没有继续扩样。

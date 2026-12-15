@@ -1,0 +1,82 @@
+module bridge(
+ input logic clk,rst_n,psel,penable,pwrite,
+ input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,
+ output logic [31:0] prdata,output logic pready,pslverr
+);
+logic [31:0] reg_c0;
+logic [31:0] reg_c4;
+logic [31:0] reg_cc;
+logic [31:0] reg_10c;
+logic wait_active;
+logic access_ready;
+
+always_comb begin
+    access_ready = psel && penable && wait_active;
+    pready = access_ready;
+    prdata = 32'b0;
+    pslverr = access_ready &&
+              (paddr != 32'h000000c0) &&
+              (paddr != 32'h000000c4) &&
+              (paddr != 32'h000000cc) &&
+              (paddr != 32'h0000010c);
+
+    if (access_ready) begin
+        case (paddr)
+            32'h000000c0: prdata = reg_c0;
+            32'h000000c4: prdata = reg_c4;
+            32'h000000cc: prdata = reg_cc;
+            32'h0000010c: prdata = reg_10c;
+            default: prdata = 32'h00000000;
+        endcase
+    end
+end
+
+always_ff @(posedge clk) begin
+    if (!rst_n) begin
+        reg_c0 <= 32'h13572468;
+        reg_c4 <= 32'h24681357;
+        reg_cc <= 32'hffffffff;
+        reg_10c <= 32'h89764523;
+        wait_active <= 1'b0;
+    end else begin
+        if (psel && penable) begin
+            if (!wait_active) begin
+                wait_active <= 1'b1;
+            end else begin
+                wait_active <= 1'b0;
+                if (pwrite) begin
+                    case (paddr)
+                        32'h000000c0: begin
+                            if (pstrb[0]) reg_c0[7:0] <= pwdata[7:0];
+                            if (pstrb[1]) reg_c0[15:8] <= pwdata[15:8];
+                            if (pstrb[2]) reg_c0[23:16] <= pwdata[23:16];
+                            if (pstrb[3]) reg_c0[31:24] <= pwdata[31:24];
+                        end
+                        32'h000000c4: begin
+                            if (pstrb[0]) reg_c4[7:0] <= (reg_c4[7:0] & ~pwdata[7:0]) |
+                                                             (pwdata[7:0] & pwdata[7:0]);
+                            if (pstrb[1]) reg_c4[15:8] <= (reg_c4[15:8] & ~pwdata[15:8]) |
+                                                              (pwdata[15:8] & pwdata[15:8]);
+                            if (pstrb[2]) reg_c4[23:16] <= (reg_c4[23:16] & ~pwdata[23:16]) |
+                                                               (pwdata[23:16] & pwdata[23:16]);
+                            if (pstrb[3]) reg_c4[31:24] <= (reg_c4[31:24] & ~pwdata[31:24]) |
+                                                               (pwdata[31:24] & pwdata[31:24]);
+                        end
+                        32'h000000cc: begin
+                            if (pstrb[0]) reg_cc[7:0] <= reg_cc[7:0] & ~pwdata[7:0];
+                            if (pstrb[1]) reg_cc[15:8] <= reg_cc[15:8] & ~pwdata[15:8];
+                            if (pstrb[2]) reg_cc[23:16] <= reg_cc[23:16] & ~pwdata[23:16];
+                            if (pstrb[3]) reg_cc[31:24] <= reg_cc[31:24] & ~pwdata[31:24];
+                        end
+                        default: begin
+                        end
+                    endcase
+                end
+            end
+        end else begin
+            wait_active <= 1'b0;
+        end
+    end
+end
+
+endmodule

@@ -1,0 +1,74 @@
+module bridge (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        psel,
+    input  logic        penable,
+    input  logic        pwrite,
+    input  logic [31:0] paddr,
+    input  logic [31:0] pwdata,
+    input  logic [3:0]  pstrb,
+    output logic [31:0] prdata,
+    output logic        pready,
+    output logic        pslverr
+);
+
+    logic [31:0] reg_0100;
+    logic [31:0] reg_010c;
+
+    logic access;
+    logic hit_0100;
+    logic hit_010c;
+    logic [31:0] write_mask_010c;
+
+    always_comb begin
+        access       = psel && penable;
+        hit_0100     = (paddr == 32'h00000100);
+        hit_010c     = (paddr == 32'h0000010c);
+        write_mask_010c = 32'h00000000;
+
+        if (pstrb[0]) write_mask_010c[7:0]   = 8'hff;
+        if (pstrb[1]) write_mask_010c[15:8]  = 8'h00;
+        if (pstrb[2]) write_mask_010c[23:16] = 8'hff;
+        if (pstrb[3]) write_mask_010c[31:24] = 8'h00;
+
+        pready  = rst_n && access;
+        pslverr = rst_n && access && !(hit_0100 || hit_010c);
+
+        if (hit_0100 && access && rst_n)
+            prdata = reg_0100;
+        else if (hit_010c && access && rst_n)
+            prdata = reg_010c;
+        else
+            prdata = 32'h00000000;
+    end
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            reg_0100 <= 32'h5555aaaa;
+            reg_010c <= 32'hff00ff00;
+        end else if (access) begin
+            if (hit_0100 && pwrite)
+                reg_0100 <= pwdata;
+
+            if (hit_010c && pwrite) begin
+                if (write_mask_010c[0])  reg_010c[0]  <= pwdata[0];
+                if (write_mask_010c[1])  reg_010c[1]  <= pwdata[1];
+                if (write_mask_010c[2])  reg_010c[2]  <= pwdata[2];
+                if (write_mask_010c[3])  reg_010c[3]  <= pwdata[3];
+                if (write_mask_010c[4])  reg_010c[4]  <= pwdata[4];
+                if (write_mask_010c[5])  reg_010c[5]  <= pwdata[5];
+                if (write_mask_010c[6])  reg_010c[6]  <= pwdata[6];
+                if (write_mask_010c[7])  reg_010c[7]  <= pwdata[7];
+                if (write_mask_010c[16]) reg_010c[16] <= pwdata[16];
+                if (write_mask_010c[17]) reg_010c[17] <= pwdata[17];
+                if (write_mask_010c[18]) reg_010c[18] <= pwdata[18];
+                if (write_mask_010c[19]) reg_010c[19] <= pwdata[19];
+                if (write_mask_010c[20]) reg_010c[20] <= pwdata[20];
+                if (write_mask_010c[21]) reg_010c[21] <= pwdata[21];
+                if (write_mask_010c[22]) reg_010c[22] <= pwdata[22];
+                if (write_mask_010c[23]) reg_010c[23] <= pwdata[23];
+            end
+        end
+    end
+
+endmodule

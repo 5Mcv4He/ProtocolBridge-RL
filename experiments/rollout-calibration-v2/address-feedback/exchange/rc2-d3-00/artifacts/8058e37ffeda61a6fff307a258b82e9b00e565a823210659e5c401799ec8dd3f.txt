@@ -1,0 +1,178 @@
+// Project-owned finite converter. Generated constants are part of the contract.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+ localparam logic [31:0] BASE  = 32'h0000_100c;
+ localparam logic [31:0] LIMIT = 32'h0000_2010;
+
+ localparam logic [2:0] IDLE      = 3'd0,
+                        WAIT_DATA = 3'd1,
+                        SETUP     = 3'd2,
+                        ACCESS    = 3'd3,
+                        ERR1      = 3'd4,
+                        ERR2      = 3'd5;
+
+ logic [2:0] state;
+
+ // Address-phase capture.  Chosen to use only the existing finite states:
+ // an illegal request captured in IDLE enters ERR1 directly and presents
+ // its first ERROR data-phase cycle in that state.
+ logic        write_r;
+ logic [1:0]  size_r;
+ logic [1:0]  lane_r;
+
+ // Data-phase / APB transaction capture.
+ logic [31:0] wdata_r;
+ logic [31:0] word_addr_r;
+ logic [3:0]  strobe_r;
+ logic [31:0] rdata_r;
+
+ wire mapped     = (haddr >= BASE) && (haddr < LIMIT);
+ wire good_size  = (hsize == 3'd0) || (hsize == 3'd1) || (hsize == 3'd2);
+ wire request_ok = mapped && good_size;
+ wire accept     = hsel && htrans[1] && hreadyout;
+ wire [31:0] local_off    = haddr - BASE;
+ wire [31:0] word_addr    = BASE + {local_off[31:2], 2'b00};
+ wire [1:0]  lane_off     = haddr[1:0];
+
+ logic [3:0] lanes;
+ always_comb begin
+   lanes = 4'b0000;
+   case (hsize)
+     3'd0:    lanes = 4'b0001 << lane_off;
+     3'd1:    lanes = 4'b0011 << lane_off;
+     3'd2:    lanes = 4'b1111;
+     default: lanes = 4'b0000;
+   endcase
+ end
+
+ always_comb begin
+   hreadyout = 1'b1;
+   hresp     = 1'b0;
+   hrdata    = rdata_r;
+   psel      = 1'b0;
+   penable   = 1'b0;
+   pwrite    = 1'b0;
+   paddr     = 32'b0;
+   pwdata    = 32'b0;
+   pstrb     = 4'b0;
+   pprot     = 3'b000;
+
+   case (state)
+     WAIT_DATA: begin
+       // Wait for the data phase, then capture HWDATA on its closing edge.
+       hreadyout = 1'b0;
+     end
+
+     SETUP: begin
+       hreadyout = 1'b0;
+       psel      = 1'b1;
+       penable   = 1'b0;
+       pwrite    = write_r;
+       paddr     = word_addr_r;
+       pwdata    = wdata_r;
+       pstrb     = write_r ? strobe_r : 4'b0000;
+     end
+
+     ACCESS: begin
+       hreadyout = 1'b0;
+       psel      = 1'b1;
+       penable   = 1'b1;
+       pwrite    = write_r;
+       paddr     = word_addr_r;
+       pwdata    = wdata_r;
+       pstrb     = write_r ? strobe_r : 4'b0000;
+     end
+
+     ERR1: begin
+       hreadyout = 1'b0;
+       hresp     = 1'b1;
+     end
+
+     ERR2: begin
+       hreadyout = 1'b1;
+       hresp     = 1'b1;
+     end
+
+     default: begin
+       // IDLE is also the first (HREADY-low) ERROR data-phase cycle when an
+       // unmapped or unsupported transfer was accepted on the preceding edge.
+       hreadyout = 1'b1;
+     end
+   endcase
+ end
+
+ always_ff @(posedge clk) begin
+   if (!rst_n) begin
+     state       <= IDLE;
+     write_r     <= 1'b0;
+     size_r      <= 2'b0;
+     lane_r      <= 2'b0;
+     wdata_r     <= 32'b0;
+     word_addr_r <= 32'b0;
+     strobe_r    <= 4'b0;
+     rdata_r     <= 32'b0;
+   end else begin
+     case (state)
+       IDLE: begin
+         if (accept) begin
+           // Address phase: HWDATA belongs to the following data phase.
+           write_r <= hwrite;
+           size_r  <= hsize[1:0];
+           lane_r  <= lane_off;
+           if (request_ok) begin
+             word_addr_r <= word_addr;
+             case (hsize)
+               3'd0:    strobe_r <= lanes;
+               3'd1:    strobe_r <= lanes;
+               default: strobe_r <= 4'b1111;
+             endcase
+             state <= WAIT_DATA;
+           end else begin
+             state <= ERR1;
+           end
+         end
+       end
+
+       WAIT_DATA: begin
+         // Close the AHB data phase and enter APB Setup with its captured data.
+         wdata_r <= hwdata;
+         state   <= SETUP;
+       end
+
+       SETUP: begin
+         // Exactly one APB Setup cycle before Access.
+         state <= ACCESS;
+       end
+
+       ACCESS: begin
+         if (pready) begin
+           if (pslverr) begin
+             state <= ERR1;
+           end else begin
+             if (!write_r)
+               rdata_r <= prdata;
+             state <= IDLE;
+           end
+         end
+       end
+
+       ERR1: begin
+         state <= ERR2;
+       end
+
+       ERR2: begin
+         state <= IDLE;
+       end
+
+       default: state <= IDLE;
+     endcase
+   end
+ end
+
+endmodule
