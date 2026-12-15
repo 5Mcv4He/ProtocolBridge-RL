@@ -1,0 +1,183 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic [2:0]hsize,
+ output logic hreadyout,hresp,output logic [31:0]hrdata,
+ output logic psel,penable,pwrite,output logic [31:0]paddr,pwdata,
+ output logic [3:0]pstrb,output logic [2:0]pprot,
+ input logic pready,pslverr,input logic [31:0]prdata);
+
+  // State names distinguish the APB protocol state from the AHB response.
+  // OK and ERR1/ERR2 are the only states that assert AHB HREADY in a data
+  // phase; the request address itself is always accompanied by HREADY high.
+  typedef enum logic [2:0] {
+    ST_IDLE,
+    ST_SETUP,
+    ST_ACCESS,
+    ST_OK,
+    ST_ERR1,
+    ST_ERR2
+  } state_t;
+
+  state_t st;
+  logic [31:0] addr_q;
+  logic [31:0] data_q;
+  logic        write_q;
+
+  logic        req;
+  logic        map_ok;
+  logic [31:0] off;
+
+  always_comb begin
+    req    = hsel && htrans[1] && hreadyout;
+    off    = haddr - 32'h80000004;
+    map_ok = (hsize == 3'b010) &&
+             (haddr >= 32'h80000004) &&
+             (haddr <  32'h80000020) &&
+             (haddr[1:0] == 2'b00);
+  end
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'h00000000;
+
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'h00000000;
+    pwdata    = 32'h00000000;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (st)
+      ST_IDLE: begin
+        hreadyout = 1'b1;
+      end
+
+      ST_SETUP: begin
+        psel      = 1'b1;
+        penable   = 1'b0;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = write_q ? data_q : 32'h00000000;
+        pstrb     = write_q ? 4'b1111 : 4'b0000;
+        hreadyout = 1'b0;
+      end
+
+      ST_ACCESS: begin
+        psel      = 1'b1;
+        penable   = 1'b1;
+        pwrite    = write_q;
+        paddr     = addr_q;
+        pwdata    = write_q ? data_q : 32'h00000000;
+        pstrb     = write_q ? 4'b1111 : 4'b0000;
+        hreadyout = 1'b0;
+      end
+
+      ST_OK: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        hrdata    = data_q;
+      end
+
+      ST_ERR1: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      ST_ERR2: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      st      <= ST_IDLE;
+      addr_q  <= 32'h00000000;
+      data_q  <= 32'h00000000;
+      write_q <= 1'b0;
+    end else begin
+      case (st)
+        ST_IDLE: begin
+          if (req) begin
+            if (map_ok) begin
+              addr_q  <= 32'h80000004 + {off[31:2], 2'b00};
+              write_q <= hwrite;
+              data_q  <= write_q ? data_q : 32'h00000000;
+              st      <= ST_SETUP;
+            end else begin
+              write_q <= 1'b0;
+              st      <= ST_ERR1;
+            end
+          end
+        end
+
+        ST_SETUP: begin
+          // One and only one APB Setup cycle, followed by Access cycles.
+          st <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (pready) begin
+            if (pslverr) begin
+              write_q <= 1'b0;
+              st      <= ST_ERR1;
+            end else begin
+              if (!write_q)
+                data_q <= prdata;
+              st <= ST_OK;
+            end
+          end
+        end
+
+        ST_OK: begin
+          // A clean completion can coincide with acceptance of the next
+          // address phase.
+          if (req) begin
+            if (map_ok) begin
+              addr_q  <= 32'h80000004 + {off[31:2], 2'b00};
+              write_q <= hwrite;
+              st      <= ST_SETUP;
+            end else begin
+              write_q <= 1'b0;
+              st      <= ST_ERR1;
+            end
+          end else begin
+            st <= ST_IDLE;
+          end
+        end
+
+        ST_ERR1: begin
+          st <= ST_ERR2;
+        end
+
+        ST_ERR2: begin
+          // This is the second ERROR cycle and is HREADY=1.  A new request
+          // may be accepted at its ending edge.
+          if (req) begin
+            if (map_ok) begin
+              addr_q  <= 32'h80000004 + {off[31:2], 2'b00};
+              write_q <= hwrite;
+              st      <= ST_SETUP;
+            end else begin
+              write_q <= 1'b0;
+              st      <= ST_ERR1;
+            end
+          end else begin
+            st <= ST_IDLE;
+          end
+        end
+
+        default: st <= ST_IDLE;
+      endcase
+    end
+  end
+
+endmodule

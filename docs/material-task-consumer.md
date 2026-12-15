@@ -69,7 +69,7 @@ SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并�
 
 ## 怎样使用
 
-单目标 AHB 需要在原索引外显式提供端口检查修正后的[原生资格和功能反例档案](../experiments/semantic-calibration-v1/ahb.md)。使用 `environment.task_pool_v13.prepare` 冻结一个模型计划，交给 `environment.ahb_consumer_v3.run`。两类计划都已检查输入替换拒绝。旧版 `task_consumer_v7` 直接读取旧索引，不能代替新准入检查。
+单目标 AHB 需要在原索引外显式提供端口检查修正后的[原生资格和功能反例档案](../experiments/semantic-calibration-v1/ahb.md)。使用 `environment.task_pool_v13.prepare` 冻结一个模型计划，交给 `environment.ahb_consumer_v3.run`。两类计划都已检查输入替换拒绝。[两次真实模型运行](../experiments/activity-v1/H/results.json)都未提交，公开测试和调用链已用 [v19 重放与导出](../scripts/generated_exchange_v8.py)核对。旧版 `task_consumer_v7` 直接读取旧索引，不能代替新准入检查。
 
 前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v9 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
 

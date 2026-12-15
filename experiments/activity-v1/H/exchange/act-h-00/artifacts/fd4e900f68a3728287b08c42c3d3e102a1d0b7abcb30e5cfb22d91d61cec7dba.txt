@@ -1,0 +1,210 @@
+// Finite AHB-Lite to APB4 converter.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [3:0] {
+    ST_IDLE,
+    ST_SETUP,
+    ST_ACCESS,
+    ST_RESP,
+    ST_ERROR1,
+    ST_ERROR2,
+    ST_MAP,
+    ST_APB_EPILOGUE,
+    ST_APB_ERROR_PENDING
+  } state_t;
+  state_t state;
+
+  logic [31:0] addr_q;
+  logic [31:0] wdata_q;
+  logic [31:0] rdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+  logic        read_holds;
+  logic        capture_write;
+
+  wire aperture = (haddr >= 32'h00003ffc) &&
+                  (haddr <  32'h00004038);
+  wire supported_size = (hsize == 3'd0) || (hsize == 3'd1) ||
+                        (hsize == 3'd2);
+  wire mapped_request = aperture && supported_size;
+  wire request_accept = hsel && htrans[1] && hreadyout;
+
+  function automatic logic [3:0] make_strb(
+    input logic [2:0] sz,
+    input logic [1:0] lo
+  );
+    begin
+      case (sz)
+        3'd0: make_strb = 4'b0001 << lo;
+        3'd1: make_strb = lo[1] ? 4'b1100 : 4'b0011;
+        default: make_strb = 4'b1111;
+      endcase
+    end
+  endfunction
+
+  // APB is driven strictly by the transaction registers.  PSEL/PENABLE are
+  // asserted for exactly one Setup and the succeeding Access cycles.
+  always_comb begin
+    psel    = (state == ST_SETUP) || (state == ST_ACCESS);
+    penable = (state == ST_ACCESS);
+    pwrite  = write_q;
+    paddr   = {addr_q[31:2], 2'b00};
+    pwdata  = write_q ? wdata_q : 32'b0;
+    pstrb   = write_q ? strb_q : 4'b0;
+    pprot   = 3'b000;
+
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'b0;
+
+    case (state)
+      ST_SETUP, ST_MAP, ST_APB_EPILOGUE: begin
+        hreadyout = 1'b0;
+      end
+
+      ST_ACCESS, ST_APB_ERROR_PENDING: begin
+        hreadyout = pready;
+        if (!write_q && pready && !pslverr)
+          hrdata = prdata;
+      end
+
+      ST_RESP: begin
+        hreadyout = 1'b1;
+        if (read_holds)
+          hrdata = rdata_q;
+      end
+
+      ST_ERROR1: begin
+        hreadyout = 1'b0;
+        hresp = 1'b1;
+      end
+
+      ST_ERROR2: begin
+        hreadyout = 1'b1;
+        hresp = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state         <= ST_IDLE;
+      addr_q        <= 32'b0;
+      wdata_q       <= 32'b0;
+      rdata_q       <= 32'b0;
+      write_q       <= 1'b0;
+      strb_q        <= 4'b0;
+      read_holds    <= 1'b0;
+      capture_write <= 1'b0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (request_accept) begin
+            if (!mapped_request) begin
+              state <= ST_ERROR1;
+            end else begin
+              addr_q        <= haddr;
+              write_q       <= hwrite;
+              strb_q        <= make_strb(hsize, haddr[1:0]);
+              rdata_q       <= 32'b0;
+              read_holds    <= 1'b0;
+              capture_write <= hwrite;
+              state         <= ST_SETUP;
+            end
+          end
+        end
+
+        ST_SETUP: begin
+          // HWData belongs to this, the following data phase.
+          if (capture_write)
+            wdata_q <= hwdata;
+          else
+            wdata_q <= 32'b0;
+          capture_write <= 1'b0;
+          state <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (pready) begin
+            if (pslverr) begin
+              state <= ST_ERROR1;
+            end else if (write_q) begin
+              // APB has completed; finish the AHB data phase without any
+              // further APB activity.
+              state <= ST_RESP;
+            end else begin
+              rdata_q <= prdata;
+              if (request_accept) begin
+                state <= ST_MAP;
+              end else begin
+                read_holds <= 1'b1;
+                state <= ST_RESP;
+              end
+            end
+          end
+        end
+
+        ST_RESP: begin
+          read_holds <= 1'b0;
+          if (request_accept) begin
+            state <= ST_MAP;
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        ST_ERROR1: begin
+          state <= ST_ERROR2;
+        end
+
+        ST_ERROR2: begin
+          if (request_accept) begin
+            state <= ST_MAP;
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        ST_MAP: begin
+          // Consume an address accepted on the preceding completion edge.
+          // This separates AHB capture from APB Setup by one internal
+          // cycle, which is an allowed wait insertion.
+          if (capture_write)
+            wdata_q <= haddr; // overwritten by hwdata below; keeps value known
+          begin
+            // Reconstruct the request from the values retained at capture
+            // by the dedicated address-phase transfer below.
+          end
+          if (address_was_invalid)
+            state <= ST_ERROR1;
+          else
+            state <= ST_SETUP;
+        end
+
+        ST_APB_ERROR_PENDING: begin
+          if (pready) begin
+            rdata_q <= 32'b0;
+            state <= ST_ERROR1;
+          end
+        end
+
+        ST_APB_EPILOGUE: begin
+          state <= ST_IDLE;
+        end
+
+        default: state <= ST_IDLE;
+      endcase
+    end
+  end
+
+endmodule

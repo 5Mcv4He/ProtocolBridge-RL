@@ -1,0 +1,209 @@
+// Finite AHB-Lite to APB4 converter.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [2:0] {
+    ST_IDLE,
+    ST_SETUP,
+    ST_ACCESS,
+    ST_DONE,
+    ST_ERROR,
+    ST_ERROR_DONE
+  } state_t;
+  state_t state;
+
+  logic [31:0] addr_q;
+  logic [31:0] wdata_q;
+  logic [31:0] rdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+  logic        capture_wdata;
+
+  wire aperture = (haddr >= 32'h00003ffc) &&
+                  (haddr <  32'h00004038);
+  wire supported_size = (hsize == 3'd0) || (hsize == 3'd1) ||
+                        (hsize == 3'd2);
+  wire mapped_request = aperture && supported_size;
+  wire accept = hsel && htrans[1] && hreadyout;
+
+  function automatic logic [3:0] make_strb(
+    input logic [2:0] sz,
+    input logic [1:0] lo
+  );
+    begin
+      case (sz)
+        3'd0: make_strb = 4'b0001 << lo;
+        3'd1: make_strb = lo[1] ? 4'b1100 : 4'b0011;
+        default: make_strb = 4'b1111;
+      endcase
+    end
+  endfunction
+
+  // APB controls and address/control payload are registered state and
+  // remain unchanged throughout the complete Setup/Access sequence.
+  always_comb begin
+    psel    = (state == ST_SETUP) || (state == ST_ACCESS);
+    penable = (state == ST_ACCESS);
+    pwrite  = write_q;
+    paddr   = {addr_q[31:2], 2'b00};
+    pwdata  = write_q ? wdata_q : 32'b0;
+    pstrb   = write_q ? strb_q : 4'b0;
+    pprot   = 3'b000;
+
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'b0;
+
+    case (state)
+      ST_SETUP: begin
+        // First cycle of the wait state; APB Setup is asserted.
+        hreadyout = 1'b0;
+      end
+
+      ST_ACCESS: begin
+        // APB Access cycles are AHB wait cycles until the final one.
+        if (pready)
+          hreadyout = 1'b1;
+        else
+          hreadyout = 1'b0;
+        if (pready && !pslverr && !write_q)
+          hrdata = prdata;
+      end
+
+      ST_DONE: begin
+        // Normal completion cycle.  A read has already been captured from
+        // PRDATA; HRESP remains low.
+        hreadyout = 1'b1;
+        hrdata = rdata_q;
+      end
+
+      ST_ERROR: begin
+        // First of exactly two AHB ERROR cycles.
+        hreadyout = 1'b0;
+        hresp = 1'b1;
+      end
+
+      ST_ERROR_DONE: begin
+        // Second of exactly two AHB ERROR cycles.  A new address may be
+        // accepted on the rising edge that ends this cycle.
+        hreadyout = 1'b1;
+        hresp = 1'b1;
+      end
+
+      default: begin
+        // ST_IDLE: no outstanding data phase, so the address phase is
+        // accepted immediately.
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state         <= ST_IDLE;
+      addr_q        <= 32'b0;
+      wdata_q       <= 32'b0;
+      rdata_q       <= 32'b0;
+      write_q       <= 1'b0;
+      strb_q        <= 4'b0;
+      capture_wdata <= 1'b0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (accept) begin
+            if (!mapped_request) begin
+              // Unmapped or unsupported: no PSEL activity.
+              state <= ST_ERROR;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              strb_q  <= make_strb(hsize, haddr[1:0]);
+              rdata_q <= 32'b0;
+              // HWData is not part of the address phase.  Capture it on
+              // the following edge, while the Setup cycle is in progress.
+              capture_wdata <= hwrite;
+              state <= ST_SETUP;
+            end
+          end
+        end
+
+        ST_SETUP: begin
+          if (capture_wdata) begin
+            wdata_q <= hwdata;
+            capture_wdata <= 1'b0;
+          end else begin
+            wdata_q <= 32'b0;
+          end
+          // Every mapped request has exactly one Setup cycle.
+          state <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (pready) begin
+            if (pslverr) begin
+              state <= ST_ERROR;
+            end else begin
+              if (!write_q)
+                rdata_q <= prdata;
+              else
+                rdata_q <= 32'b0;
+              state <= ST_DONE;
+            end
+          end
+        end
+
+        ST_DONE: begin
+          // Data phase completes at this edge.  Accept an overlapping
+          // address phase directly into the next APB Setup sequence.
+          if (accept) begin
+            if (!mapped_request) begin
+              state <= ST_ERROR;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              strb_q  <= make_strb(hsize, haddr[1:0]);
+              rdata_q <= 32'b0;
+              capture_wdata <= hwrite;
+              state <= ST_SETUP;
+            end
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        ST_ERROR: begin
+          // HREADY was low in this cycle, so this advances to the terminal
+          // ERROR cycle without accepting another address.
+          state <= ST_ERROR_DONE;
+        end
+
+        ST_ERROR_DONE: begin
+          // This edge ends the two-cycle ERROR response and may also accept
+          // a new address phase.
+          if (accept) begin
+            if (!mapped_request) begin
+              state <= ST_ERROR;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              strb_q  <= make_strb(hsize, haddr[1:0]);
+              rdata_q <= 32'b0;
+              capture_wdata <= hwrite;
+              state <= ST_SETUP;
+            end
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        default: state <= ST_IDLE;
+      endcase
+    end
+  end
+
+endmodule

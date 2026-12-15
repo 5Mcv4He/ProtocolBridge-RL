@@ -1,0 +1,228 @@
+// Finite AHB-Lite to APB4 converter.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [1:0] {
+    ST_IDLE,
+    ST_SETUP,
+    ST_ACCESS,
+    ST_RESP
+  } state_t;
+  state_t state;
+
+  // The response flags are explicit so that an AHB ERROR response, a
+  // normal APB completion and a new overlapped address phase can be
+  // represented without losing any part of the data phase.
+  logic resp_error;
+  logic error_second_cycle;
+
+  logic [31:0] addr_q;
+  logic [31:0] wdata_q;
+  logic [31:0] rdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+
+  wire aperture = (haddr >= 32'h00003ffc) &&
+                  (haddr <  32'h00004038);
+  wire supported_size = (hsize == 3'd0) || (hsize == 3'd1) ||
+                        (hsize == 3'd2);
+  wire mapped_request = aperture && supported_size;
+  wire accept = hsel && htrans[1] && hreadyout;
+
+  function automatic logic [3:0] make_strb(
+    input logic [2:0] sz,
+    input logic [1:0] lo
+  );
+    begin
+      case (sz)
+        3'd0: make_strb = 4'b0001 << lo;
+        3'd1: make_strb = lo[1] ? 4'b1100 : 4'b0011;
+        default: make_strb = 4'b1111;
+      endcase
+    end
+  endfunction
+
+  // APB is driven only from the transaction state.  Its control and data
+  // therefore remain unchanged for the complete Setup/Access sequence.
+  always_comb begin
+    psel    = (state == ST_SETUP) || (state == ST_ACCESS);
+    penable = (state == ST_ACCESS);
+    pwrite  = write_q;
+    paddr   = {addr_q[31:2], 2'b00};
+    pwdata  = write_q ? wdata_q : 32'b0;
+    pstrb   = write_q ? strb_q : 4'b0;
+    pprot   = 3'b000;
+
+    // A read completed by its final Access cycle is held through the
+    // following response cycle.  For a write, this cycle is the normal
+    // completion data phase (HRESP=0, HREADY=1).
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = rdata_q;
+
+    if (state == ST_SETUP) begin
+      hreadyout = 1'b0;
+      hresp = 1'b0;
+      hrdata = 32'b0;
+    end else if (state == ST_ACCESS) begin
+      if (pready) begin
+        if (pslverr) begin
+          // First AHB ERROR cycle.  It occupies the APB completion edge,
+          // allowing a new address phase only on the following edge.
+          hreadyout = 1'b0;
+          hresp = 1'b1;
+        end else begin
+          hreadyout = 1'b1;
+          hresp = 1'b0;
+          // Only the APB data at a successful read completion is
+          // significant; writes use a defined but ignored value.
+          hrdata = write_q ? 32'b0 : prdata;
+        end
+      end else begin
+        hreadyout = 1'b0;
+        hresp = 1'b0;
+        hrdata = 32'b0;
+      end
+    end else if (state == ST_RESP) begin
+      hreadyout = 1'b1;
+      hresp = resp_error;
+      if (!resp_error)
+        hrdata = rdata_q;
+      else
+        hrdata = 32'b0;
+    end else begin
+      // ST_IDLE: no outstanding data phase.  This is the AHB address phase
+      // acceptance point and HREADY is high.
+      hreadyout = 1'b1;
+      hresp = 1'b0;
+      hrdata = 32'b0;
+    end
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state               <= ST_IDLE;
+      resp_error          <= 1'b0;
+      error_second_cycle  <= 1'b0;
+      addr_q              <= 32'b0;
+      wdata_q             <= 32'b0;
+      rdata_q             <= 32'b0;
+      write_q             <= 1'b0;
+      strb_q              <= 4'b0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (accept) begin
+            if (!mapped_request) begin
+              // Unmapped/unsupported: first of exactly two ERROR cycles.
+              resp_error <= 1'b1;
+              error_second_cycle <= 1'b0;
+              state <= ST_RESP;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              strb_q  <= make_strb(hsize, haddr[1:0]);
+              // HWData is sampled during the data phase; this address-phase
+              // value is intentionally ignored.
+              wdata_q <= 32'b0;
+              resp_error <= 1'b0;
+              error_second_cycle <= 1'b0;
+              state <= ST_SETUP;
+            end
+          end
+        end
+
+        ST_SETUP: begin
+          // Exactly one Setup cycle precedes every Access sequence.
+          // The first data-phase clock is also the end of the address
+          // phase, and therefore HWData is now the write datum.
+          wdata_q <= hwdata;
+          if (write_q)
+            wdata_q <= hwdata;
+          state <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (pready) begin
+            if (pslverr) begin
+              resp_error <= 1'b1;
+              error_second_cycle <= 1'b0;
+              state <= ST_RESP;
+            end else if (write_q) begin
+              // A write's APB completion is not an AHB completion yet;
+              // finish its normal data phase in ST_RESP.
+              rdata_q <= 32'b0;
+              resp_error <= 1'b0;
+              error_second_cycle <= 1'b0;
+              state <= ST_RESP;
+            end else begin
+              // A read completes at this edge and may accept a new address
+              // on this same edge.
+              rdata_q <= prdata;
+              resp_error <= 1'b0;
+              error_second_cycle <= 1'b0;
+              if (accept) begin
+                if (!mapped_request) begin
+                  resp_error <= 1'b1;
+                  state <= ST_RESP;
+                end else begin
+                  addr_q  <= haddr;
+                  write_q <= hwrite;
+                  strb_q  <= make_strb(hsize, haddr[1:0]);
+                  wdata_q <= 32'b0;
+                  state <= ST_SETUP;
+                end
+              end else begin
+                state <= ST_RESP;
+              end
+            end
+          end
+        end
+
+        ST_RESP: begin
+          if ((resp_error && !error_second_cycle)) begin
+            // The first ERROR cycle ends here with HREADY low.  The next
+            // cycle is the terminal ERROR cycle.
+            error_second_cycle <= 1'b1;
+          end else begin
+            // This edge terminates the data phase.  A new address can be
+            // accepted concurrently, including after an ERROR response.
+            if (!resp_error)
+              rdata_q <= 32'b0;
+            if (accept) begin
+              if (!mapped_request) begin
+                resp_error <= 1'b1;
+                error_second_cycle <= 1'b0;
+                state <= ST_RESP;
+              end else begin
+                addr_q  <= haddr;
+                write_q <= hwrite;
+                strb_q  <= make_strb(hsize, haddr[1:0]);
+                wdata_q <= 32'b0;
+                resp_error <= 1'b0;
+                error_second_cycle <= 1'b0;
+                state <= ST_SETUP;
+              end
+            end else begin
+              resp_error <= 1'b0;
+              error_second_cycle <= 1'b0;
+              state <= ST_IDLE;
+            end
+          end
+        end
+
+        default: begin
+          state <= ST_IDLE;
+          resp_error <= 1'b0;
+          error_second_cycle <= 1'b0;
+        end
+      endcase
+    end
+  end
+
+endmodule

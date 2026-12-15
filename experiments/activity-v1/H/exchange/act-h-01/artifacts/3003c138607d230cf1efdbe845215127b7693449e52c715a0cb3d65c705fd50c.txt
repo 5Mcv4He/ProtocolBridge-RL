@@ -1,0 +1,215 @@
+// Finite AHB-Lite to APB4 bridge.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic [2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic [3:0]pstrb,output logic [2:0]pprot,
+ input logic pready,pslverr,input logic [31:0]prdata);
+
+  typedef enum logic [2:0] {
+    IDLE,
+    APB_SETUP,
+    APB_ACCESS,
+    AHB_SUCCESS,
+    AHB_ERROR_FIRST,
+    AHB_ERROR_SECOND
+  } state_t;
+
+  state_t      state;
+  logic [31:0] saved_addr;
+  logic [31:0] write_data;
+  logic        write_req;
+  logic        have_data_phase;
+  logic [3:0]  saved_strb;
+  logic [31:0] read_data;
+
+  logic        request;
+  logic        mapped;
+  logic [31:0] local_addr;
+  logic [31:0] word_addr;
+  logic [3:0]  request_strb;
+
+  always_comb begin
+    request      = hsel && htrans[1] && hreadyout;
+    mapped       = (hsize == 3'd2) &&
+                   (haddr >= 32'h80000004) &&
+                   (haddr <  32'h80000020) &&
+                   (haddr[1:0] == 2'b00);
+    local_addr   = haddr - 32'h80000004;
+    word_addr    = 32'h80000004 + {local_addr[31:2], 2'b00};
+    request_strb = 4'b0000;
+    case (hsize)
+      3'd0: request_strb = 4'b0001 << haddr[1:0];
+      3'd1: request_strb = haddr[1] ? 4'b1100 : 4'b0011;
+      3'd2: request_strb = 4'b1111;
+      default: request_strb = 4'b0000;
+    endcase
+  end
+
+  always_comb begin
+    hreadyout = 1'b1;
+    hresp     = 1'b0;
+    hrdata    = 32'h00000000;
+
+    psel      = 1'b0;
+    penable   = 1'b0;
+    pwrite    = 1'b0;
+    paddr     = 32'h00000000;
+    pwdata    = 32'h00000000;
+    pstrb     = 4'b0000;
+    pprot     = 3'b000;
+
+    case (state)
+      IDLE: begin
+        if (have_data_phase)
+          hreadyout = 1'b0;
+      end
+
+      APB_SETUP: begin
+        psel      = 1'b1;
+        penable   = 1'b0;
+        pwrite    = write_req;
+        paddr     = saved_addr;
+        pwdata    = write_data;
+        pstrb     = 4'b1111;
+        hreadyout = 1'b0;
+      end
+
+      APB_ACCESS: begin
+        psel      = 1'b1;
+        penable   = 1'b1;
+        pwrite    = write_req;
+        paddr     = saved_addr;
+        pwdata    = write_data;
+        pstrb     = 4'b1111;
+        hreadyout = 1'b0;
+        if (pready) begin
+          hreadyout = 1'b1;
+          hresp     = pslverr;
+          if (!write_req)
+            hrdata = prdata;
+        end
+      end
+
+      AHB_SUCCESS: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b0;
+        if (!write_req)
+          hrdata = read_data;
+      end
+
+      AHB_ERROR_FIRST: begin
+        hreadyout = 1'b0;
+        hresp     = 1'b1;
+      end
+
+      AHB_ERROR_SECOND: begin
+        hreadyout = 1'b1;
+        hresp     = 1'b1;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  logic capture_apb_read;
+  always_comb begin
+    capture_apb_read = (state == APB_ACCESS) && pready && !write_req;
+  end
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state           <= IDLE;
+      saved_addr      <= 32'h00000000;
+      write_data      <= 32'h00000000;
+      write_req       <= 1'b0;
+      have_data_phase <= 1'b0;
+      saved_strb      <= 4'b0000;
+      read_data       <= 32'h00000000;
+    end else begin
+      if (capture_apb_read)
+        read_data <= prdata;
+
+      case (state)
+        IDLE: begin
+          if (request) begin
+            have_data_phase <= 1'b1;
+            if (mapped) begin
+              saved_addr <= word_addr;
+              write_data <= hwdata;
+              write_req  <= hwrite;
+              saved_strb <= 4'b1111;
+              state      <= APB_SETUP;
+            end else begin
+              write_req <= 1'b0;
+              state     <= AHB_ERROR_FIRST;
+            end
+          end else if (have_data_phase) begin
+            have_data_phase <= 1'b0;
+          end
+        end
+
+        APB_SETUP: begin
+          state <= APB_ACCESS;
+        end
+
+        APB_ACCESS: begin
+          if (pready) begin
+            if (pslverr)
+              state <= AHB_ERROR_FIRST;
+            else
+              state <= AHB_SUCCESS;
+          end
+        end
+
+        AHB_SUCCESS: begin
+          have_data_phase <= 1'b0;
+          if (request) begin
+            have_data_phase <= 1'b1;
+            if (mapped) begin
+              saved_addr <= word_addr;
+              write_data <= hwdata;
+              write_req  <= hwrite;
+              saved_strb <= 4'b1111;
+              state      <= APB_SETUP;
+            end else begin
+              write_req <= 1'b0;
+              state     <= AHB_ERROR_FIRST;
+            end
+          end else begin
+            state <= IDLE;
+          end
+        end
+
+        AHB_ERROR_FIRST: begin
+          state <= AHB_ERROR_SECOND;
+        end
+
+        AHB_ERROR_SECOND: begin
+          have_data_phase <= 1'b0;
+          if (request) begin
+            have_data_phase <= 1'b1;
+            if (mapped) begin
+              saved_addr <= word_addr;
+              write_data <= hwdata;
+              write_req  <= hwrite;
+              saved_strb <= 4'b1111;
+              state      <= APB_SETUP;
+            end else begin
+              write_req <= 1'b0;
+              state     <= AHB_ERROR_FIRST;
+            end
+          end else begin
+            state <= IDLE;
+          end
+        end
+
+        default: state <= IDLE;
+      endcase
+    end
+  end
+
+endmodule

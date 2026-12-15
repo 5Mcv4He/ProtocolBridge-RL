@@ -1,0 +1,221 @@
+// Finite AHB-Lite to APB4 converter.
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+  typedef enum logic [1:0] {
+    ST_IDLE,
+    ST_SETUP,
+    ST_ACCESS,
+    ST_RESP
+  } state_t;
+  state_t state;
+  logic wait_error;
+
+  logic [31:0] addr_q;
+  logic [31:0] wdata_q;
+  logic [31:0] rdata_q;
+  logic        write_q;
+  logic [3:0]  strb_q;
+
+  wire aperture = (haddr >= 32'h00003ffc) &&
+                  (haddr <  32'h00004038);
+  wire supported_size = (hsize == 3'd0) || (hsize == 3'd1) ||
+                        (hsize == 3'd2);
+  wire mapped_request = aperture && supported_size;
+  wire accept = hsel && htrans[1] && hreadyout;
+
+  always_comb begin
+    psel    = 1'b0;
+    penable = 1'b0;
+    pwrite  = write_q;
+    paddr   = {addr_q[31:2], 2'b00};
+    pwdata  = write_q ? wdata_q : 32'b0;
+    pstrb   = write_q ? strb_q : 4'b0;
+    pprot   = 3'b000;
+
+    hreadyout = 1'b1;
+    hresp = 1'b0;
+    hrdata = 32'b0;
+
+    case (state)
+      ST_SETUP: begin
+        psel = 1'b1;
+        penable = 1'b0;
+        hreadyout = 1'b0;
+      end
+
+      ST_ACCESS: begin
+        psel = 1'b1;
+        penable = 1'b1;
+        hreadyout = pready && !(pslverr && !wait_error);
+        if (pready && !pslverr)
+          hrdata = rdata_q;
+      end
+
+      ST_RESP: begin
+        hreadyout = 1'b1;
+        hresp = wait_error;
+        if (!wait_error)
+          hrdata = rdata_q;
+      end
+
+      default: begin
+        hreadyout = 1'b1;
+      end
+    endcase
+  end
+
+  // A new address can be accepted on the same edge on which the preceding
+  // data phase completes.  Capture it before deciding what comes next.
+  wire accepting_new = accept;
+
+  always_ff @(posedge clk) begin
+    if (!rst_n) begin
+      state      <= ST_IDLE;
+      wait_error <= 1'b0;
+      addr_q     <= 32'b0;
+      wdata_q    <= 32'b0;
+      rdata_q    <= 32'b0;
+      write_q    <= 1'b0;
+      strb_q     <= 4'b0;
+    end else begin
+      case (state)
+        ST_IDLE: begin
+          if (accepting_new) begin
+            if (!mapped_request) begin
+              wait_error <= 1'b1;
+              state <= ST_RESP;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              if (hsize == 3'd0)
+                strb_q <= 4'b0001 << haddr[1:0];
+              else if (hsize == 3'd1)
+                strb_q <= haddr[1] ? 4'b1100 : 4'b0011;
+              else
+                strb_q <= 4'b1111;
+              wdata_q <= hwdata;
+              wait_error <= 1'b0;
+              state <= ST_SETUP;
+            end
+          end
+        end
+
+        ST_SETUP: begin
+          state <= ST_ACCESS;
+        end
+
+        ST_ACCESS: begin
+          if (pready) begin
+            if (pslverr && !wait_error) begin
+              wait_error <= 1'b1;
+              state <= ST_RESP;
+            end else if (pslverr && wait_error && accepting_new) begin
+              // This edge ends an APB-error transaction after both AHB
+              // ERROR cycles.  Overlap the next address phase, if present.
+              if (!mapped_request) begin
+                wait_error <= 1'b1;
+                state <= ST_RESP;
+              end else begin
+                addr_q  <= haddr;
+                write_q <= hwrite;
+                if (hsize == 3'd0)
+                  strb_q <= 4'b0001 << haddr[1:0];
+                else if (hsize == 3'd1)
+                  strb_q <= haddr[1] ? 4'b1100 : 4'b0011;
+                else
+                  strb_q <= 4'b1111;
+                wdata_q <= hwdata;
+                wait_error <= 1'b0;
+                state <= ST_SETUP;
+              end
+            end else if (!pslverr) begin
+              if (!write_q) begin
+                rdata_q <= prdata;
+                // A successful read completes on this edge.
+                if (accepting_new) begin
+                  if (!mapped_request) begin
+                    wait_error <= 1'b1;
+                    state <= ST_RESP;
+                  end else begin
+                    addr_q  <= haddr;
+                    write_q <= hwrite;
+                    if (hsize == 3'd0)
+                      strb_q <= 4'b0001 << haddr[1:0];
+                    else if (hsize == 3'd1)
+                      strb_q <= haddr[1] ? 4'b1100 : 4'b0011;
+                    else
+                      strb_q <= 4'b1111;
+                    wdata_q <= hwdata;
+                    wait_error <= 1'b0;
+                    state <= ST_SETUP;
+                  end
+                end else begin
+                  wait_error <= 1'b0;
+                  state <= ST_IDLE;
+                end
+              end else begin
+                // Writes remain in the response state for the completing
+                // data-phase cycle.  If that same cycle carries a new
+                // address, begin it on this edge.
+                rdata_q <= 32'b0;
+                if (accepting_new) begin
+                  if (!mapped_request) begin
+                    wait_error <= 1'b1;
+                    state <= ST_RESP;
+                  end else begin
+                    addr_q  <= haddr;
+                    write_q <= hwrite;
+                    if (hsize == 3'd0)
+                      strb_q <= 4'b0001 << haddr[1:0];
+                    else if (hsize == 3'd1)
+                      strb_q <= haddr[1] ? 4'b1100 : 4'b0011;
+                    else
+                      strb_q <= 4'b1111;
+                    wdata_q <= hwdata;
+                    wait_error <= 1'b0;
+                    state <= ST_SETUP;
+                  end
+                end else begin
+                  wait_error <= 1'b0;
+                  state <= ST_RESP;
+                end
+              end
+            end
+          end
+        end
+
+        ST_RESP: begin
+          if (accepting_new) begin
+            if (!mapped_request) begin
+              wait_error <= 1'b1;
+              state <= ST_RESP;
+            end else begin
+              addr_q  <= haddr;
+              write_q <= hwrite;
+              if (hsize == 3'd0)
+                strb_q <= 4'b0001 << haddr[1:0];
+              else if (hsize == 3'd1)
+                strb_q <= haddr[1] ? 4'b1100 : 4'b0011;
+              else
+                strb_q <= 4'b1111;
+              wdata_q <= hwdata;
+              wait_error <= 1'b0;
+              state <= ST_SETUP;
+            end
+          end else begin
+            state <= ST_IDLE;
+          end
+        end
+
+        default: state <= ST_IDLE;
+      endcase
+    end
+  end
+
+endmodule
