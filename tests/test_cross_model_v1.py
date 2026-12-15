@@ -303,3 +303,60 @@ class TestCampaign(unittest.TestCase):
             evidence.extend(r['archives'])
         self.assertEqual(len(evidence),34)
         self.assertEqual(len(set(evidence)),34)
+        long_case=episode.read(HOME/'checkpoint-long.json')
+        self.assertEqual(long_case['original'],episode.sha(HOME/'checkpoint-controls.json'))
+        self.assertEqual(long_case['model_requests'],0)
+        flow=long_case['transport']
+        self.assertEqual(flow['task'],'fifo_checkpoint_submitted_v1')
+        self.assertEqual(flow['public'],['INVALID','FAIL','PASS'])
+        self.assertEqual(flow['terminal'],1)
+        self.assertEqual({k:v['events'] for k,v in flow['roles'].items()},
+                         {'session/public-06':540,'session/public-08':540,'session/terminal':540,'reserved':630})
+        for r in flow['roles'].values():
+            self.assertEqual(len(r['archives']),9)
+            evidence.extend(r['archives'])
+        self.assertEqual(len(set(evidence)),70)
+
+    def test_direct_candidate_uses(self):
+        from research.cross_model_uses import pilot, summary
+        reviewed=pilot()
+        self.assertEqual(reviewed,episode.read(HOME/'pilot-uses.json'))
+        self.assertEqual(reviewed['reviewed'],3)
+        self.assertEqual(len({i['keep_together'] for i in reviewed['rows']}),2)
+        self.assertEqual(reviewed['totals']['correct_delivery_candidate'],1)
+        inv=episode.read(HOME/'inventory.json')
+        files=[(HOME/'training'/k,v) for k,v in inv['direct_projection'].items()]
+        index=episode.read(HOME/'history-map.json')
+        withheld=summary(files,HOME/'registry',index,{'swd_read_v1'})
+        self.assertNotIn('correct_delivery_candidate',withheld['totals'])
+        self.assertEqual(withheld['totals']['quality_review_only'],1)
+        with self.assertRaises(ValueError):
+            summary(files+files,HOME/'registry',index,set())
+
+    def test_adaptive_questions_need_three_binary_pairs(self):
+        from research.cross_model_uses import nominations
+        _,matrix=campaign.inventory(HOME/'registry')
+        key=matrix[0]['condition']
+        slots=[s for s in matrix if s['condition']==key]
+        records={s['trial']:dict(reviewed=True,reward=1,verified_repair=False)for s in slots}
+        self.assertEqual(nominations(matrix,records,set()),{})
+        records[slots[0]['trial']]['reward']=0
+        reasons=nominations(matrix,records,set())[key]['reasons']
+        self.assertEqual(reasons,{'discordant_pair':1,'within_model_variation':1})
+        self.assertEqual(nominations(matrix,records,{slots[0]['task']}),{})
+        records[slots[-1]['trial']]['reward']=None
+        self.assertEqual(nominations(matrix,records,set()),{})
+
+    def test_coverage_is_not_historical_credit(self):
+        from research import cross_model_coverage as coverage
+        rows=coverage.table()
+        self.assertEqual(len(rows),154)
+        self.assertEqual(sum(r['same_spec_and_start'] for r in rows),218)
+        self.assertEqual(sum(r['deepseek_pilot_exact_id'] for r in rows),2)
+        self.assertEqual(sum(r['scope']=='bound' and not r['same_spec_and_start'] for r in rows),53)
+        for name in transport.MODELS:
+            self.assertEqual(sum(r[name+'_pending'] for r in rows),444)
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/'report.csv'
+            coverage.write(path,rows)
+            self.assertEqual(path.read_bytes(),(HOME/'coverage.csv').read_bytes())
