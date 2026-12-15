@@ -225,3 +225,7 @@ python3 -m scripts.generated_exchange_v2 FROZEN_PLAN PRIVATE_EPISODE NEW_EXCHANG
 [六个批次](../experiments/activity-v3/replay.json)都使用 v9，清单还固定了导出程序的文件哈希。前四组使用[原导出入口](../scripts/native_exchange.py)，R 和 X 使用[可记录嵌套编译的版本](../scripts/native_exchange_nested_v1.py)。X 组的 001 提交先做引脚检查再跑原套件，每个通过的角色实际编译两次。用新版重建早期清单会因程序哈希不同而失败。[批量复核](../scripts/activity_audit_v3.py)按冻结批次选择版本，重新执行轨迹和证据核对，重建的 54 份清单与各自原件逐字节一致。没有改写旧清单。
 
 [002 至 004 的受限修复](../experiments/activity-v3/README.md#把完整工程收窄到可以逐项验收的修复)只在终局引脚检查通过后继续运行完整套件。三条交付验收和[六条序列验收](../experiments/activity-v3/sequence-sdk-plan.json)都没有调用模型。做跨批次拆分时，还需核对[初始文件和中间编辑](../experiments/activity-v3/ancestry.json)。只比较终稿会遗漏从历史失败派生的同源任务。
+
+[后续 30 条原生交互](../experiments/activity-v4/replay.json)均完成重放和独立评价核对。[新的准入清单](../experiments/activity-v4/admissions.json)另列模型窗口关闭后通过的入口。它们的工具验收不会增加模型分母。002 的原件在新格式条件下重跑完整套件，003 重跑中间文件，两者均只进入[独立复核](../experiments/activity-v4/README.md#失败后还有删行解吗)，不改变交换中的原奖励。
+
+复用轨迹做难度分析时，应将原条件摘要与实际运行入口、起点、规格和反馈共同匹配。[分组程序](../research/activity_strata_v4.py)用原批次计划核对反馈。按文件选示范时还应检查最后一次修改后是否实际复验，见[去重后的两种取法](../experiments/activity-v4/README.md#同一份正确文件保留哪次求解)。

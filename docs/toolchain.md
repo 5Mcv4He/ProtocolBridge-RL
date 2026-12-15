@@ -11,6 +11,7 @@
 | 工业 VIP 仿真 | 在具体激励下检查协议、事务与时序 | 历史 v3：VCS V-2023.12-SP2；后续任务实测：VCS-MX O-2018.09-SP2、AMBA SVT R-2020.12、UVM 1.2 |
 | UART 发送器功能验收 | 工业 Monitor 解码与独立周期模型共同检查帧、输入锁存及 ready；范围仅 8N1／8E1 固定速率发送 | UART VIP R-2020.12、VCS O-2018.09-SP2；[当前修订 5 的 32 项准入检查](../experiments/task-production-v2/uart-quality-v5.json) |
 | 串行接收断言 | UART 主动驱动与自建接收器，SPMI 扩展写的被动引脚采样及收发记录核对。模型交付断言体，VCS 在解码边界独立检查触发、误报与漏报 | [实测范围与门禁](../experiments/activity-v3/README.md#从真实引脚到一条可执行断言)。未验证 SPMI 设备实现 |
+| SWD 双向换向 | 实测 48 次主机读取，独立观察引脚和目标驱动使能。受控错误分别提前驱动和延迟释放 | [采集、断言与工具交付](../experiments/activity-v4/README.md#总线已经交还了吗)。此项断言修复尚未开展模型求解 |
 | SPMI 扩展读写 | 逐笔检查引脚、发送与接收记录，VCS 回放时检验目标与字节位置、读前状态及误报漏报 | [读回门禁](../experiments/activity-v3/scoreboard.json)与[交互验收](../experiments/activity-v3/scoreboard-sdk.json)，尚无模型试次 |
 | Agent 在执行后端内运行 | DSH Runtime、SDK 和 API 请求发生在隔离的 Linux 运行环境内 | SDK/Runtime 0.2.2rc2 已有真实试次；OS、Python 与客户端身份以各批次冻结记录为准，历史用户态配置不是任务要求 |
 | Agent OS 隔离 | 限制求解进程能访问的文件、进程和权限 | 使用独立低权限 UID、chroot、mount/PID/IPC namespace、no_new_privs；已做负向访问探针 |
