@@ -2,11 +2,11 @@
 
 一个任务通过功能对照，还不能直接成为模型可用的环境。采样器还需要确认：它读取的是哪份规格、修改的是哪份文件，公开反馈属于哪个候选，提交后是否真的停止求解，以及哪个独立评分器负责最终奖励。
 
-当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **53 份实例**。[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)暂停 22 份，余下 24 份共用分派、5 份走历史路由入口、2 份走组合桥入口。两份路由与队列组合桥[重新准入](../experiments/rollout-calibration-v2/reset-observation.md)后仅开放新版。[当前池快照](../experiments/rollout-calibration-v2/pool-v12.json)与[目录](task-catalog.md)分别提供身份和工程含义。
+当前 AHB→APB 与 APB 寄存器通过按工程域分派的原生工具入口消费，不为每个 Task ID 编写执行分支。来源匹配池有 **53 份实例**。其中 22 份单目标 AHB 在[端口分组误拒](../experiments/rollout-calibration-v2/bridge-local.md)后仅通过[新语义入口](../experiments/semantic-calibration-v1/ahb.md)恢复。另有 24 份共用原有分派、5 份走历史路由入口、2 份走组合桥入口。两份路由与队列组合桥[重新准入](../experiments/rollout-calibration-v2/reset-observation.md)后仅开放新版。[当前池快照](../experiments/semantic-calibration-v1/pool-v13.json)与[目录](task-catalog.md)分别提供身份和工程含义。
 
 [首批真实模型试次](../experiments/rollout-calibration-v1/README.md)已核对共享构建单目标桥、双目标桥和寄存器的原生交互、提交状态与交换。
 
-单目标 AHB 由原 profile v1 和[共享构建 profile v5](ahb-banked-production.md)处理。多目标桥使用 profile v6。寄存器使用[语义接口 profile v4](semantic-consumer-readmission.md)，通过新 SDK 资格与分层收据连接未变的完整功能对照。它同时支持原逐项编译与共享构建的证据来源。原 profile v2／v3 以及旧寄存器评分的质量暂停保留，新资格不改写历史结果。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
+单目标 AHB 的原 profile v1 和[共享构建 profile v5](ahb-banked-production.md)保留为历史依据。新入口复用其功能对照，分开验证两种准入来源。多目标桥使用 profile v6。寄存器使用[语义接口 profile v4](semantic-consumer-readmission.md)，通过新 SDK 资格与分层收据连接未变的完整功能对照。它同时支持原逐项编译与共享构建的证据来源。原 profile v2／v3 以及旧寄存器评分的质量暂停保留，新资格不改写历史结果。下文早期机制表保留当时的运行结果，不能作为最新任务总数。
 
 新增的 [21 份准入条目](banked-crossdomain-production.md)已逐份通过同一 `task_consumer_v4.prepare` 准备计划，来源和输入身份匹配，未调用模型；计划准备不是新的运行轨迹。
 
@@ -18,7 +18,7 @@
 
 新入口采用两项独立资格：**实例准入**证明具体契约的功能对照与依赖；**消费入口资格**证明该版本的 SDK、控制器和域适配器实际能完成上述生命周期。任务池同时检查两者，文件或依赖不匹配时拒绝。增加同域实例无需增加 Task ID 分支，但仍须取得该实例自己的工业证据。
 
-实现关系可从[当前任务池](../environment/task_pool_v12.py)、[消费分派](../environment/task_consumer_v7.py)、[新准入域注册](../environment/material_domains_v6.py)和[原生运行控制器](../environment/native_tools/run_material_v6.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
+实现关系可从[当前任务池](../environment/task_pool_v13.py)、[消费分派](../environment/task_consumer_v7.py)、[新准入域注册](../environment/material_domains_v6.py)和[原生运行控制器](../environment/native_tools/run_material_v6.py)逐层核查；旧 profile 保留原模块。评分器分别见 [AHB 独立评分](ahb-independent-grading.md)和[寄存器运行闭环](register-family-runtime.md)。
 
 ## 怎样把一个新拓扑接入任务池
 
@@ -44,7 +44,7 @@ python3 -m environment.native_tools.run_material_v6 .local/sdk/plan.json mechani
 python3 -m environment.material_consumer_qualification_v6 .local/sdk/plan.json .local/sdk/episode .local/sdk/qualification.json
 ```
 
-SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并调用商业仿真。可在授权环境中按需使用交互认证选项。索引顶层为 `{"schema":"qualified-task-pool-index-v9","entries":[...]}`。新增条目分别填写实例收据路径、可信配置路径和 SDK 资格路径。查询 v12 沿用 v9 索引格式，先应用 v10 的[组合桥暂停](../verification_components/composed-reset-hold-v1.json)，再按[重新准入清单](../experiments/rollout-calibration-v2/reset-release.json)逐一比对新包，最后隔离受旧版端口预检影响的单目标 AHB。只从 tasks 选取新试次，不能直接运行冻结的旧入口来绕开 withheld。
+SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并调用商业仿真。可在授权环境中按需使用交互认证选项。索引顶层为 `{"schema":"qualified-task-pool-index-v9","entries":[...]}`。新增条目分别填写实例收据路径、可信配置路径和 SDK 资格路径。历史查询 v12 沿用 v9 索引格式，先应用 v10 的[组合桥暂停](../verification_components/composed-reset-hold-v1.json)，再按[重新准入清单](../experiments/rollout-calibration-v2/reset-release.json)逐一比对新包，最后隔离受旧版端口预检影响的单目标 AHB。只从 tasks 选取新试次，不能直接运行冻结的旧入口来绕开 withheld。
 
 </details>
 
@@ -69,13 +69,15 @@ SDK 准备命令冻结输入和动作，运行控制器会真正启动 SDK 并�
 
 ## 怎样使用
 
+单目标 AHB 需要在原索引外显式提供端口检查修正后的[原生资格和功能反例档案](../experiments/semantic-calibration-v1/ahb.md)。使用 `environment.task_pool_v13.prepare` 冻结一个模型计划，交给 `environment.ahb_consumer_v3.run`。两类计划都已检查输入替换拒绝。旧版 `task_consumer_v7` 直接读取旧索引，不能代替新准入检查。
+
 前提是已经在合法 EDA 环境中完成相应实例与消费入口验收。公共摘要不能代替可信本地的原始资格文件。当前私有索引 v9 的每个新入口条目提供 `admission`、`config` 和 `consumer_qualification` 三个路径；旧入口条目仍可使用前两个字段。源码变化后需重新判断资格，不能手工更新哈希继承旧证据。
 
 ```bash
 # 仅返回来源匹配、资格完整的条目；不启动 EDA 或模型。
-python3 -m environment.task_pool_v12 PRIVATE_POOL_INDEX
+python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES.json
 
-# 选择已准入身份，冻结公开、终局、保留输入及求解条件。
+# 以下两个命令只适用于当前池明确列为原共用分派的条目，例如多目标桥。
 python3 -m environment.task_consumer_v7 prepare \
   .local/pool-v9.json TASK_ID .local/role-input-plan.json \
   .local/episode-plan.json trial-001

@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/semantic-calibration-v1/access/inventory.json)为 **288 条研究记录、246 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新增寄存器修复与激励条件沿用 v9 原生轨迹。单目标 AHB [新版消费入口](../experiments/semantic-calibration-v1/ahb.md)本次只验收了 SDK 和独立评分，未纳入旧版导出。既有生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
+当前[研究库存](../experiments/semantic-calibration-v1/delivery/inventory.json)为 **298 条研究记录、256 条已审查工具轨迹**。研究总数中，一条中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)单独复核，均未导入训练目录。新增寄存器修复、激励与 FIFO 提交对照沿用 v9 原生轨迹。[分批索引](../experiments/semantic-calibration-v1/results/closure.json)核对了 18 次真实启动。库存索引版本与每条轨迹的格式分开记录。单目标 AHB [新版消费入口](../experiments/semantic-calibration-v1/ahb.md)本次只验收了 SDK 和独立评分，未纳入旧版导出。既有生成域的 v10–v18 统一导出入口为 `python3 -m scripts.generated_exchange_v7 STUDY_PLAN EPISODE_OR_RUNS OUT`；下文按历史版本说明数据契约与证据，不把重新导出计为新增试次。
 
 第二轮使用 v19 库存串接既有轨迹格式，逐批绑定前驱清单和新交付的摘要。已审查轨迹可以包含未提交和空奖励。见[两轮分母与修复证据](rollout-calibration-round2.md)、[提交对照](../experiments/rollout-calibration-v2/README.md)与[源码预检误拒](../experiments/rollout-calibration-v2/bridge-local.md)。
 

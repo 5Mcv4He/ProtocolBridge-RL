@@ -18,7 +18,7 @@
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
 | 当前生成域任务池 | [task_pool_v13](../environment/task_pool_v13.py)，读取明确的准入、配置索引及新入口证据；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
-| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/semantic-calibration-v1/access/inventory.json) |
+| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/semantic-calibration-v1/delivery/inventory.json) |
 
 Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或结构判据；Environment 控制权限、预算、候选身份及反馈；Quality Gate 检查这些材料与机制是否具备来源匹配的准入证据。公共控制机制可以复用，但新工程域仍须实际验收自己的设备语义、输入与评分适配。
 
@@ -30,6 +30,8 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 七个历史生成 X2P 契约 | 路由、队列或组合桥 RTL | `scripts/tasks.py --package PACKAGE`；各自冻结包与工业准入 |
 | 24 个历史有限工程任务身份 | RTL、事务 JSON、Checker | `python3 -m environment.artifact_task.cli_v4 list`；参见[有限交付指南](tasks/README.md) |
 | 五十三份来源匹配，完整资格下全部开放 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
+
+同一份装置也能用来评价不同的交付。以 [APB 寄存器](../experiments/semantic-calibration-v1/README.md)为例，修复 RTL 时，模型提交的电路接受 VIP 和独立功能模型的检查。改为设计测试时，固定两个合法和四个错误实现，只允许模型指定写数据与选通。可信驱动器重放输入，评分器核对读值，再判断哪些错误可以被检出或区分。两种交付共用缺陷来源，判定对象发生了变化。
 
 [修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。[历史 AHB 修复视图](historical-repair-production.md)复用相同分工，从已审查公开失败生成原字节起点；其独立运行资格不继承寄存器 profile，也不改变 AHB 功能评分。[真实修复批处理与 v17](history-repair-calibration.md)已完成两条模型记录，导出同时绑定基础契约和修复起点；实际结果不继承旧奖励。
 

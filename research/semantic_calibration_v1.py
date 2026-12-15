@@ -12,6 +12,22 @@ ROOT = Path('experiments/semantic-calibration-v1')
 BASE = Path('experiments/rollout-calibration-v2')
 
 
+def check_call(call, action, event):
+    """Keep the requested tool even when validation produced no executable action."""
+    i = call['action_index']
+    require(i == action['index'] == event['action_index']
+            and call['model_receipt_confirmed'] == action['received']
+            and call['executed'] == action['executed'] == event['executed']
+            and event['action'].get('tool') == action['tool'], 'Delivery mismatch')
+    if action['tool'] is None:
+        obs = event['observation']
+        require(not event['executed'] and event['action'] == {} and
+                obs.get('status') == 'REJECTED' and obs.get('reason') == 'invalid_action_format',
+                'Unexplained missing action')
+    else:
+        require(call['tool'] == action['tool'], 'Requested tool differs from action')
+
+
 def trials(waves):
     predecessor = BASE/'transplant/inventory.json'
     seen = set()
@@ -47,10 +63,13 @@ def trials(waves):
                     and raw['outcome']==outcome and episode['frozen_plan_sha256']==raw['versions']['plan_sha256']
                     and (episode['prompt'] == raw['initial_prompt'] if 'prompt' in episode else
                     raw['initial_prompt'] in plan['prompts'].values()), 'Frozen trial differs')
-            require(len(raw['native_calls'])==len(r['actions'])==r['calls'], 'Missing model actions')
-            for call, action in zip(raw['native_calls'],r['actions']):
-                require((call['action_index'], call['tool'],call['model_receipt_confirmed'],call['executed']) ==
-                        (action['index'],action['tool'],action['received'],action['executed']), 'Delivery mismatch')
+            require(len(raw['native_calls'])==len(raw['tool_events'])==len(r['actions'])==r['calls'],
+                    'Missing model actions')
+            for i, (call, action, event) in enumerate(zip(raw['native_calls'],r['actions'],raw['tool_events']),1):
+                require(i == call['action_index'], 'Nonsequential action')
+                check_call(call, action, event)
+            require(sum(a['executed'] for a in r['actions']) == r['executed'] and
+                    sum(a['received'] for a in r['actions']) == r['received'], 'Wrong operation counts')
             expect_tests = [dict(action=a['index'],sha256=a['sha256'],status=a['status'],
                                  category=a['category'],received=a['received'])
                             for a in r['actions'] if a['tool']=='test' and a['executed']]

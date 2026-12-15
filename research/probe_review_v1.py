@@ -23,7 +23,13 @@ def explain(raw, goal):
     del signatures[1]
     pairs = [[labels[i],labels[j]] for i in range(len(labels)) for j in range(i)
              if signatures[i]==signatures[j]]
-    return dict(category=answer['category'],pairs=pairs,detected=answer['detected'],
+    # Subsets are an offline property of observed word pairs, never an
+    # additional public test or a new model-visible verdict.
+    counts = [len(set(devices)) for devices in bank]
+    exchange = [bool((x[0] & 1) != ((x[0] >> 3) & 1)) for x in rows]
+    return dict(signature_counts_by_probe=counts,asymmetric_rw_outer_lanes=exchange,
+                combination_required=answer['distinct_signatures']==5 and max(counts)<5,
+                category=answer['category'],pairs=pairs,detected=answer['detected'],
                 signatures=answer['distinct_signatures'],probes=len(rows))
 
 

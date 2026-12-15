@@ -55,3 +55,27 @@ class ProbeSemantics(unittest.TestCase):
         for goal in GOALS:
             for name,text in material(goal).items():
                 self.assertEqual((ROOT/'tasks'/('sc1_'+goal+'_v1')/name).read_text(),text)
+
+    def test_space_against_independent_word_equations(self):
+        from research.probe_space_v1 import word, census, collisions
+        from collections import Counter
+        from pathlib import Path
+        import json
+        rw, clear = Counter(), Counter()
+        for s in range(16):
+            for pattern in range(256):
+                data = sum(1<<b for i,b in enumerate([0,2,5,7,24,26,29,31]) if pattern & 1<<i)
+                before = 0xa5a55a5a
+                direct = (0xa5 if s&1 else 0) | (0xa5000000 if s&8 else 0)
+                reverse = (0xa5 if s&8 else 0) | (0xa5000000 if s&1 else 0)
+                valid = (before & ~direct) | (data & direct)
+                if (s & 1) == ((s >> 3) & 1):
+                    self.assertEqual(valid,(before & ~reverse) | (data & reverse))
+                rw[collisions([valid,before & ~(data & direct),valid,
+                               (before & ~reverse) | (data & reverse),before & ~(data & reverse)])] += 1
+            # At W1C reset, all writable bits start at one. Any selected
+            # enabled bit therefore distinguishes assignment from clearing.
+            clear[collisions([0,0,int(s!=0),0,0])] += 16
+        self.assertEqual(rw,word(0))
+        self.assertEqual(clear,word(1))
+        self.assertEqual(census(),json.loads(Path('experiments/semantic-calibration-v1/probe-space.json').read_text()))

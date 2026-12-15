@@ -8,15 +8,15 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/rollout-calibration-v2/results/tasks.csv)另列历史实测与消费资格。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/semantic-calibration-v1/access/inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/semantic-calibration-v1/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/semantic-calibration-v1/delivery/inventory.json)，它不是任务准入证书。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
-[逐任务结果表](../experiments/rollout-calibration-v2/results/tasks.csv)保留首轮状态和当前资格，分别列出历史、首轮与第二轮的次数。合看两轮，24 个有限任务都有实跑证据，11 个旧 X2P 身份的[恢复缺口](../experiments/rollout-calibration-v2/legacy-review.json)另列。88 个基础身份中，67 个有求解记录。历史记录不能直接授予当前运行资格。
+[前两轮逐任务结果表](../experiments/rollout-calibration-v2/results/tasks.csv)保留当时资格，分别列出历史、首轮与第二轮的次数。合看两轮，24 个有限任务都有实跑证据，11 个旧 X2P 身份的[恢复缺口](../experiments/semantic-calibration-v1/legacy-review.json)另列。88 个基础身份中，67 个有求解记录。历史记录不能直接授予当前运行资格。
 
 同一个基础契约还可以换起点。例如原本需要独立实现的寄存器组，可以从一份已证实掩码截断的候选开始修复。[18 份条件材料](../experiments/rollout-calibration-v2/results/materials.csv)按基础身份和初始字节归并为 17 组，未增加基础契约数量。见[第二轮研究与质量边界](rollout-calibration-round2.md)。
 
-[寄存器缺陷生成](../experiments/semantic-calibration-v1/README.md)在同一个基础任务上增加四种受控修复条件，并从这些变异产生[检出](../tasks/sc1_detect_v1/spec.md)与[区分](../tasks/sc1_isolate_v1/spec.md)两种激励交付，独立记录起点、验证和交付，不增加基础身份。
+[寄存器缺陷生成](../experiments/semantic-calibration-v1/README.md)在同一个基础任务上增加四种受控修复条件，并从这些变异产生[检出](../tasks/sc1_detect_v1/spec.md)与[区分](../tasks/sc1_isolate_v1/spec.md)两种激励交付，独立记录起点、验证和交付，不增加基础身份。八次 RTL 修复全部通过。四次激励求解中三次修改后通过，一次未能区分字节反接。[逐次结果](../experiments/semantic-calibration-v1/results/trials.csv)还包括同批六次 FIFO 检查器提交对照。
 
 ## 新契约生成与当前可运行池
 
@@ -34,7 +34,7 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 AHB 与寄存器共四十六份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后三份通过[共享构建准入](register-banked-admission.md)，剩余二十一份又完成[完整跨域验收](banked-crossdomain-production.md)，36 份候选现均准入。[历史准入快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)记录当时身份与来源；[质量暂停时快照](../experiments/task-space-v2/banked-calibration-v1/pool-after-review.json)与[新版恢复快照](../experiments/task-space-v2/semantic-consumer-v3/pool.json)分别保留。四条历史求解见[校准报告](banked-task-calibration.md)，新消费链路另有[一条独立校准](semantic-consumer-readmission.md)，不续跑已停止批次。
 
-mixed 的历史版本已有真实模型求解，status 尚未模型校准；v2 原生运行资格来自零模型机制检查；随后新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
+mixed 与 status 均有[历史求解记录](../experiments/rollout-calibration-v2/results/tasks.csv)，不可跨版本合并计算难度。v2 原生运行资格来自零模型机制检查。早期新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
 python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX.json PRIVATE_PROFILES.json
