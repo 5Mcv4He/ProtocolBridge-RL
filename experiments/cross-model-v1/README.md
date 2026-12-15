@@ -20,6 +20,10 @@
 
 [累计库存](inventory.json)在前期 403 条记录和 359 条公开轨迹上增加三条。[逐条统计](results.json)含 35 次请求，输入 91,251、输出 2,937 个 Token。模型请求等待合计约 17.08 秒。三次求解含终局与保留运行共 68.16 秒，不包括研发、准入和离线审计。按[官方定价](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)使用繁忙时段且不计缓存折扣，估算约 0.206 元。实际账单未知。一次正确交付不足以估算稳定单位成本。
 
+[逐试次成本与编辑记录](pilot-effort.json)显示，第一次 FIFO 求解共有 12 次编辑，其中 8 次发生在最后一次测试之后。按文件字节核对，10 次产生新内容、1 次没有改变文件、1 次退回较早的版本。这 10 份不同文件都没有获得公开二值功能判定。顺序修复则有 5 份不同文件，最后一份未公开复验。三次试验合计报告 81,536 个缓存输入 Token，属于输入的一部分。
+
+[审计程序](../../research/cross_model_effort.py)分开统计创建目录、留下请求、收到回复和完成审计。三次有回复的先导中成功一次，有可信二值结果的两次中成功一次。未封存的试次单列，未收到回复时无法推断服务是否已计费。工程工具只统计明确报告的退出状态和耗时，缺报留空，不能据此推断完整的编译次数。
+
 ## 从全量库存找到可比较条件
 
 [冻结目录](registry/index.json)覆盖 93 个基础身份。11 个历史 X2P 的完整实现仍需对应版本恢复，受限修复单列。[入口](registry/entries.jsonl)包含 24 个有限任务、53 份来源匹配的生成 RTL 和 77 个工程活动。按原有证据合并六个检出与区分等价目标，得到 148 个待测条件。历史路由五份保留原运行器状态。[历史索引](registry/history.jsonl)以清单摘要和行号定位 399 条交换记录，包括 40 条缺少完整工具轨迹的记录。另四条中断、独立复核或仅私有记录列在目录中。未知字段留空。
@@ -140,13 +144,14 @@ python3 -m research.bridge_patch_review
 
 ## 复核
 
-从仓库根目录执行下列命令，先把 `NEW_PILOT_INDEX` 和 `NEW_MATERIAL_DIRECTORY` 分别指向新的文件和目录。第一条命令重建请求与工具历史，核对反馈、文件哈希、提交及评分摘要。公开投影不含私有评分输入，无法代替原始工业归档重审。模型服务未提供逐 Token 行为概率或确切权重，数据只能作为研究候选。
+从仓库根目录执行下列命令，将 `NEW_PILOT_INDEX`、`NEW_PILOT_EFFORT` 设为两个新文件路径，`NEW_MATERIAL_DIRECTORY` 设为新目录。第一条命令重建请求与工具历史，核对反馈、文件哈希、提交及评分摘要。公开投影不含私有评分输入，无法代替原始工业归档重审。模型服务未提供逐 Token 行为概率或确切权重，数据只能作为研究候选。
 
 ```sh
 python3 -m research.cross_model_v1.report
 python3 -m research.bridge_retest_report
 python3 -m unittest discover -s tests -p 'test_bridge_retests.py'
 python3 -m research.cross_model_uses "$NEW_PILOT_INDEX"
+python3 -m research.cross_model_effort "$NEW_PILOT_EFFORT"
 python3 -m research.cross_model_v1.checkpoints "$NEW_MATERIAL_DIRECTORY"
 python3 -m unittest discover -s tests -p 'test_cross_model_v1.py'
 ```
@@ -175,6 +180,7 @@ python3 -m research.cross_model_v1.campaign "$REGISTRY" "$BUNDLE" run "$POLICY" 
 ```sh
 python3 -m research.cross_model_dispatch "$REGISTRY" "$BUNDLE" "$ROOT" "$POLICY" "$MONITOR" --count "$COUNT"
 python3 -m research.cross_model_v1.pairs "$REGISTRY" "$ROOT" "$POLICY" "$SNAPSHOT"
+python3 -m research.cross_model_effort "$NEW_EFFORT" --primary "$ROOT" "$POLICY"
 python3 -m research.cross_model_coverage "$NEW_CSV" --primary "$ROOT" "$POLICY"
 python3 -m research.cross_model_uses "$NEW_INDEX" --primary "$ROOT" "$POLICY" "$EXCLUSIONS"
 ```
