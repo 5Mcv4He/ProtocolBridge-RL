@@ -11,7 +11,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
 | 新准入任务池 | 53 份来源匹配，在具备完整证据的 [v13 入口](experiments/semantic-calibration-v1/ahb.md)全部开放。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
-| 验证工程活动 | [71 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、九个序列派生起点、串行接收覆盖与断言、读回检查、八座桥的受限修复及板级时序约束补全与修复 |
+| 验证工程活动 | [72 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、九个序列派生起点、串行接收覆盖与断言、读回检查、九座桥的受限修复及板级时序约束补全与修复 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 数据交付 | 403 条研究记录、359 条公开可复核工具轨迹。研究总数含两条中断和一条覆盖不足的独立复核记录。交换 v1–v19 |
 
