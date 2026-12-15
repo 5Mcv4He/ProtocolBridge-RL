@@ -13,8 +13,8 @@
 | 怎样区分错误、构造最短复现 | [跨对象实验证据](../experiments/activity-v1/README.md)、[实际选择与备选清单](../experiments/activity-v1/selection.json) |
 | 同一组缺陷怎样转化为不同交付 | [修 RTL、设计检出与区分激励](../experiments/semantic-calibration-v1/README.md)、[逐条件成本和用途](../experiments/semantic-calibration-v1/results/selection.json) |
 | 公开反馈怎样影响验证和交付，如何验收时序约束 | [十组原生交付、八项端口时序验收与增量修复](../experiments/activity-v4/README.md) |
-| 怎样把真实引脚活动变成断言和读回检查任务 | [SPMI 扩展读写、UART 偶校验与独立门禁](../experiments/activity-v3/README.md) |
-| 哪些工程活动已经运行，如何从既有交付派生新任务 | [实测覆盖](../experiments/activity-v4/results/coverage.json)、[跨对象复用与未测队列](../experiments/activity-v3/README.md#换了对象旧答案能直接用吗)、[按历史清单复验桥接器](../experiments/activity-v4/README.md#提交了哪一份桥)、[从漏检文件派生单编号修复](../experiments/activity-v4/README.md#只改一个身份就能修复测试吗)、[总线激励缩减与 FIFO 追加](../experiments/activity-v3/README.md)、[执行成本](../experiments/activity-v3/costs.json) |
+| 怎样把真实引脚活动变成断言和读回检查任务 | [SWD 换向与驱动权](../experiments/activity-v4/README.md#总线已经交还了吗)、[SPMI 扩展读写、UART 偶校验与独立门禁](../experiments/activity-v3/README.md) |
+| 哪些工程活动已经运行，如何从既有交付派生新任务 | [实测覆盖](../experiments/activity-v4/results/coverage.json)、[跨对象复用与未测队列](../experiments/activity-v3/README.md#换了对象旧答案能直接用吗)、[按历史清单复验桥接器](../experiments/activity-v4/README.md#提交了哪一份桥)、[从漏检文件派生单编号修复](../experiments/activity-v4/README.md#只改一个身份就能修复测试吗)、[检出与区分的缩减路径](../experiments/activity-v4/README.md#能否每次只删一行)、[总线激励缩减与 FIFO 追加](../experiments/activity-v3/README.md)、[执行成本](../experiments/activity-v3/costs.json) |
 | 怎样区分检出与诊断，何时值得合并任务 | [批量对照、UART 主动发送及真实失败案例](../experiments/activity-v2/README.md)、[模型窗口的活动清单](../experiments/activity-v4/results/activities.csv) |
 | 哪些任务做过真实求解，如何判断验证与修复 | [84 份终稿的公开验证与提交](../experiments/activity-v4/README.md#终稿没有测试额度花在了哪里)、[第二轮结果与下一批任务选择](rollout-calibration-round2.md)、[全量任务地图](../experiments/activity-v4/results/tasks.csv)、[第二轮提交对照](../experiments/rollout-calibration-v2/README.md)、[修复案例](../experiments/rollout-calibration-v2/bridge-local.md)、[首轮求解与数据用途报告](rollout-calibration-report.md)、[逐任务普查和案例](../experiments/rollout-calibration-v1/README.md)、[校准计划](rollout-calibration-research-plan.md) |
 | 怎样交付并审计真实求解轨迹 | [当前 v5–v19 入口](task-rollout-exchange.md)、[早期契约演进](rollout-data-contract.md) |

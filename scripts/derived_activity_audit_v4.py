@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from task_families.bridge_sites_v2 import task as ending
 from task_families.fifo_identity_v1 import gate as change, task as identity, acceptance as edits
-from task_families.fifo_subset_v1 import task as subset, acceptance as deletions
+from task_families.fifo_subset_v1 import scope_v2 as subset, acceptance as deletions
 from task_families.io_patch_v1 import task as timing, acceptance as delta, patch
 from task_families.swd_turnaround_v1 import gate as swd, task as prop, acceptance as assertion
 from task_families.diagnostics_v3.pool import ROOT, read, require, sha
@@ -60,8 +60,11 @@ def change_control(root):
 
 
 def subset_controls(root):
-    orig = read(root.parent/'activity-v3/D'/(subset.EID+'.json'))
+    orig = read(root.parent/'activity-v3/D'/(subset.sweep.EID+'.json'))
     cfg,sel = orig['config'],orig['selector_file']
+    for k,roles in read(subset.PROOF)['scope'].items():
+        for role in roles:
+            require((root/'scope-v2'/k/role/'result.json').is_file(),'Missing local scope audit')
     result = dict(scan=receipt(subset.sweep.PROOF,subset.sweep.execute(cfg,root/'masks')),
                   gate=receipt(subset.PROOF,subset.execute(cfg,sel,root/'subset')))
     for goal in subset.GOALS:

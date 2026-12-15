@@ -6,7 +6,7 @@ from pathlib import Path
 from scripts import activity_pool_v4 as previous
 from task_families.bridge_sites_v2 import task as ending
 from task_families.capsule_repair_v1 import acceptance as bridge
-from task_families.fifo_subset_v1 import task as subset
+from task_families.fifo_subset_v1 import scope_v2 as subset
 from task_families.fifo_identity_v1 import acceptance, task
 from task_families.io_patch_v1 import task as patch, patch as corrections
 from task_families.swd_turnaround_v1 import task as swd
