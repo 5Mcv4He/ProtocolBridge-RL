@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/activity-v3/results/inventory.json)为 **352 条研究记录、308 条公开可复核工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。本轮沿用 v9 交换。E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
+当前[研究库存](../experiments/activity-v3/results/inventory.json)为 **364 条研究记录、320 条公开可复核工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。本轮沿用 v9 交换。E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
 
 [诊断与接收覆盖](../experiments/activity-v2/README.md)的十个历史会话仍用 v9。按计划中的反馈条件、起点与目标区分试次，不能只看交换版本。[当时的统一复核](../scripts/activity_pool_v2.py)在原生回放后重算公开与独立作业，再核对[导出哈希](../experiments/activity-v2/replay.json)。
 

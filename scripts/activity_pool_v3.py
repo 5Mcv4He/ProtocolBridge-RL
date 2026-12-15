@@ -38,7 +38,7 @@ def separation():
 
 
 def entries(compact):
-    if legacy.PROOF.is_file():
+    if legacy.PROOF.is_file() and legacy.CHALLENGE.is_file() and len(read(legacy.CHALLENGE)["jobs"]) == 2:
         meta, _, _, _ = legacy.material()
         yield dict(domain='x2p', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
                    start=meta['condition'], status='qualified', gate=meta['gate_sha256'], file=meta['deliverable'],
@@ -80,9 +80,12 @@ def catalog(domain=None, base=None, goal=None, fault=None, verification=None, st
 
 
 def resolve_plan(path):
-    z = read(path)
+    return _resolve(read(path), catalog())
+
+
+def _resolve(z, rows):
     trial, = z['trials']
-    candidates = list(catalog(base=z['base_task_id'], goal=z['goal']))
+    candidates = [r for r in rows if r['base'] == z['base_task_id'] and r['goal'] == z['goal']]
     for r in list(candidates):
         if 'grouped_profile' in r:
             candidates.append(dict(r, **r['grouped_profile']))
