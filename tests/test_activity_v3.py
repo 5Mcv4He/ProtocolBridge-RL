@@ -11,7 +11,10 @@ class Scope(unittest.TestCase):
     def test_matched_pool(self):
         q = list(query())
         self.assertEqual(len(q), 97)
-        self.assertEqual(sum(x['status'] == 'qualified' for x in q), 42)
+        self.assertEqual(sum(x['status'] == 'qualified' for x in q), 43)
+        from research.activity_v3 import replay_selection
+        self.assertEqual(replay_selection()['population'],read(HOME/'selection.json')['population'])
+        self.assertEqual(read(HOME/'coverage-after.json')['missing'],[])
         for x in query(domain='ahb', fault='global', status='qualified'):
             self.assertIn('global', x['required_faults'])
 

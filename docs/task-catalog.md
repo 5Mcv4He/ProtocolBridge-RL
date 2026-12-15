@@ -4,16 +4,16 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
-| 42 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖和六种断言条件 | [活动及准入清单](../experiments/activity-v3/results/activities.csv) | `python3 -m scripts.activity_pool_v3 --compact` |
+| 43 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖、六种断言条件、SPMI 读回检查及历史桥选通修复 | [活动及准入清单](../experiments/activity-v3/results/activities.csv) | `python3 -m scripts.activity_pool_v3 --compact` |
 | 原始单笔、路由、队列、解耦桥（4 个） | 根 [Registry](../tasks/registry.json) | `python3 scripts/tasks.py list`，下文给出生命周期命令 |
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
 这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v3/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v3/results/inventory.json)，它不是任务准入证书。
 
-**按工程交付选择。** 当前 91 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，以及两个串行接收边界对象。76 个有研究记录。另有 42 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [21 个对象](../experiments/activity-v3/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。加上两个 FIFO 起点、UART 接收覆盖和六个断言条件，51 个入口合并六对等价目标后有 45 个采样选项。实际运行另需匹配私有材料与配置。
+**按工程交付选择。** 当前 92 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，以及两个串行接收边界对象和一个 SPMI 读回对象。76 个有研究记录。另有 43 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [21 个对象](../experiments/activity-v3/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。加上两个 FIFO 起点、UART 接收覆盖、六个断言条件、[读回检查器补全](../tasks/spmi_scoreboard_completion_v1/spec.md)及受限桥修复，54 个入口合并六对等价目标后有 48 个采样选项。实际运行另需匹配私有材料与配置。
 
-11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。单笔桥 001 已在[原冻结版本复跑功能对照](../experiments/activity-v3/legacy-control.json)。其余十份仍待功能复验。历史完整实现的原生求解资格另计。
+11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。单笔桥 001 已在[原冻结版本复跑功能对照](../experiments/activity-v3/legacy-control.json)。直接使用握手后的选通曾逃过旧评分。新增[握手后引脚检查](../experiments/activity-v3/handoff.json)后只开放一处赋值的修复。其余十份仍待功能复验。历史完整实现的原生求解资格另计。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 
@@ -117,7 +117,7 @@ python3 scripts/tasks.py rollout axil_to_apb4_queue_003 -- \
 python3 -m environment.artifact_task.cli_v4 list
 ```
 
-这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；四十七份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
+这里的 24 个身份与上述 11 个历史 X2P 合计为 35 个历史任务身份；53 份新生成准入实例另列，不自动进入历史 CLI。不同任务的实际准入与模型测量须匹配各自冻结版本。历史 `environment.artifact_task` 及各版材料化入口仍适用于其明确范围。
 
 以下各阶段的数量属于当时的历史库存，并非当前总数。
 

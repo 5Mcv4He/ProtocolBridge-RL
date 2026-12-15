@@ -1,0 +1,65 @@
+// Independent AXI source. After W handshake the data pins may freely change.
+module tb;
+  bit clk, rst_n, s_awvalid, s_wvalid, s_bready, s_arvalid, s_rready, pready, pslverr;
+  bit [31:0] s_awaddr, s_wdata, s_araddr, prdata;
+  bit [3:0] s_wstrb;
+  wire s_awready, s_wready, s_bvalid, s_arready, s_rvalid, psel, penable, pwrite;
+  wire [1:0] s_bresp, s_rresp;
+  wire [31:0] s_rdata, paddr, pwdata;
+  wire [3:0] pstrb;
+  wire [2:0] pprot;
+  bridge dut(.*);
+  always #5 clk = !clk;
+  initial begin
+    repeat (5000) @(posedge clk);
+    $display("PB_TIMEOUT");
+    $finish;
+  end
+  initial begin
+    repeat (3) @(negedge clk);
+    rst_n = 1;
+    for (integer n = 0; n < 48; n++) begin
+      s_awaddr = 4*n;
+      s_wdata = n+123;
+      s_wstrb = n+@SHIFT@;
+      fork
+        begin
+          if (n/16 == 1) repeat(3) @(negedge clk);
+          s_awvalid = 1;
+          do @(posedge clk); while (s_awready !== 1'b1);
+          $display("PB_A %0d %0t",n,$time);
+          @(negedge clk);
+          s_awvalid = 0;
+        end
+        begin
+          if (n/16 == 2) repeat(3) @(negedge clk);
+          s_wvalid = 1;
+          do @(posedge clk); while (s_wready !== 1'b1);
+          $display("PB_W %0d %0t %x",n,$time,s_wstrb);
+          @(negedge clk);
+          s_wvalid = 0;
+          s_wstrb = s_wstrb ^ @MASK@;
+        end
+      join
+      do @(posedge clk); while (psel !== 1'b1);
+      $display("PB_SETUP %0d %0t %b %b %x %x",n,$time,penable,pwrite,s_wstrb,pstrb);
+      repeat(2) begin
+        @(posedge clk);
+        $display("PB_WAIT %0d %b %b %x",n,psel,penable,pstrb);
+      end
+      @(negedge clk);
+      pready = 1;
+      @(posedge clk);
+      $display("PB_ACCESS %0d %b %b %x",n,psel,penable,pstrb);
+      @(negedge clk);
+      pready = 0;
+      s_bready = 1;
+      do @(posedge clk); while(s_bvalid !== 1'b1);
+      $display("PB_B %0d %x",n,s_bresp);
+      @(negedge clk);
+      s_bready = 0;
+    end
+    $display("PB_DONE 48");
+    $finish;
+  end
+endmodule

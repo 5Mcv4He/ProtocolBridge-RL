@@ -8,19 +8,18 @@ from scripts.activity_replay_v3 import review
 from scripts.native_exchange import export
 from task_families.serial_assertions_v1 import task as serial
 from task_families.serial_assertions_v2 import task as grouped
+from task_families.spmi_scoreboard_v1 import task as scoreboard
 from task_families.legacy_repair_v1 import task as legacy
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.overlap import challenge
 from task_families.diagnostics_v3.pool import HOME, ROOT, read, require, sha
 
 
-def separation():
-    path = HOME/'separation-plan.json'
-    design, proof = read(path), read(HOME/'separation.json')
+def _cohort(name):
+    path = HOME/(name+'-plan.json')
+    design, proof = read(path), read(HOME/(name+'.json'))
     require(design['source'] == sha(ROOT/'task_families/diagnostics_v3/overlap.py')
             and sha(path) == proof['plan_sha256'], 'Changed objective challenge')
-    require(set(design['contracts']) == {f.name[:-10] for f in (HOME/'gates').glob('*-plan.json')},
-            'Incomplete overlap check')
     for k, z in design['contracts'].items():
         c = read(HOME/'gates'/(k+'-plan.json'))['contract']
         require(c['task_id'] == k and z == challenge(c), 'Changed separation witness')
@@ -37,13 +36,63 @@ def separation():
     return design['contracts']
 
 
+def separation():
+    result = _cohort('separation')
+    if (HOME/'depth.json').exists():
+        extra = _cohort('depth')
+        design = read(HOME/'targeted-plan.json')
+        prior_inventory = HOME/'coverage-before.json'
+        before = read(prior_inventory)
+        index, = before['missing']
+        item, = before['groups'][index]['items']
+        require(sha(prior_inventory)==design['before'] and design['selected']==item
+                and sha(HOME/'window.json')==design['window'] and set(extra)=={item['base']}
+                and sha(HOME/'gates'/(item['base']+'-plan.json'))==design['gate']
+                and not set(result).intersection(extra),'Invalid supplemental gate')
+        result.update(extra)
+    require(set(result)=={f.name[:-10] for f in (HOME/'gates').glob('*-plan.json')},
+            'Incomplete overlap check')
+    return result
+
+
+def _scoreboard(proof):
+    from hashlib import sha256
+    from task_families.spmi_scoreboard_v1.gate import controls
+    meta, files, _, _ = scoreboard.material()
+    sources = {k:sha256(b).hexdigest() for k,_,b,_ in controls()}
+    initial = sha256(files['workspace/'+meta['deliverable']].encode()).hexdigest()
+    require(proof['accepted'] and proof['submitted'] and proof['task']==meta['task_id']
+            and proof['gate']==meta['gate_sha256']
+            and proof['source']==sha(ROOT/'task_families/spmi_scoreboard_v1/acceptance.py')
+            and proof['registered_calls']==proof['sdk_results']==10
+            and proof['model_inference_requests']==proof['observations_exposed_to_model']==0,
+            'Incorrect readback mechanism receipt')
+    jobs = proof['jobs']
+    final = proof['terminal']
+    require([(j['source_sha256'],j['reward']) for j in jobs]==[
+                (initial,None),(sources['unknown'],0),(sources['reversed'],1)]
+            and jobs[0]['category']=='invalid_submission' and jobs[1]['false_alarms']>0
+            and all(j['evaluation_role']=='public' for j in jobs)
+            and final['evaluation_role']=='terminal' and final['source_sha256']==sources['reversed']
+            and final['reward']==1 and final['capture']!=jobs[-1]['capture']
+            and all(j['verification_complete'] and j['compile_exit']==j['simulation_exit']==0
+                    for j in jobs[1:]+[final]),'Unverified readback submission')
+    return dict(domain='spmi', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
+                start=meta['condition'], status='qualified', gate=meta['gate_sha256'], file=meta['deliverable'],
+                objective_group=meta['goal'], required_faults=['target_alias','offset','unknown_read','write_alarm'],
+                runtime=scoreboard.RUNNER, verification='readback_replay')
+
+
 def entries(compact):
-    if legacy.PROOF.is_file() and legacy.CHALLENGE.is_file() and len(read(legacy.CHALLENGE)["jobs"]) == 2:
+    sdk = HOME/'scoreboard-sdk.json'
+    if sdk.is_file():
+        yield _scoreboard(read(sdk))
+    if legacy.PROOF.is_file() and legacy.HANDOFF.is_file():
         meta, _, _, _ = legacy.material()
         yield dict(domain='x2p', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
                    start=meta['condition'], status='qualified', gate=meta['gate_sha256'], file=meta['deliverable'],
                    objective_group=meta['goal'], required_faults=[meta['goal']], runtime=legacy.RUNNER,
-                   verification='frozen_campaign')
+                   verification='handoff_and_frozen_campaign')
     for row in serial.catalog():
         if row['start']=='write' and (HOME/(row['goal']+'-grouped.json')).is_file():
             # Grammar versions are alternate environments for one sampling option.
@@ -93,7 +142,7 @@ def _resolve(z, rows):
     if row["runtime"] == reduction.RUNNER and row["start"] == "restart" and z["runtime"] == feedback.RUNNER:
         row = dict(row, runtime=feedback.RUNNER)
     require(z['runtime'] == row['runtime'], 'Wrong runner')
-    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy)}
+    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy, scoreboard)}
     engine = engines[row['runtime']]
     engine.bind(z)
     return engine, trial['trial_id']

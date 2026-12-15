@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
-当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。当前 91 个基础身份包括 35 个历史任务、53 份来源匹配的生成 RTL 实例和一个 [UART 主动驱动的接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，另有两个串行接收边界对象。42 个诊断条件按父对象关联。
+当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。当前 92 个基础身份包括 35 个历史任务、53 份来源匹配的生成 RTL 实例和一个 [UART 主动驱动的接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，另有两个串行接收边界对象和一个 SPMI 读回对象。43 个诊断条件按父对象关联。
 
 生成 RTL 实例中，二十二份寄存器经新版消费资格恢复，四份 AHB 共享构建实例与两份多目标桥已完成准入，[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥，[独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后组合桥恢复，[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后一度只开放三十一份。[有序端口比较与独立对照](../experiments/semantic-calibration-v1/ahb.md)后，具备两种新证据的任务池可以开放全部五十三份；生产候选、实际准入与模型采样分别统计。[首轮求解研究](rollout-calibration-report.md)把启动记录、实际工具反馈、提交版本与独立判定逐层核对。[第二轮](rollout-calibration-round2.md)从已审计的公开失败中提取起点，绑定初始文件和原任务的完整功能判据，再用独立会话复验。尚未接入在线参数训练。
 
@@ -32,8 +32,10 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 七个历史生成 X2P 契约 | 路由、队列或组合桥 RTL | `scripts/tasks.py --package PACKAGE`；各自冻结包与工业准入 |
 | 24 个历史有限工程任务身份 | RTL、事务 JSON、Checker | `python3 -m environment.artifact_task.cli_v4 list`；参见[有限交付指南](tasks/README.md) |
 | 五十三份来源匹配，完整资格下全部开放 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
+| SPMI 的扩展读写 | 补全字节定位与告警表达式 | [读回契约](../tasks/spmi_scoreboard_completion_v1/spec.md)与[独立账本](../verification_resources/spmi_capture_v1/readback.py) |
+| 历史单笔桥 | 修复选通赋值 | [握手后引脚检查与原套件](../task_families/legacy_repair_v1/combined.py) |
 | UART 与 SPMI 的三项接收边界义务 | 有限断言体 | [实测引脚与误报、漏报验收](../experiments/activity-v3/README.md) |
-| 42 个诊断条件，绑定 21 个已有对象 | 事务或事件序列 | [候选生成](../scripts/diagnostic_candidates_v1.py)、[共享控制构建](../task_families/diagnostics_v2/batch.py) |
+| 43 个诊断条件，绑定 21 个已有对象 | 事务或事件序列 | [候选生成](../scripts/diagnostic_candidates_v1.py)、[共享控制构建](../task_families/diagnostics_v2/batch.py) |
 | UART 主动发送与接收覆盖 | 字节序列 | [独立位采样、接收事件与脉冲断言](../verification_resources/uart_active_v1/tb.sv) |
 
 同一份装置也能用来评价不同的交付。以 [APB 寄存器](../experiments/semantic-calibration-v1/README.md)为例，修复 RTL 时，模型提交的电路接受 VIP 和独立功能模型的检查。改为设计测试时，固定两个合法和四个错误实现，只允许模型指定写数据与选通。可信驱动器重放输入，评分器核对读值，再判断哪些错误可以被检出或区分。两种交付共用缺陷来源，判定对象发生了变化。

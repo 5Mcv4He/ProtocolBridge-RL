@@ -7,7 +7,8 @@ from environment import activity_feedback_v1 as feedback
 from environment.native_tools import run_v4
 from scripts import check_native_replay_v4
 from scripts.legacy_score_v1 import HOME, REV, FREEZE, ROOT, TASK, read, require, sha
-from .grade import Historical, replay
+from .combined import Grader, replay
+from . import handoff
 from .source import fixture, description, allowed
 
 RUNNER = 'task_families.legacy_repair_v1.task'
@@ -16,19 +17,26 @@ GOAL = 'bad_strobe'
 CHALLENGE = HOME/'strobe-challenge.json'
 
 
-def validate_strobes(plan, evidence, terminal_suite):
-    require(evidence['plan_sha256'] == sha(plan) and len(evidence['jobs']) == 2,
-            'Incomplete strobe challenge')
-    z = read(plan)
-    require(z['adapter_plan'] == sha(HOME/'legacy-adapter-plan.json'), 'Changed control environment')
-    for (name, rhs), job in zip([('live','s_wstrb'),('stale','pstrb')], evidence['jobs']):
-        raw = fixture(GOAL).replace("pstrb<=4'hf;", f'pstrb<={rhs};').encode()
-        require(allowed(GOAL,raw) and job['source_sha256'] == sha256(raw).hexdigest() == z['inputs'][name]
-                and job['verification_complete'] and job['reward']==0 and job['compile_exit']==0
-                and job['category']=='transaction_functional_error' and job['evaluation_role']=='terminal'
-                and job['suite_sha256']==terminal_suite and job['goal']==GOAL and job['cases']>0,
-                'No evidence against unbuffered strobes')
+HANDOFF = HOME/'handoff.json'
+PIN_PLAN = HOME/'handoff-plan.json'
 
+
+def validate_strobes(plan, evidence, terminal_suite):
+    job, = evidence['jobs']
+    z = read(plan)
+    require(evidence['plan_sha256']==sha(plan) and z['adapter_plan']==sha(HOME/'legacy-adapter-plan.json')
+            and job['source_sha256']==z['inputs']['live'] and job['suite_sha256']==terminal_suite
+            and job['evaluation_role']=='terminal' and job['verification_complete']
+            and job['reward']==1 and job['cross']==576, 'Different historical false positive')
+    pins = read(HANDOFF)
+    design = read(PIN_PLAN)
+    require(pins['plan']==sha(PIN_PLAN) and design['adapter']==sha(PROOF)
+            and design['window']==sha(HOME/'window.json') and design['trigger']==sha(plan)
+            and design['seeds']==read(HOME/'legacy-adapter-plan.json')['seeds_commitment'],
+            'Changed supplemental control suite')
+    handoff.qualify(design,pins['jobs'])
+    live, = [j for j in pins['jobs'] if j['source']==job['source_sha256']]
+    require(live['mismatches']==48,'Same-source challenge absent')
 
 
 def material(create=False):
@@ -68,12 +76,15 @@ def material(create=False):
     expected = {'scripts/legacy_score_v1.py','task_families/legacy_repair_v1/grade.py',
                 'task_families/legacy_repair_v1/source.py'}
     require(set(deps) == expected and all(sha(ROOT/n) == h for n,h in deps.items()), 'Changed adapter')
-    for f in [Path(__file__).resolve(), FREEZE, gate, control, design, PROOF, challenge, CHALLENGE, ROOT/'tasks'/TASK/'spec.md',
+    deps.update(handoff.dependencies())
+    for f in [Path(__file__).resolve(),Path(__file__).with_name('combined.py'), HANDOFF, PIN_PLAN, FREEZE, gate, control, design, PROOF, challenge, CHALLENGE, ROOT/'tasks'/TASK/'spec.md',
               *[ROOT/'fixtures'/(key+'.sv') for key in b['checks']]]:
         deps[str(f.relative_to(ROOT))] = sha(f)
-    meta = dict(task_id=TASK+'_strobe_repair_v1', base_task_id=TASK, goal=GOAL, deliverable='bridge.sv',
+    meta = dict(task_id=TASK+'_strobe_repair_v2', base_task_id=TASK, goal=GOAL, deliverable='bridge.sv',
                 gate_sha256=sha(PROOF), condition='restricted_repair')
-    files = {'spec.md': description(GOAL), 'task.json': json.dumps(meta,indent=2)+'\n',
+    files = {'spec.md': description(GOAL).replace('The complete original requirements follow.',
+             'The grader independently changes idle WSTRB after each accepted data beat. Only a passing '
+             'handoff proceeds to the full original campaign.\n\nThe complete original requirements follow.'), 'task.json': json.dumps(meta,indent=2)+'\n',
              'workspace/bridge.sv':fixture(GOAL)}
     folder = ROOT/'tasks'/meta['task_id']
     if create:
@@ -96,7 +107,8 @@ def bind(plan):
             and plan['start_condition'] == meta['condition'] and deps.items() <= plan['source_files'].items()
             and sha(plan['legacy_config']) == z['config_sha256'] and sha(plan['selector_file']) == z['seeds_commitment']
             and run_v4.unchanged(plan), 'Legacy admission mismatch')
-    return Historical(plan['snapshot'], plan['legacy_config'], read(plan['selector_file']), GOAL)
+    require(sha(plan['config'])==read(PIN_PLAN)['config'],'Different pin runner')
+    return Grader(plan)
 
 
 def run(planfile, trial_id, out, sudo_password=None):

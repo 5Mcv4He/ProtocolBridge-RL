@@ -10,7 +10,8 @@
 |---|---|---|
 | 工业 VIP 仿真 | 在具体激励下检查协议、事务与时序 | 历史 v3：VCS V-2023.12-SP2；后续任务实测：VCS-MX O-2018.09-SP2、AMBA SVT R-2020.12、UVM 1.2 |
 | UART 发送器功能验收 | 工业 Monitor 解码与独立周期模型共同检查帧、输入锁存及 ready；范围仅 8N1／8E1 固定速率发送 | UART VIP R-2020.12、VCS O-2018.09-SP2；[当前修订 5 的 32 项准入检查](../experiments/task-production-v2/uart-quality-v5.json) |
-| 串行接收断言 | UART 主动驱动与自建接收器，SPMI 扩展写的被动引脚采样及收发记录核对。模型交付断言体，VCS 在解码边界独立检查触发、误报与漏报 | [实测范围与门禁](../experiments/activity-v3/README.md#从真实引脚到一条可执行断言)。未验证 SPMI 设备实现或读行为 |
+| 串行接收断言 | UART 主动驱动与自建接收器，SPMI 扩展写的被动引脚采样及收发记录核对。模型交付断言体，VCS 在解码边界独立检查触发、误报与漏报 | [实测范围与门禁](../experiments/activity-v3/README.md#从真实引脚到一条可执行断言)。未验证 SPMI 设备实现 |
+| SPMI 扩展读写 | 逐笔检查引脚、发送与接收记录，VCS 回放时检验目标与字节位置、读前状态及误报漏报 | [读回门禁](../experiments/activity-v3/scoreboard.json)与[交互验收](../experiments/activity-v3/scoreboard-sdk.json)，尚无模型试次 |
 | Agent 在执行后端内运行 | DSH Runtime、SDK 和 API 请求发生在隔离的 Linux 运行环境内 | SDK/Runtime 0.2.2rc2 已有真实试次；OS、Python 与客户端身份以各批次冻结记录为准，历史用户态配置不是任务要求 |
 | Agent OS 隔离 | 限制求解进程能访问的文件、进程和权限 | 使用独立低权限 UID、chroot、mount/PID/IPC namespace、no_new_privs；已做负向访问探针 |
 | 私有测试 | 具体输入不进入求解工作区，提交后由外部控制器调用 | 需要独立存放输入、冻结版本及受控反馈；不需要另买 EDA 工具 |
@@ -42,6 +43,6 @@ I²C 写入任务另以 VCS O-2018.09-SP2、VIP R-2020.12、UVM 1.1d 完成自�
 
 新增 RFFE 与 I²C 补全使用 VIP R-2020.12／UVM 1.1d；综合修复使用 DC 与 Formality O-2018.06-SP1。版本来自本阶段实际日志头，[清单](../experiments/task-production-v3/toolchain.json)与[任务解释](tasks/bitfold-synthesis-repair.md)分开记录功能等价和自身网表等价。教学库只用于明确结构条件，没有 PPA 奖励。
 
-[此前能力映射](../experiments/task-production-v3/capability-map.json)把 RFFE、综合修复、Checker 扩展与 I²C 补全的门禁和真实模型轨迹分别绑定到具体任务；未采样的同族实例不会自动获得模型结论。该阶段SPMI／SWD只有例程证据。SWD后续已形成[有限读响应任务](swd-read-evaluation.md)：VCS O-2018.09-SP2、VIP R-2020.12、UVM 1.1d，19项工业门禁及一条真实失败轨迹，见[增量映射](../experiments/swd-read-v1/capability-map.json)。SPMI仍保持例程层级；不把有限SWD切片外推为完整DP。
+[此前能力映射](../experiments/task-production-v3/capability-map.json)把 RFFE、综合修复、Checker 扩展与 I²C 补全的门禁和真实模型轨迹分别绑定到具体任务；未采样的同族实例不会自动获得模型结论。该阶段SPMI／SWD只有例程证据。SWD后续已形成[有限读响应任务](swd-read-evaluation.md)：VCS O-2018.09-SP2、VIP R-2020.12、UVM 1.1d，19项工业门禁及一条真实失败轨迹，见[增量映射](../experiments/swd-read-v1/capability-map.json)。SWD 的有限读响应不涵盖完整 DP。SPMI 后续取得[有限引脚观测和回放证据](../experiments/activity-v3/README.md)。
 
 [固定流程结构优化](bitfold-optimization-evaluation.md)进一步把DC映射实例数作为受限工程条件，前提是完整功能、独立参考与自身网表等价均通过。15项门禁和一条真实失败试次绑定[新能力映射](../experiments/bitfold-optimization-v1/capability-map.json)；不是面积、时序或功耗奖励，也不改变此前物理流程的能力状态。

@@ -11,8 +11,8 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
 | 新准入任务池 | 53 份来源匹配，在具备完整证据的 [v13 入口](experiments/semantic-calibration-v1/ahb.md)全部开放。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
-| 验证工程活动 | [42 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖和六种断言条件](experiments/activity-v3/README.md)，诊断条件复用已有对象 |
-| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展写实测引脚回放；VCS、DC、Formality 等实际判据 |
+| 验证工程活动 | [43 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖、六种断言条件、SPMI 读回检查及历史桥选通修复](experiments/activity-v3/README.md)，诊断条件复用已有对象 |
+| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 等实际判据 |
 | 数据交付 | 364 条研究记录、320 条公开可复核工具轨迹。研究总数含两条中断和一条覆盖不足的独立复核记录。交换 v1–v19 |
 
 以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/activity-v3/results/inventory.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
@@ -25,7 +25,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 
 **同一块电路，换一种交付，能观察到什么？** 在[同一寄存器的四种受控错误](experiments/semantic-calibration-v1/README.md)上，模型交付了 8 份正确实现，却没有一次在求解中收到失败再修复。让模型为这些缺陷设计测试，四次首测都失败，三次经过修改和复验正确交付。另一次始终同时选中或关闭首尾字节，无法发现字节选通反接。这个差别提示我们，想研究多轮修复，可以保留电路和已验证的缺陷，改变模型需要交付的工程成果。
 
-[跨对象诊断研究](experiments/activity-v1/README.md)把相同问题带到另一组寄存器、AHB 桥和 FIFO 检查器。举例来说，一次写入让三个错误电路都读出了错误值，其中两个却给出完全相同的值。这份测试能发现故障，无法指出是哪一处故障。把这两个目标分开评分，可以分别观察模型的检错和诊断能力。[查看 91 个基础身份的实测地图，其中 76 个有研究记录](experiments/activity-v3/results/tasks.csv)。
+[跨对象诊断研究](experiments/activity-v1/README.md)把相同问题带到另一组寄存器、AHB 桥和 FIFO 检查器。举例来说，一次写入让三个错误电路都读出了错误值，其中两个却给出完全相同的值。这份测试能发现故障，无法指出是哪一处故障。把这两个目标分开评分，可以分别观察模型的检错和诊断能力。[查看 92 个基础身份的实测地图，其中 76 个有研究记录](experiments/activity-v3/results/tasks.csv)。
 
 **换了交付目标，真的多测了一种能力吗？** [批量门禁与目标重叠检查](experiments/activity-v2/README.md)发现，两份限定的 AHB 桥上，只要检出全部缺陷，就一定能区分它们。相同推理用到 FIFO 就会出错。一次满队列交换可能让两个错误检查器同时报错，紧接着复位又会抹去后续差异。新的采样入口保留这类能拉开差别的目标，合并已证实等价的选项。
 
@@ -67,7 +67,7 @@ Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是
 | VCS / 独立事件模型 | FIFO、寄存器 Checker、结构化测试与功能检查 | 对照实际事件、误报／漏报、活动完整性 |
 | DC / Formality | 可综合性修复、独立参考等价、固定流程结构预算 | 完整功能优先、综合结构与变换一致性 |
 
-资源能力限定于已验证的接口角色和契约。厂商例程运行不自动取得任务资格；例如 SPMI 尚未成为任务评分后端。PrimeTime/PX 的历史教学库测量仅用于约定条件下的流程验证，不是工业 PPA 奖励。[工具能力与版本](docs/toolchain.md) · [VIP 资源范围](docs/vip-inventory-r2020.12.md)。
+资源能力限定于已验证的接口角色和契约。例如 SPMI 任务使用独立解码的引脚回放，载荷断言已有模型交付，读回检查器完成了工业对照和工具接入。PrimeTime/PX 的历史教学库测量仅用于约定条件下的流程验证，不是工业 PPA 奖励。[工具能力与版本](docs/toolchain.md) · [VIP 资源范围](docs/vip-inventory-r2020.12.md)。
 
 ### 从一个工程对象到多个任务形式
 

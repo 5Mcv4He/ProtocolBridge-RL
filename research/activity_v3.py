@@ -4,6 +4,8 @@ import csv
 import json
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import FunctionType
 
 from research.activity_selection_v3 import select
 from research.activity_mechanisms_v3 import analyze
@@ -14,6 +16,20 @@ from task_families.diagnostics_v3.pool import HOME, ROOT, read, require, sha, qu
 OLD = ROOT/'experiments/activity-v2/results'
 
 
+def replay_selection():
+    """Run the unchanged E selector against its original population, not later admissions."""
+    population = read(HOME/'separation-plan.json')['contracts']
+    with TemporaryDirectory() as folder:
+        base = Path(folder)
+        (base/'gates').mkdir()
+        for key in population:
+            require(Path(key).name==key, 'Invalid base')
+            for suffix in ('-plan.json','.json'):
+                name = key+suffix
+                (base/'gates'/name).write_bytes((HOME/'gates'/name).read_bytes())
+        return FunctionType(select.__code__,dict(select.__globals__,HOME=base))()
+
+
 def collect():
     old = OLD/'inventory.json'
     parent = read(old)
@@ -22,7 +38,7 @@ def collect():
                exports=[], private_manifests=[])
     choices = read(HOME/'selection.json')
     require(choices['selector_sha256'] == sha(ROOT/'research/activity_selection_v3.py')
-            and select().items() <= choices.items(), 'Policy changed')
+            and replay_selection().items() <= choices.items(), 'Policy changed')
     window = read(HOME/'window.json')
     trials = []
     for file in sorted(HOME.glob('*/results.json')):
@@ -100,8 +116,9 @@ def report(out):
         table = list(csv.DictReader(f))
     entries = list(catalog())
     for row in entries:
-        if row['verification']=='sva_replay' and not any(t['task']==row['base'] for t in table):
-            table.append(dict(task=row['base'], family=row['domain'], base_form='receiver_assertion',
+        forms = {'sva_replay':'receiver_assertion','readback_replay':'scoreboard_completion'}
+        if row['verification'] in forms and not any(t['task']==row['base'] for t in table):
+            table.append(dict(task=row['base'], family=row['domain'], base_form=forms[row['verification']],
                               records=0, pool_open=False))
     require(set(r['base'] for r in rows) <= {t['task'] for t in table}, 'Missing base')
     for t in table:
