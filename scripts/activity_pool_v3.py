@@ -10,6 +10,9 @@ from task_families.serial_assertions_v1 import task as serial
 from task_families.serial_assertions_v2 import task as grouped
 from task_families.spmi_scoreboard_v1 import task as scoreboard
 from task_families.legacy_repair_v1 import task as legacy
+from task_families.bridge_sites_v1 import task as sites
+from task_families.fifo_extension_v1 import task as extension
+from task_families.fifo_extension_v1.minimum import FAULTS
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.overlap import challenge
 from task_families.diagnostics_v3.pool import HOME, ROOT, read, require, sha
@@ -84,6 +87,17 @@ def _scoreboard(proof):
 
 
 def entries(compact):
+    from task_families.bridge_sites_v1.acceptance import validate
+    for key in sites.SITES:
+        probe = HOME/f'site-{key}-sdk.json'
+        if not probe.is_file():
+            continue
+        meta, _, _, _ = sites.material(key)
+        validate(key,meta,read(probe))
+        yield dict(domain='x2p', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
+                   start=meta['condition'], status='qualified', gate=meta['gate_sha256'], file=meta['deliverable'],
+                   objective_group=meta['goal'], required_faults=[meta['goal']], runtime=sites.RUNNER,
+                   verification='site_pins_and_frozen_terminal')
     sdk = HOME/'scoreboard-sdk.json'
     if sdk.is_file():
         yield _scoreboard(read(sdk))
@@ -111,6 +125,13 @@ def entries(compact):
                 continue
             group = 'detect_or_isolate'
         yield dict(row, objective_group=group, verification='pin_trace', file='tests.json', start='original')
+    if extension.PROOF.is_file():
+        for label in ('collision','distinct'):
+            meta, _, _, _ = extension.material(label)
+            yield dict(domain='fifo',task_id=meta['task_id'],base=meta['base_task_id'],goal=meta['goal'],
+                       start=meta['condition'],status='qualified',gate=meta['gate_sha256'],file=meta['deliverable'],
+                       objective_group='shortest_extension',required_faults=list(FAULTS),
+                       runtime=extension.RUNNER,verification='pin_trace')
     if reduction.PROOF.is_file():
         for condition in reduction.CONDITIONS:
             meta, _, _, _ = reduction.material(condition)
@@ -142,7 +163,7 @@ def _resolve(z, rows):
     if row["runtime"] == reduction.RUNNER and row["start"] == "restart" and z["runtime"] == feedback.RUNNER:
         row = dict(row, runtime=feedback.RUNNER)
     require(z['runtime'] == row['runtime'], 'Wrong runner')
-    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy, scoreboard)}
+    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy, scoreboard, sites, extension)}
     engine = engines[row['runtime']]
     engine.bind(z)
     return engine, trial['trial_id']
@@ -158,6 +179,9 @@ def deliver(episode, out):
     engine, eid = resolve_plan(path)
     require(eid == episode.name, 'Unexpected episode directory')
     (prior.review if engine in (activity_feedback_v1, prior.uart) else review)(episode)
+    if engine is sites:
+        from scripts.bridge_site_exchange_v1 import export as site_export
+        return site_export(path, episode.parent, out)
     return export(path, episode.parent, out)
 
 

@@ -13,7 +13,7 @@
 
 **按工程交付选择。** 当前 92 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，以及两个串行接收边界对象和一个 SPMI 读回对象。76 个有研究记录。另有 43 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [21 个对象](../experiments/activity-v3/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。加上两个 FIFO 起点、UART 接收覆盖、六个断言条件、[读回检查器补全](../tasks/spmi_scoreboard_completion_v1/spec.md)及受限桥修复，54 个入口合并六对等价目标后有 48 个采样选项。实际运行另需匹配私有材料与配置。
 
-11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。单笔桥 001 已在[原冻结版本复跑功能对照](../experiments/activity-v3/legacy-control.json)。直接使用握手后的选通曾逃过旧评分。新增[握手后引脚检查](../experiments/activity-v3/handoff.json)后只开放一处赋值的修复。其余十份仍待功能复验。历史完整实现的原生求解资格另计。
+11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。单笔桥 001 已在[原冻结版本复跑功能对照](../experiments/activity-v3/legacy-control.json)。直接使用握手后的选通曾逃过旧评分。新增[握手后引脚检查](../experiments/activity-v3/handoff.json)后只开放一处赋值的修复。三目标桥 002 已有[参考与错误读数据选择的对照](../experiments/activity-v3/family-002.json)。新修复条件还要独立检查可编辑表达式和三种评分角色。历史完整实现的原生求解资格另计。
 
 另有两份 [AHB→APB 转换候选](ahb-conversion-production.md)完成了工业功能对照，独立挑战发现的响应／地址相关漏检已完成修订与同源码复验；[独立评分及分层准入](ahb-independent-grading.md)已完成公开、终局与保留输入的真实执行，并以当前评分义务下的新一轮 40 次控制运行取得两份来源匹配实例准入。它们已通过[共用消费入口](material-task-consumer.md)的实际 SDK 与独立评分验收，当时进入十一份实例的任务池；当前跨域池见下节；两份 AHB 已分别完成一条真实试次，均为确认的功能／时序失败，样本不足以估计稳定难度。
 

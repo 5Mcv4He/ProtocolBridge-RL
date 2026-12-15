@@ -8,6 +8,8 @@ from task_families.serial_assertions_v1 import task as serial
 from task_families.serial_assertions_v2 import task as grouped
 from task_families.spmi_scoreboard_v1 import task as scoreboard
 from task_families.legacy_repair_v1 import task as legacy
+from task_families.bridge_sites_v1 import task as sites
+from task_families.fifo_extension_v1 import task as extension
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.pool import read, require, sha
 
@@ -21,7 +23,7 @@ def review(root):
             and sha(root/'result.json')==seal['result_sha256'] and result['solver_stop_confirmed']
             and result['frozen_sources_unchanged'] and seal['evidence_files']==evidence_files(root),
             'Unverified completion')
-    engine={x.RUNNER:x for x in (previous, pool, reduction, serial, feedback, grouped, legacy, scoreboard)}[plan['runtime']]
+    engine={x.RUNNER:x for x in (previous, pool, reduction, serial, feedback, grouped, legacy, scoreboard, sites, extension)}[plan['runtime']]
     grader=engine.bind(plan)
     require(engine.check(root)['accepted'],'Native replay failed')
     check=getattr(engine, 'replay', replay)

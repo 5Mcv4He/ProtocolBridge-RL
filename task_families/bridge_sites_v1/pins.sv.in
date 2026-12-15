@@ -1,0 +1,67 @@
+// Pin-only checks for frozen bridge skeletons. Each accepted read sees
+// different data. A stalled AXI response cannot release a credit.
+module tb;
+  localparam integer K=@KEY@, PHASE=@PHASE@;
+  bit clk,rst_n,s_awvalid,s_wvalid,s_bready,s_arvalid,s_rready;
+  bit [31:0] s_awaddr, s_wdata, s_araddr;
+  bit [3:0] s_wstrb;
+  wire s_awready,s_wready,s_bvalid,s_arready,s_rvalid,penable,pwrite;
+  wire [1:0] s_bresp,s_rresp;
+  wire [31:0] s_rdata,paddr,pwdata;
+  wire [3:0] pstrb;
+  wire [2:0] pprot;
+  wire [@PORT@-1:0] psel;
+  bit [@PORT@-1:0] pready,pslverr;
+  bit [32*@PORT@-1:0] prdata;
+  integer cycle, offered, completed, retired, waiting, accepted_w;
+  bridge dut(.*);
+  always #5 clk = !clk;
+
+  function automatic integer global_address(input integer i);
+    if (K!=2) global_address=4*i;
+    else case ((i+PHASE)%3)
+      0: global_address='h1000+4*i;
+      1: global_address='h8000+4*i;
+      default: global_address='h40000000+4*i;
+    endcase
+  endfunction
+
+  always @(posedge clk) if(rst_n) begin
+    $display("PB_EDGE %0d %b%b%b%b%b%b %b%b%b%b %08x %08x %x %b%b%b %08x %024x %08x %b",
+      cycle, s_awvalid,s_awready,s_wvalid,s_wready,s_bvalid,s_bready,
+      s_arvalid,s_arready,s_rvalid,s_rready,s_awaddr,s_araddr,psel,
+      penable,|pready,pwrite,paddr,prdata,s_rdata,s_rresp);
+    if(s_awvalid && s_awready || s_arvalid && s_arready) offered <= offered+1;
+    if(s_wvalid && s_wready) accepted_w <= accepted_w+1;
+    if(|psel && penable && |pready) completed <= completed+1;
+    if(s_rvalid && s_rready) retired <= retired+1;
+    if(|psel && penable && !(|pready)) waiting <= waiting+1;
+    else waiting <= 0;
+  end
+
+  initial begin
+    repeat(3) @(negedge clk);
+    rst_n=1;
+    for(cycle=0;cycle<100;cycle++) begin
+      pready = (waiting >= (completed+PHASE)%3) ? '1 : '0;
+      for(integer lane=0;lane<@PORT@;lane++)
+        prdata[lane*32+:32] = 32'h13571000 + PHASE*256 + 16*completed + lane;
+      if(K==3) begin
+        s_awvalid=offered<3;
+        s_awaddr=4*offered;
+        s_wvalid=accepted_w<2;
+        s_wdata=32'h5241+accepted_w;
+        s_wstrb='1;
+        s_bready=cycle>=12+PHASE;
+      end else begin
+        s_arvalid=offered<9 && (K!=2 || offered==retired);
+        s_araddr=global_address(offered);
+        // Let the decoupled response FIFO fill, then release in bursts.
+        s_rready=(K==2 || cycle>=21+PHASE) && (cycle+PHASE)%4<2;
+      end
+      @(negedge clk);
+    end
+    $display("PB_DONE %0d %0d %0d",offered,completed,retired);
+    $finish;
+  end
+endmodule
