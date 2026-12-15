@@ -12,6 +12,7 @@ from task_families.spmi_scoreboard_v1 import task as scoreboard
 from task_families.legacy_repair_v1 import task as legacy
 from task_families.bridge_sites_v1 import task as sites
 from task_families.fifo_extension_v1 import task as extension
+from task_families.probe_reduction_v1 import task as trim
 from task_families.fifo_extension_v1.minimum import FAULTS
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.overlap import challenge
@@ -86,6 +87,19 @@ def _scoreboard(proof):
                 runtime=scoreboard.RUNNER, verification='readback_replay')
 
 
+def sequence_qualified(key,meta):
+    from scripts.sequence_acceptance_v1 import validate
+    path = HOME/f'sequence-{key}-sdk.json'
+    if not path.is_file():
+        return False
+    plan = read(HOME/'sequence-sdk-plan.json')
+    proof = read(path)
+    require(key in plan['order'] and plan['window']==sha(HOME/'window.json')
+            and proof['source']==plan['adapter'],'Unbound qualification')
+    validate(key,meta,proof)
+    return True
+
+
 def entries(compact):
     from task_families.bridge_sites_v1.acceptance import validate
     for key in sites.SITES:
@@ -125,9 +139,22 @@ def entries(compact):
                 continue
             group = 'detect_or_isolate'
         yield dict(row, objective_group=group, verification='pin_trace', file='tests.json', start='original')
+    if trim.PROOF.is_file():
+        for eid in trim.select():
+            meta, _, _, z = trim.material(eid)
+            if not sequence_qualified(eid,meta):
+                continue
+            c = z['contract']
+            yield dict(domain='apb' if 'registers' in c else 'ahb',task_id=meta['task_id'],
+                       base=meta['base_task_id'],goal=meta['goal'],start=meta['condition'],status='qualified',
+                       gate=meta['gate_sha256'],file=meta['deliverable'],origin=eid,
+                       objective_group='shortest_diagnostic_subsequence',required_faults=list(trim.controls(c)),
+                       runtime=trim.RUNNER,verification='pin_trace')
     if extension.PROOF.is_file():
         for label in ('collision','distinct'):
             meta, _, _, _ = extension.material(label)
+            if not sequence_qualified(label,meta):
+                continue
             yield dict(domain='fifo',task_id=meta['task_id'],base=meta['base_task_id'],goal=meta['goal'],
                        start=meta['condition'],status='qualified',gate=meta['gate_sha256'],file=meta['deliverable'],
                        objective_group='shortest_extension',required_faults=list(FAULTS),
@@ -163,7 +190,7 @@ def _resolve(z, rows):
     if row["runtime"] == reduction.RUNNER and row["start"] == "restart" and z["runtime"] == feedback.RUNNER:
         row = dict(row, runtime=feedback.RUNNER)
     require(z['runtime'] == row['runtime'], 'Wrong runner')
-    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy, scoreboard, sites, extension)}
+    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy, scoreboard, sites, extension, trim)}
     engine = engines[row['runtime']]
     engine.bind(z)
     return engine, trial['trial_id']
