@@ -17,7 +17,7 @@ def receipt(key):
 
 
 def material(key, create=False):
-    f = HOME/f'site-{key}-plan.json'
+    f = HOME/f'site-{key}-pin2-plan.json'
     history = HOME/f'family-{key}.json'
     design = read(f)
     proof = read(receipt(key))

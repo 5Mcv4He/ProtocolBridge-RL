@@ -24,7 +24,7 @@ class Repair(unittest.TestCase):
         for k in sites.SITES:
             with self.assertRaises(ValueError):
                 pins.observe(k,'PB_DONE 0 0 0\n',0)
-            f = sites.HOME/f'site-{k}-plan.json'
+            f = sites.HOME/f'site-{k}-pin2-plan.json'
             z = sites.read(f)
             self.assertEqual(z['sources'].items() >= pins.dependencies().items(),True)
             self.assertEqual(len(z['controls']),len(list(gate.controls(k))))

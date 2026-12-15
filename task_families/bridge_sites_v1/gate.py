@@ -80,7 +80,7 @@ def qualify(plan, original, jobs):
 
 
 def launch(key, folder, workspace, config, legacy, selector, before):
-    plan_file = HOME/('site-'+key+'-plan.json')
+    plan_file = HOME/('site-'+key+'-pin2-plan.json')
     plan = design(key,config,legacy,selector)
     require(read(plan_file)==plan,'Unfrozen challenge')
     proof = HOME/('family-'+key+'.json')
