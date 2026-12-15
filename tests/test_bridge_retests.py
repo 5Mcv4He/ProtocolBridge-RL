@@ -122,3 +122,132 @@ class IdleTests(unittest.TestCase):
         for broken in (line,line+'\nCAPTURE_DONE',line+'\n'+line+'\nWATCHDOG'):
             with self.assertRaises(ValueError):
                 bridge_observer.replay(broken)
+
+
+class RepairTests(unittest.TestCase):
+    def test_starter_is_the_public_failed_submission(self):
+        from tempfile import TemporaryDirectory
+        from research import bridge_patch_review as review
+        with TemporaryDirectory() as d:
+            root=Path(d)/'visible'
+            review.write_inputs(root)
+            self.assertEqual({p.name for p in root.iterdir()},{'spec.md','bridge.sv'})
+            self.assertEqual((root/'bridge.sv').read_bytes(),review.source())
+            self.assertTrue((root/'spec.md').read_bytes().endswith(Path('tasks/axil_to_apb4_001/spec.md').read_bytes()))
+            with self.assertRaises(FileExistsError):
+                review.write_inputs(root)
+
+    def test_no_grading_arbitrary_rtl(self):
+        from research import bridge_patch_review as review
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        grader=review.patch.Patch.__new__(review.patch.Patch)
+        raw=review.source()
+        grader.valid=set(dict(review.patch.variants(raw)).values())
+        grader.seeds={'terminal':1}
+        self.assertEqual(len(grader.valid),16)
+        with TemporaryDirectory() as d, patch.object(review.patch,'pins',side_effect=AssertionError):
+            p=Path(d)/'bridge.sv'
+            for data in (raw+b'\n',raw[:-1],b'module bridge; endmodule'):
+                p.write_bytes(data)
+                r=grader.score(p,p.parent,'terminal',True)
+                self.assertIsNone(r['reward'])
+                self.assertFalse(r['verification_complete'])
+
+    def test_same_failure_conditional_feedback(self):
+        from research import cross_model_fifo_arm as arm
+        from research.cross_model_v1 import feedback
+        r=idle.read(ROOT/'order-arm.json')
+        self.assertEqual(r['source'],idle.sha(arm.__file__))
+        self.assertEqual(r['inputs'],idle.sha(ROOT/'feedback-analysis.json'))
+        old=idle.read(ROOT/'feedback-analysis.json')['results']
+        for key,items in old.items():
+            for e in items:
+                result=r['tests'][key+'-'+str(e['action'])]
+                self.assertEqual(result['source'],e['offline_only']['source_sha256'])
+                self.assertEqual(result['public'],e['public_receipt'])
+                self.assertNotEqual(result['plain'],result['enriched'])
+        self.assertEqual(len(r['tests']),8)
+        for role in ('terminal','heldout'):
+            with self.assertRaises(ValueError):
+                feedback.hint(b'[]',dict(evaluation_role=role))
+
+    def test_rejection_hint_does_not_move_to_next_edit(self):
+        from tempfile import TemporaryDirectory
+        from hashlib import sha256
+        from research import cross_model_fifo_arm as arm
+        from research.cross_model_v1 import feedback
+        with TemporaryDirectory() as d:
+            p=Path(d)
+            rows=idle.read(arm.repair.PARENT/'workspace/tests.json')
+            raw=json.dumps(rows[::-1])
+            (p/'tests.json').write_text(raw)
+            (p/'spec.md').write_text('Reduction')
+            def grade(src,dest,role):
+                return dict(source_sha256=sha256(raw.encode()).hexdigest(),evaluation_role=role,goal='detect',
+                        schema='fifo-subsequence-scope-v2',grader_sha256=idle.sha(feedback.scope_v2.__file__),
+                        category='invalid_submission',reward=None,verification_complete=False)
+            s=arm.Explained(dict(task_id=arm.repair.KEY,deliverable='tests.json'),p,p/'session',grade,20,1)
+            for file in ('spec.md','tests.json'):
+                s.handle(dict(tool='read',file=file))
+            msg=s.handle(dict(tool='test'))
+            self.assertIn('first_unmatched_row',msg['input_check'])
+            self.assertNotIn('input_check',s.handle(dict(tool='edit',content='[]')))
+            self.assertNotIn('input_check',s.handle(dict(tool='test')))
+            self.assertNotIn('input_check',s.handle(dict(tool='submit')))
+
+    def test_order_only_probe(self):
+        from research import bridge_repeat
+        text=bridge_repeat.design().decode()
+        self.assertEqual(text.replace(bridge_repeat.AFTER,bridge_repeat.BEFORE),probe.TB.read_text())
+        for label in bridge_repeat.INTERVENTIONS:
+            with self.assertRaises(ValueError):
+                bridge_repeat.intervention(label,b'unknown')
+
+    def test_timeout_cannot_stand_for_wait_violation(self):
+        from research.bridge_repeat import inspect
+        def log(n):
+            return '\n'.join('C 0 %d 1 10 81000000 00 0 0 00 0 0000 0 0 0 0 0 0 00 00 00 00 0'%k
+                              for k in range(1,n+1))+'\nWATCHDOG'
+        with self.assertRaises(ValueError):
+            inspect(log(16))
+        proof=inspect(log(17))
+        self.assertEqual((proof['first_violation'],proof['cycle'],proof['channel']),('acceptance_bound',17,'AW'))
+
+    def test_functional_and_exclusion_controls(self):
+        from research import bridge_patch_review
+        result=bridge_patch_review.verify()
+        self.assertEqual(result['builds'],22)
+        self.assertEqual(result['model_starts'],0)
+        self.assertEqual(result['counts'],
+                         {'pass':1,'orphan_apb':2,'lost_access':4,'invalid_phase':5,'access_stability':4})
+
+    def test_two_archived_direction_faults(self):
+        from research import bridge_repeat as repeat
+        from hashlib import sha256
+        record=idle.read(ROOT/'repeat-observations.json')
+        self.assertEqual(record['prior'],idle.sha(ROOT/'sequence-observations.json'))
+        self.assertEqual(record['observer'],idle.sha(repeat.__file__))
+        self.assertEqual(record['bench'],sha256(repeat.design()).hexdigest())
+        trials=record['results']
+        prior=idle.read(ROOT/'sequence-observations.json')['results']
+        self.assertEqual(len({r['archive'] for r in trials.values()}),6)
+        for k,r in trials.items():
+            self.assertEqual(r['parent'],prior[k.split('-')[0]]['source'])
+            self.assertEqual((r['compile_exit'],r['simulation_exit']),(0,0))
+            if k not in ('29','34'):
+                self.assertEqual((r['first_violation'],r['end'],r['writes'],r['reads']),
+                                 (None,'CAPTURE_DONE',48,48))
+        for k,tag,stage,cycle in [('29','r04-test_diagnostic','acceptance_bound',52),
+                                  ('34','r06-spec_only','setup_bound',75)]:
+            folder=Path('experiments/batch-study-001/text-v2-independent')/tag/'submission'
+            history=idle.read(folder/'grade/result.json')
+            raw=(folder/'bridge.sv').read_bytes()
+            self.assertEqual(history['failed_case'],'write_accumulate')
+            self.assertEqual(sha256(raw).hexdigest(),history['source_sha256'])
+            self.assertEqual(history['source_sha256'],trials[k]['source'])
+            self.assertEqual(trials[k+'-edited']['source'],sha256(repeat.intervention(k,raw)).hexdigest())
+            row=trials[k]
+            self.assertEqual((row['first_violation'],row['cycle'],row['request']),(stage,cycle,1))
+            self.assertEqual(row['cycle']-row['first'],16)
+            self.assertLess(row['cycle'],row['cycles'])
