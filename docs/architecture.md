@@ -18,7 +18,7 @@
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
 | 当前生成域任务池 | [task_pool_v12](../environment/task_pool_v12.py)，读取明确的准入／配置索引；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
-| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/rollout-calibration-v2/bridge-local/inventory.json) |
+| 轨迹与研究 | [数据交换 v1–v18](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/rollout-calibration-v2/mixed/inventory.json) |
 
 Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或结构判据；Environment 控制权限、预算、候选身份及反馈；Quality Gate 检查这些材料与机制是否具备来源匹配的准入证据。公共控制机制可以复用，但新工程域仍须实际验收自己的设备语义、输入与评分适配。
 

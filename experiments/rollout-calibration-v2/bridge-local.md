@@ -29,3 +29,9 @@ input logic clk, input logic rst_n, input logic hsel
 [旧预检](../../task_families/ahb_to_apb_v1/grade.py)删去空白和类型限定词后比较字符串，重复的方向词仍在。它在编译前拒绝了交付。[有序端口比较](../../verification_components/rtl_interface_v1/ports.py)确认名称、方向、顺序、符号和范围一致。这只证明接口误拒，最终功能仍然未知，原始空奖励不变。
 
 [质量复核](header-review.json)暂停两个共用该入口的单目标域。[当前池](pool-v12.json)保留 53 份来源匹配记录，开放 31 份，另外 22 份等待新消费资格。多目标桥使用独立的[端口语义检查](../../task_families/ahb_router_v1/policy.py)。新研究条件即使通过针对性复验，也不会自动解除库存中旧入口的暂停。
+
+## 怎样重新测量反馈效果
+
+用被拒文件的原始端口声明分别配上两种可信实现、错误地址和错误字节使能四份既有主体。新[源码检查](../../verification_components/ahb_source_v2.py)沿用原有限制，并把声明展开后逐端口比较。实际交付文件保持原样。两种合法主体各执行五次仿真，两个错误主体都在第一次仿真触发交易功能错误。方向、范围、顺序、符号及仿真构造五项负例在部署前被拒。[试验范围](header-plan.json)与[实际结果](header-controls.json)分别记录输入和证据。
+
+[反馈对照](D3-plan.json)仅面向已核验的历史修复起点。原 D2 在首次模型启动前拦停。两臂均切换到[新评分入口](../../environment/ahb_semantic_v2.py)，[控制器](../../environment/native_tools/repair_semantic_v3.py)检查新旧依赖、控制结果和输入身份。B 只在起始规格多显示首个公开失配的实测地址与预期地址。之后两组均使用同样的类别反馈。不能由这四个控制结果推断其他实例已重新取得消费资格。

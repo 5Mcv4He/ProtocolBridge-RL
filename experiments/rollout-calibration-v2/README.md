@@ -28,3 +28,14 @@ python3 -m research.rollout_round2 reminder-first reminder-second --out .local/r
 ```
 
 [首批逐动作记录](reminder-first/summary.json) · [次批逐动作记录](reminder-second/summary.json) · [阶段库存](reminder-second/inventory.json)
+
+## 从上一条错误交付生成下一道任务
+
+一次 APB 写入可以只更新四个字节中的一个。每个选通信号要扩展为八个写使能位，再与目标寄存器的可写位求交。对写一清零寄存器（W1C），只有写入 1 且获使能的位才清零。这一关系可以在两个不同位置出错。
+
+* [第一个失败起点](../../tasks/rc2_apb_199564ff1bca_v1/workspace/bridge.sv)把展开结果压进四位变量，高位更新丢失。[三次独立修复](adaptive/summary.json)都提交并通过完整判据。其中两次实际测试了错误文件，随后分别在第 4 次和第 2 次测试通过，第三次直接改对。合计 67,172 报告 Token。
+* [第二个起点](../../tasks/rc2_apb_b89184ea6777_v1/workspace/bridge.sv)展开了字节，但对 W1C 和普通读写寄存器用了同一位掩码。[原始求解](mixed/exchange/rc2-p3-00/training/rollouts.jsonl)在公开失败后修正并提交。取其中真实失败的文件另立[三个独立会话](M2-plan.json)，不把原会话后面的修复交给模型。
+
+[材料生成器](../../task_families/register_repair_v2.py)只接收已经审计、实际送达的公开功能失败。它逐项核对候选、激励及执行身份，保留基础任务的完整终局判据。对第二条会话的第七个动作尝试生成修复起点时，程序拒绝了已通过文件。两组均是观察到失败后追加的探索，不能与从模板开始且只有两次测试的条件直接比较通过率。
+
+[提交与测试材料](repair-profile.md) · [AHB 任务梯度与误拒复核](bridge-local.md) · [复位观察器修正](reset-observation.md) · [历史入口检查](legacy-review.json)
