@@ -1,0 +1,59 @@
+`timescale 1ns/1ps
+module tb;
+  logic clk=0, rst_n=0, psel=0, penable=0, pwrite=0;
+  logic [31:0] paddr=0, pwdata=0;
+  logic [3:0] pstrb=0;
+  wire [31:0] prdata [0:5];
+  wire [5:0] pready, pslverr;
+  logic [31:0] snapshot [0:1][0:5];
+  localparam integer ROLE = @ROLE@;
+  integer done=0;
+  always #5 clk = !clk;
+
+  @INSTANCES@
+
+  task automatic transfer(input bit index, input bit wr, input logic [3:0] lanes,
+                          input logic [31:0] data);
+    psel=1; penable=0; pwrite=wr; paddr=index ? 32'hffffffe8 : 32'hffffffe0;
+    pstrb=wr ? lanes : 0; pwdata=wr ? data : 0;
+    @(posedge clk);
+    if (pready !== 6'b0) $fatal(1,"PB_ERROR setup");
+    @(negedge clk);
+    penable=1;
+    @(posedge clk);
+    if (pready !== 6'h3f || pslverr !== 6'b0) $fatal(1,"PB_ERROR access");
+    for (integer d=0; d<6; d++)
+      if (!wr) snapshot[index][d]=prdata[d];
+    done=done+1;
+    @(negedge clk);
+    psel=0; penable=0;
+    if (ROLE==2) @(negedge clk);
+  endtask
+
+  task automatic probe(input integer id, input logic [3:0] s0, input logic [31:0] d0,
+                       input logic [3:0] s1, input logic [31:0] d1);
+    rst_n=0;
+    repeat (2) begin
+      @(posedge clk);
+      if (pready !== 6'b0) $fatal(1,"PB_ERROR reset");
+      @(negedge clk);
+    end
+    rst_n=1;
+    if (ROLE==1) begin
+      transfer(1,1,s1,d1); transfer(0,1,s0,d0);
+      transfer(1,0,0,0);   transfer(0,0,0,0);
+    end else begin
+      transfer(0,1,s0,d0); transfer(1,1,s1,d1);
+      transfer(0,0,0,0);   transfer(1,0,0,0);
+    end
+    for (integer d=0; d<6; d++)
+      $display("PB_OBS %0d %0d %08x %08x",id,d,snapshot[0][d],snapshot[1][d]);
+  endtask
+
+  initial begin
+    @(negedge clk);
+    @PROBES@
+    $display("PB_DONE %0d %0d",ROLE,done);
+    $finish;
+  end
+endmodule
