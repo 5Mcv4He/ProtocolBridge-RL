@@ -1,0 +1,122 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+ localparam logic [31:0] BASE  = 32'h0000100c;
+ localparam logic [32:0] LIMIT = 33'h00002010;
+
+ typedef enum logic [2:0] { S_IDLE, S_SETUP, S_ACCESS, S_RESP, S_ERR_LOW, S_ERR_HIGH } state_t;
+ state_t state;
+
+ // Address and control for the outstanding transfer.
+ logic [31:0] addr_q, read_q, write_data_q;
+ logic        write_q, success_q;
+ logic [3:0]  strb_q;
+
+ logic [32:0] hdr_end;
+ logic [3:0]  lane_mask;
+ logic        req_ok;
+
+ // Decode the request at the AHB address-phase sampling edge. hsize is in
+ // {0,1,2} for the supported aligned 1/2/4-byte AHB transfers.
+ always_comb begin
+  hdr_end   = {1'b0,haddr} + (33'd1 << hsize);
+  req_ok    = (haddr >= BASE) && (hdr_end <= LIMIT);
+  if (hsize == 3'd0)
+   lane_mask = 4'b0001 << haddr[1:0];
+  else if (hsize == 3'd1)
+   lane_mask = 4'b0011 << {haddr[1],1'b0};
+  else
+   lane_mask = 4'b1111;
+ end
+
+ always_comb begin
+  psel    = (state == S_SETUP) || (state == S_ACCESS);
+  penable = (state == S_ACCESS);
+  paddr   = {addr_q[31:2],2'b00};
+  pwrite  = write_q;
+  pstrb   = strb_q;
+  pprot   = 3'b000;
+  pwdata  = write_data_q;
+  if (!strb_q[0]) pwdata[7:0]   = 8'h00;
+  if (!strb_q[1]) pwdata[15:8]  = 8'h00;
+  if (!strb_q[2]) pwdata[23:16] = 8'h00;
+  if (!strb_q[3]) pwdata[31:24] = 8'h00;
+
+  hresp     = (state == S_ERR_LOW) || (state == S_ERR_HIGH);
+  hreadyout = (state != S_SETUP) && (state != S_ACCESS) &&
+              (state != S_ERR_LOW);
+  // A read response is only driven after PRDATA is captured. Error
+  // completions do not expose any read data.
+  hrdata    = read_q;
+ end
+
+ always_ff @(posedge clk) begin
+  if (!rst_n) begin
+   state        <= S_IDLE;
+   addr_q       <= 32'd0;
+   read_q       <= 32'd0;
+   write_data_q <= 32'd0;
+   write_q      <= 1'b0;
+   success_q    <= 1'b0;
+   strb_q       <= 4'b0000;
+  end else begin
+   case (state)
+    S_IDLE: begin
+     if (hsel && htrans[1]) begin
+      addr_q  <= haddr - BASE;
+      write_q <= hwrite;
+      strb_q  <= hwrite ? lane_mask : 4'b0000;
+      state   <= req_ok ? S_SETUP : S_ERR_LOW;
+     end
+    end
+
+    // Setup has no ready gate: this is the data phase immediately following
+    // the accepted AHB address phase. Its write data is sampled here.
+    S_SETUP: begin
+     write_data_q <= hwdata;
+     state        <= S_ACCESS;
+    end
+
+    S_ACCESS: begin
+     if (pready) begin
+      read_q    <= prdata;
+      success_q <= !pslverr;
+      state     <= pslverr ? S_ERR_LOW : S_RESP;
+     end
+    end
+
+    S_RESP: begin
+     if (hsel && htrans[1]) begin
+      addr_q  <= haddr - BASE;
+      write_q <= hwrite;
+      strb_q  <= hwrite ? lane_mask : 4'b0000;
+      state   <= req_ok ? S_SETUP : S_ERR_LOW;
+     end else begin
+      state <= S_IDLE;
+     end
+    end
+
+    S_ERR_LOW: state <= S_ERR_HIGH;
+
+    S_ERR_HIGH: begin
+     if (hsel && htrans[1]) begin
+      addr_q  <= haddr - BASE;
+      write_q <= hwrite;
+      strb_q  <= hwrite ? lane_mask : 4'b0000;
+      state   <= req_ok ? S_SETUP : S_ERR_LOW;
+     end else begin
+      state <= S_IDLE;
+     end
+    end
+
+    default: state <= S_IDLE;
+   endcase
+  end
+ end
+
+endmodule

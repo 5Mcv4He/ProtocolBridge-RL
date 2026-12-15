@@ -1,0 +1,177 @@
+module bridge(
+ input logic clk,rst_n,hsel,input logic[1:0]htrans,
+ input logic[31:0]haddr,hwdata,input logic hwrite,input logic[2:0]hsize,
+ output logic hreadyout,hresp,output logic[31:0]hrdata,
+ output logic psel,penable,pwrite,output logic[31:0]paddr,pwdata,
+ output logic[3:0]pstrb,output logic[2:0]pprot,
+ input logic pready,pslverr,input logic[31:0]prdata);
+
+ localparam logic [31:0] BASE  = 32'h0000100c;
+ localparam logic [32:0] LIMIT = 33'd8208;
+
+ // STATE encodes both the bus phase and the result of the completed APB
+ // transaction; the latter is needed if a new address is accepted directly
+ // from an AHB completion cycle.
+ typedef enum logic [2:0] {
+   IDLE,
+   WAIT_DATA,
+   SETUP,
+   ACCESS,
+   DONE,
+   ERR_LOW,
+   ERR_HIGH
+ } state_t;
+ state_t state;
+
+ logic [31:0] addr_q;
+ logic [31:0] data_q;
+ logic [31:0] read_q;
+ logic        write_q;
+ logic [3:0]  strb_q;
+
+ logic request, success, last_beat;
+
+ function automatic logic mapped(input logic [31:0] a,
+                                  input logic [2:0]  s);
+   logic [32:0] ending;
+   begin
+     // The address is the first byte of the transfer, and the complete
+     // transfer must fit in the aperture.  HSIZE values above two and
+     // misaligned transfers are excluded by the input domain; they are
+     // rejected as well.
+     ending = {1'b0,a} + (33'd1 << s);
+     mapped = (s <= 3'd2) &&
+              ((a & ((32'd1 << s) - 32'd1)) == 32'd0) &&
+              (a >= BASE) && (ending <= LIMIT);
+   end
+ endfunction
+
+ always_comb begin
+   // An address is accepted only at an AHB ready edge.  Since hreadyout is
+   // asserted only in the states below, this also prevents address acceptance
+   // during the first ERROR cycle and during APB waiting.
+   request = hsel && htrans[1] && hreadyout;
+
+   psel    = (state == SETUP) || (state == ACCESS);
+   penable = (state == ACCESS);
+   paddr   = addr_q;
+   pwrite  = write_q;
+   pstrb   = strb_q;
+   pprot   = 3'b000;
+
+   // Write data is captured only after its AHB data phase.  The zero fill
+   // makes inactive output lanes defined without changing their semantics.
+   pwdata = data_q;
+   if (write_q) begin
+     if (!strb_q[0]) pwdata[7:0]   = 8'h00;
+     if (!strb_q[1]) pwdata[15:8]  = 8'h00;
+     if (!strb_q[2]) pwdata[23:16] = 8'h00;
+     if (!strb_q[3]) pwdata[31:24] = 8'h00;
+   end else begin
+     pwdata = 32'h00000000;
+   end
+
+   hresp    = (state == ERR_LOW) || (state == ERR_HIGH);
+   hreadyout = !(state == WAIT_DATA || state == SETUP ||
+                 state == ACCESS || state == ERR_LOW);
+   hrdata   = read_q;
+
+   success   = pready && !pslverr;
+   last_beat = (state == DONE) || (state == ERR_HIGH);
+ end
+
+ always_ff @(posedge clk) begin
+   if (!rst_n) begin
+     state   <= IDLE;
+     addr_q  <= 32'b0;
+     data_q  <= 32'b0;
+     read_q  <= 32'b0;
+     write_q <= 1'b0;
+     strb_q  <= 4'b0;
+   end else begin
+     case (state)
+       IDLE: begin
+         if (request) begin
+           if (!mapped(haddr, hsize)) begin
+             state <= ERR_LOW;
+           end else begin
+             addr_q  <= ((haddr - BASE) & 32'hfffffffc);
+             write_q <= hwrite;
+             read_q  <= 32'b0;
+             if (hwrite)
+               strb_q <= ((4'b0001 << (4'd1 << hsize)) - 4'b0001)
+                         << haddr[1:0];
+             else
+               strb_q <= 4'b0000;
+
+             if (hwrite) begin
+               // The AHB write data phase is the next edge.  Keep HREADY low
+               // until those data have been registered.
+               state <= WAIT_DATA;
+             end else begin
+               // There is no read data phase to wait for.
+               state <= SETUP;
+             end
+           end
+         end
+       end
+
+       WAIT_DATA: begin
+         data_q <= hwdata;
+         state  <= SETUP;
+       end
+
+       SETUP: begin
+         // In the normal encoded path this is always a write and hwdata is
+         // already in data_q.  This assignment is harmless if a setup follows
+         // a read.
+         state <= ACCESS;
+       end
+
+       ACCESS: begin
+         if (pready) begin
+           if (pslverr) begin
+             state <= ERR_LOW;
+           end else begin
+             if (!write_q)
+               read_q <= prdata;
+             state <= DONE;
+           end
+         end
+       end
+
+       DONE, ERR_HIGH: begin
+         // The preceding transfer completes on this edge.  A new mapped
+         // address may be accepted on the same edge.
+         if (request) begin
+           if (!mapped(haddr, hsize)) begin
+             state <= ERR_LOW;
+           end else begin
+             addr_q  <= ((haddr - BASE) & 32'hfffffffc);
+             write_q <= hwrite;
+             read_q  <= 32'b0;
+             if (hwrite)
+               strb_q <= ((4'b0001 << (4'd1 << hsize)) - 4'b0001)
+                         << haddr[1:0];
+             else
+               strb_q <= 4'b0000;
+
+             if (hwrite)
+               state <= WAIT_DATA;
+             else
+               state <= SETUP;
+           end
+         end else begin
+           state <= IDLE;
+         end
+       end
+
+       ERR_LOW: begin
+         state <= ERR_HIGH;
+       end
+
+       default: state <= IDLE;
+     endcase
+   end
+ end
+endmodule

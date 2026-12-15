@@ -10,11 +10,11 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
-| 新准入任务池 | 53 份来源匹配并开放。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
+| 新准入任务池 | 53 份来源匹配，31 份开放，22 份因[单目标 AHB 接口误拒复核](experiments/rollout-calibration-v2/bridge-local.md)暂停。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
-| 数据交付 | 222 条研究记录、180 条已审查工具轨迹。研究总数含一条中断和一条覆盖不足的独立复核记录。交换 v1–v18 |
+| 数据交付 | 246 条研究记录、204 条已审查工具轨迹。研究总数含一条中断和一条覆盖不足的独立复核记录。交换 v1–v18 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/material-task-consumer.md)和[当前交换库存](experiments/rollout-calibration-v1/full-sink/inventory.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/material-task-consumer.md)和[当前交换库存](experiments/rollout-calibration-v2/bridge-local/inventory.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 历史试次中的[同步复位评分误拒绝](docs/material-calibration-quality.md)保留原始零奖励；此前[四条真实求解与端口声明质量挑战](docs/banked-task-calibration.md)又发现等价写法被提前拒绝，按计划停止后续两条采样。轨迹审计通过不等于奖励依据可靠，质量复审可以暂停已经取得历史准入的任务。
 
@@ -178,7 +178,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥。[复位前采样与重新准入](experiments/rollout-calibration-v2/reset-observation.md)后，新包恢复开放。旧版质量暂停与奖励不变，恢复只适用于新资格。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v11.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥。[复位前采样与重新准入](experiments/rollout-calibration-v2/reset-observation.md)后，新包恢复开放。随后[单目标 AHB 接口误拒复核](experiments/rollout-calibration-v2/bridge-local.md)暂停了 22 份使用旧预检的单目标入口。旧版质量暂停与奖励不变，恢复只适用于新资格。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v12.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -265,7 +265,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[寄存器构建对照](docs/register-build-cost-v2.md)、[21 份批量准入](docs/banked-crossdomain-production.md)、[AHB 跨实例对照](docs/ahb-cross-instance-build.md)与[四实例准入／消费](docs/ahb-banked-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
-| 222 条研究记录、180 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
+| 246 条研究记录、204 条已审查工具轨迹 | 系统性难度校准、更多语义组合采样、在线 Collector 与参数训练 |
 
 目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖五个生成域；AHB 与寄存器的共用消费入口累计留下十三条模型试次。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。寄存器重新准入后的单条试次首编辑通过，随后两条历史 AHB 修复均失败；这些不同条件不能合并解释为能力升降。[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
 
