@@ -9,7 +9,7 @@
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v4/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v4/results/inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v4/results/tasks.csv)列出先导前的实测与新版生成池状态。[跨模型登记](../experiments/cross-model-v1/README.md)区分 148 个待测条件与实际求解。新增顺序修复只作为先导起点。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/cross-model-v1/inventory.json)，它不是任务准入证书。
 
 **按工程交付选择。** 当前 93 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，以及两个串行接收边界对象、一个 SPMI 读回对象和一个双通道时序约束对象。78 个有研究记录。另有 43 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [21 个对象](../experiments/activity-v3/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。加上七个 FIFO 派生起点（含[单编号修复](../tasks/repair_id_fifo_checker_d5_v1/spec.md)与[两种保序缩减](../experiments/activity-v4/README.md#能否每次只删一行)）、四个总线激励缩减任务、UART 接收覆盖、七个断言条件、[读回检查器补全](../tasks/spmi_scoreboard_completion_v1/spec.md)、十一个受限桥修复、[双通道约束补全](../tasks/two_channel_io_budget_v1/spec.md)与两个[时序修复起点](../experiments/activity-v4/README.md#同一组路径提交增量修复)，77 个入口合并六对等价目标后有 71 个采样选项。[逐项对照](../experiments/activity-v4/results/coverage.json)显示，四轮活动研究覆盖其中 40 个入口，其后新增的入口只有工业与 SDK 验收证据。实际运行另需匹配私有材料与配置。
 
