@@ -19,7 +19,12 @@ def start(folder, task, files, grade):
     for name,src in files.items():
         (work/name).write_bytes(src.read_bytes())
         require(sha(work/name)==sha(src),'Workspace drift')
-    return Session(task,work,folder/'session',grade,LIMITS['actions'],LIMITS['tests'])
+    session = Session
+    if task.get('profile')=='package':
+        from environment.package_session import Session as session
+    if task.get('profile')=='finite':
+        from environment.artifact_task.session_v6 import Session as session
+    return session(task,work,folder/'session',grade,LIMITS['actions'],task.get('public_tests',LIMITS['tests']))
 
 
 def run(folder, task, files, grader, provider, exchange):

@@ -13,7 +13,7 @@ from .transport import digest, metering, require, solve, MODELS, LIMITS
 def receipt(value):
     keys = ('source_sha256','category','reward','verification_complete','evaluation_role',
             'checked','compile_exit','simulation_exit','compile_seconds','simulation_seconds',
-            'evidence_sha256','actual_hits','missed','false_alarms','vcs')
+            'evidence_sha256','actual_hits','missed','false_alarms','vcs','resource_measurement','compile_wall_seconds','simulation_wall_seconds')
     return {k:value[k] for k in keys if k in value}
 
 
@@ -22,6 +22,10 @@ def export(folder, trial, task, provider, audit):
     seal = read(folder/'completion.json')
     require(seal['result_sha256']==sha(folder/'result.json') and seal['evidence_files']==evidence_files(folder)
             and audit==read(folder/'result.json'),'Unsealed rollout')
+    return project(folder,trial,task,provider,audit,sha(folder/'completion.json'))
+
+
+def project(folder,trial,task,provider,audit,seal=None,starter=None):
     session = folder/'session'
     initial = {}
     for k in ('spec.md',task['deliverable']):
@@ -33,6 +37,9 @@ def export(folder, trial, task, provider, audit):
         obs = event['observation']
         if event['executed'] and event['action']['tool']=='read' and obs['file'] not in initial:
             initial[obs['file']]=obs['content']
+    if starter is not None:
+        require(sha(starter)==read(session/'session.json')['initial_sha256'],'Initial identity changed')
+        initial[task['deliverable']]=starter.read_bytes().decode()
     calls = []
     for f in sorted(folder.glob('api-*.json')):
         v = read(f)
@@ -45,7 +52,7 @@ def export(folder, trial, task, provider, audit):
     checks = {p.name:receipt(read(p/'result.json')) for p in sorted(session.glob('public-*'))}
     row = dict(schema='cross-model-tools-v1',trial=trial,task=task,provider=provider,requested=MODELS[provider],
                exact_weights=None,behavior_probabilities=None,token_ids=None,invoice=None,
-               limits=LIMITS,feedback='category',plan=sha(folder/'plan.json'),seal=sha(folder/'completion.json'),
+               limits=dict(LIMITS,tests=task.get('public_tests',4)),feedback='category',plan=sha(folder/'plan.json'),seal=seal,
                initial=initial,requests=calls,trace=trace,public=checks,terminal=receipt(read(folder/'terminal.json')),
                audit=audit,seconds=read(folder/'elapsed.json')['seconds'])
     if audit['submitted']:
@@ -74,7 +81,7 @@ def replay(row):
         d = Path(directory)
         task = row['task']
         inputs = row['initial']
-        require(set(inputs)=={'spec.md',task['deliverable']} and row['limits']==LIMITS and
+        require(set(inputs)=={'spec.md',task['deliverable']} and row['limits']==dict(LIMITS,tests=task.get('public_tests',4)) and
                 row['requested']==MODELS[row['provider']],'Unknown profile')
         files = {k:d/k for k in inputs}
         for k,p in files.items():
@@ -127,5 +134,5 @@ def analyze(row):
                 regression=any(a['action_index']<b['action_index'] for a in passes for b in failures),
                 submitted_untested=bool(source and not matched),
                 verified_repair=bool(strict and row['terminal']['reward']==1),
-                training_compile_seconds=sum(x['compile_seconds'] for x in grades if 'compile_seconds' in x),
-                training_simulation_seconds=sum(x['simulation_seconds'] for x in grades if 'simulation_seconds' in x))
+                training_compile_seconds=sum(x.get('compile_seconds',x.get('compile_wall_seconds',0)) for x in grades),
+                training_simulation_seconds=sum(x.get('simulation_seconds',x.get('simulation_wall_seconds',0)) for x in grades))
