@@ -2,6 +2,8 @@
 
 公开测试帮助模型判断当前文件。只有显式调用 `submit` 才会冻结文件并触发独立评分。[首轮普查](../../docs/rollout-calibration-report.md)中有 11 次求解在最后一次公开通过后结束，却没有交付。第二轮先检验能否减少这类损耗，再研究怎样从已确认的错误生产修复任务。
 
+[综合结论](../../docs/rollout-calibration-round2.md) · [批次与复算](#怎样复核全部-58-次求解) · [逐试次表](results/trials.csv)
+
 ## 提交提醒的交错对照
 
 从原生工具环境中选取位计数修复和 I²C 组字骨架。每个任务开六个独立会话，A 使用原文，B 只在末尾[追加四句交付提醒](../../research/submission_guidance_v2.py)。两组均由模型决定是否提交。每个会话最多 20 次请求、20 个动作、4 次公开测试，单次输出上限 7,000 Token。两批的顺序、起点和提示见 [S1](S1-plan.json) 与 [S2](S2-plan.json)。模型服务未提供可匹配的采样种子或精确权重版本。
@@ -59,3 +61,28 @@ python3 -m research.rollout_round2 reminder-first reminder-second --out .local/r
 [第一次路由求解](route-first/summary.json)两次公开测试与最终提交的源码相同，AXI 接收超过 16 周期。[另一个路由任务](route-second/summary.json)首次出现 APB 未完成就响应的错误。第六个动作改为在本拍地址握手时使用新译码结果，同时调整了选中目标的就绪信号。第七个动作复验通过，第十个动作提交，终局也通过。多个位置同时改变，不能单独归因于其中一行。
 
 [AHB 反馈研究](address-feedback/summary.json)的两臂各两次，全部独立终局失败，四次都在最后一次测试后又编辑，最终文件均无公开测试记录。起始说明只增加一对实测地址，没能使这两条记录摆脱错误。四个最终文件都包含对齐后再加回基址的表达式。按 450,000 报告 Token 的逐试次停止线，第四条启动前累计 334,834，结束时为 516,741。单次请求上限不能保证整个会话的消耗，批次没有继续扩样。
+
+## 怎样复核全部 58 次求解？
+
+[综合报告](../../docs/rollout-calibration-round2.md)说明为什么将一个真实错误分成不同起点。先从[逐任务表](results/tasks.csv)查基础身份，再用[逐试次表](results/trials.csv)的 `task`、`arm` 和 `condition` 找[同条件分母](results/conditions.csv)。表中的 `actual`、`one`、`zero` 和 `null` 是本轮增量。未启动行保留零次，比例留空。跨条件汇总只描述生产产量。
+
+从仓库根目录可以离线复算，无需调用模型。以下顺序来自[最终汇总](results/totals.json)，每一批都要匹配上一批清单的哈希。
+
+```bash
+out=.local/recheck-round2
+python3 -m research.rollout_round2 \
+  reminder-first reminder-second checker-repair boundary bridge-local \
+  adaptive mixed peers serial address-feedback mask-transfer strengthen \
+  route-first timing-first route-second multi-state transplant --out "$out"
+python3 -m research.round2_distribution "$out"
+for table in tasks.csv conditions.csv trials.csv materials.csv distribution.csv \
+             totals.json costs.json cumulative.json
+do
+  cmp "$out/$table" "experiments/rollout-calibration-v2/results/$table" || exit 1
+done
+```
+
+* 每条记录的 `wave/exchange/trial/` 下包含原版清单、实际交互与候选。按 [v19 库存](transplant/inventory.json)回溯证据。保留评估只贡献独立成本项，判定不参与材料选择。
+* [材料表](results/materials.csv)指向各起点元数据。真实模型候选可能有多个错误。[单缺陷移植](../../task_families/ahb_transplant_v1.py)从实测合格的结构生成错误版本，要求先获得绑定源码、公开输入和日志的预期地址失配。改变父计划、测试额度、输入摘要、见证来源或起点文件摘要，分别在运行前被拒。
+* [用途复核](mechanisms.json)以实际收到失败和最终提交测试为线索，再检查修改是否涉及错误。以 `rc2-m1-01` 为例，模型在第一次编辑之前就测试了起点，因此首次编辑交付与成功修复可以重叠。
+* [成本](results/costs.json)给出逐次测量与分阶段统计。[封存清单](results/closure.json)来自可信区的原始文件复核，包含未启动的计划位置。公开导出能复核统计与候选，无法重建私有执行包或替代工业准入。

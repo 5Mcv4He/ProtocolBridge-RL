@@ -1,0 +1,63 @@
+module bridge(
+ input logic clk,rst_n,psel,penable,pwrite,
+ input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,
+ output logic [31:0] prdata,output logic pready,pslverr
+);
+ logic [31:0] r100;
+ logic [31:0] r10c;
+ logic [31:0] byte_mask;
+ logic [31:0] writable_mask;
+ logic [31:0] access_ok;
+
+ always_comb begin
+  byte_mask = 32'h00000000;
+  if (pstrb[0]) byte_mask = byte_mask | 32'h000000ff;
+  if (pstrb[1]) byte_mask = byte_mask | 32'h0000ff00;
+  if (pstrb[2]) byte_mask = byte_mask | 32'h00ff0000;
+  if (pstrb[3]) byte_mask = byte_mask | 32'hff000000;
+
+  writable_mask = byte_mask & 32'h00ff00ff;
+  access_ok = psel && penable;
+
+  pready = 1'b0;
+  pslverr = 1'b0;
+  prdata = 32'h00000000;
+  if (access_ok) begin
+   pready = rst_n;
+   if (!rst_n) begin
+    pslverr = 1'b0;
+    prdata = 32'h00000000;
+   end else begin
+    case (paddr)
+     32'h00000100: begin
+      pslverr = 1'b0;
+      prdata = r100;
+     end
+     32'h0000010c: begin
+      pslverr = 1'b0;
+      prdata = r10c;
+     end
+     default: begin
+      pslverr = 1'b1;
+      prdata = 32'h00000000;
+     end
+    endcase
+   end
+  end
+ end
+
+ always_ff @(posedge clk) begin
+  if (!rst_n) begin
+   r100 <= 32'h5555aaaa;
+   r10c <= 32'hff00ff00;
+  end else if (psel && penable && pready && pwrite) begin
+   if (paddr == 32'h00000100) begin
+    r100 <= (r100 & ~byte_mask) |
+            (pwdata & byte_mask);
+   end
+   if (paddr == 32'h0000010c) begin
+    r10c <= r10c & ~(pwdata & writable_mask);
+   end
+  end
+ end
+endmodule

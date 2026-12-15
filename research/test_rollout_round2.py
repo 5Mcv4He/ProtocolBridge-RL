@@ -54,3 +54,28 @@ class Calibration(unittest.TestCase):
         self.assertFalse(case(changes+[action(5,'b')],[fail,passed],'b')['verified_repair_chain'])
         self.assertFalse(case(changes,[fail,dict(passed,received=False)],'b')['verified_repair_chain'])
         self.assertFalse(case(changes,[dict(fail,status='INVALID'),passed],'b')['verified_repair_chain'])
+
+
+class Distribution(unittest.TestCase):
+    def test_public_views_only(self):
+        from research.round2_distribution import materials
+        from research.rollout_round2 import records
+        batches = ['reminder-first', 'reminder-second', 'checker-repair']
+        trials = list(records(batches))
+        starts = list(materials(trials))
+        self.assertEqual(len(starts), 6)
+        self.assertTrue(all(x['actual']==1 for x in starts))
+        trials[-1]['initial'] = 'bad'
+        with self.assertRaisesRegex(ValueError, 'binding'):
+            list(materials(trials))
+
+    def test_yield_denominators(self):
+        from research.round2_distribution import compare
+        from research.rollout_round2 import ROOT, records
+        from research.calibration_costs import estimate
+        waves = ['reminder-first', 'reminder-second']
+        data = compare(list(records(waves)), estimate(ROOT, waves))
+        self.assertEqual([x['actual'] for x in data], [6,6])
+        self.assertEqual([x['one'] for x in data],[4,6])
+        self.assertEqual([x['one_given_trusted_rate'] for x in data],[1,1])
+        self.assertEqual([x['pass_lost'] for x in data],[2,0])
