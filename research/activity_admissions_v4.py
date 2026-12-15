@@ -60,6 +60,8 @@ def report():
         entries[key] = dict(base=row['base'],domain=row['domain'],goal=row['goal'],start=row['start'],
                             file=row['file'],runtime=row['runtime'],gate=row['gate'],
                             trials=historical['trials'] if historical else [])
+        if row['alternatives']:
+            entries[key]['alternatives'] = row['alternatives']
         if key in additions:
             f = ROOT/'tasks'/key/'task.json'
             sources.append(f)

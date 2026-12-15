@@ -4,9 +4,12 @@ import json
 from pathlib import Path
 
 from scripts import activity_pool_v4 as previous
+from task_families.bridge_sites_v2 import task as ending
 from task_families.capsule_repair_v1 import acceptance as bridge
+from task_families.fifo_subset_v1 import task as subset
 from task_families.fifo_identity_v1 import acceptance, task
 from task_families.io_patch_v1 import task as patch, patch as corrections
+from task_families.swd_turnaround_v1 import task as swd
 from task_families.diagnostics_v1.bank import controls
 from task_families.diagnostics_v3.pool import ROOT, read, require, sha
 
@@ -24,6 +27,21 @@ def identity():
 
 
 def additions():
+    for path in sorted(subset.SDK.glob('*.json')):
+        meta,_ = subset.eligible(path.stem)
+        c = subset.parent(path.stem)[0]['contract']
+        yield dict(domain='fifo', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
+                   start=meta['condition'], status='qualified', gate=meta['gate_sha256'],
+                   file=meta['deliverable'], objective_group=meta['condition'], alternatives=[],
+                   required_faults=list(controls(c)), runtime=subset.RUNNER,
+                   verification='fifo_subset_minimum', parent_episode=meta['origin'], sdk=sha(path))
+    if swd.SDK.exists():
+        meta,_ = swd.eligible()
+        yield dict(domain='swd', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
+                   start=meta['condition'], status='qualified', gate=meta['gate_sha256'],
+                   file=meta['deliverable'], objective_group=meta['goal'], alternatives=[],
+                   required_faults=['early_drive','late_release'], runtime=swd.RUNNER,
+                   verification='swd_oe_sva', sdk=sha(swd.SDK))
     if task.SDK.exists():
         yield identity()
     for path in sorted(patch.SDK.glob('*.json')):
@@ -52,7 +70,16 @@ def additions():
 
 
 def catalog(domain=None, base=None, goal=None, fault=None, verification=None, start=None, compact=False):
-    yield from previous.catalog(domain, base, goal, fault, verification, start, compact)
+    for row in previous.catalog(domain, base, goal, fault, verification, start, compact):
+        if row['runtime']==ending.old.RUNNER:
+            for key in ending.KEYS:
+                sdk,terminal = [d/(key+'.json') for d in (ending.SDK,ending.FULL)]
+                if row['base']==ending.sites.base(key) and sdk.is_file() and terminal.is_file():
+                    meta,_ = ending.eligible(key)
+                    option = dict(runtime=ending.RUNNER, task_id=meta['task_id'], start=meta['condition'],
+                                  qualification=sha(sdk), terminal=sha(terminal), gate=meta['gate_sha256'])
+                    row = dict(row,alternatives=[*row['alternatives'],option])
+        yield row
     for row in additions():
         if all(val is None or row[k] == val for k, val in
                zip(('domain','base','goal','verification','start'), (domain,base,goal,verification,start))) and (
@@ -63,6 +90,25 @@ def catalog(domain=None, base=None, goal=None, fault=None, verification=None, st
 def resolve(plan):
     require(plan.get('runtime') in ENGINES,'Missing or unknown derived runtime')
     trial, = plan['trials']
+    if plan['runtime'] == ending.RUNNER:
+        k, = [k for k in ending.KEYS if ending.sites.base(k)==plan['base_task_id']]
+        meta,deps = ending.eligible(k)
+        require(trial['task_id']==meta['task_id'] and deps.items()<=plan['source_files'].items(),
+                'Unqualified optional LF profile')
+        ending.bind(plan)
+        return trial['trial_id']
+    if plan['runtime'] == subset.RUNNER:
+        meta,deps = subset.eligible(plan['goal'])
+        require(trial['task_id']==meta['task_id'] and deps.items()<=plan['source_files'].items(),
+                'Unqualified deletion')
+        subset.bind(plan)
+        return trial['trial_id']
+    if plan['runtime'] == swd.RUNNER:
+        meta,deps = swd.eligible()
+        require(trial['task_id']==meta['task_id'] and deps.items()<=plan['source_files'].items(),
+                'Unqualified SWD repair')
+        swd.bind(plan)
+        return trial['trial_id']
     if plan['runtime'] == patch.RUNNER:
         meta,deps = patch.eligible(plan['start_condition'].removeprefix('patch_'))
         require(trial['task_id']==meta['task_id'] and deps.items()<=plan['source_files'].items(),
@@ -83,7 +129,8 @@ def resolve(plan):
     return trial['trial_id']
 
 
-ENGINES = {task.RUNNER:task, bridge.task.RUNNER:bridge.task, patch.RUNNER:patch}
+ENGINES = {task.RUNNER:task, bridge.task.RUNNER:bridge.task, patch.RUNNER:patch, swd.RUNNER:swd, subset.RUNNER:subset,
+           ending.RUNNER:ending}
 
 
 def run(path, out, sudo_password=None):
@@ -108,7 +155,7 @@ def deliver(root, out):
     engine = ENGINES.get(read(path)['runtime'])
     if engine:
         review(root)
-        exporter = previous.site_export if engine is bridge.task else previous.nested
+        exporter = previous.site_export if engine in (bridge.task,ending) else previous.nested
         return exporter.export(path, root.parent, out)
     return previous.deliver(root, out)
 
