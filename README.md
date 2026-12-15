@@ -10,7 +10,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
-| 新准入任务池 | 53 份来源匹配，51 份开放。两份 AXI 路由与队列组合桥因[复位观测缺口](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)暂停 |
+| 新准入任务池 | 53 份来源匹配并开放。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
 | 数据交付 | 222 条研究记录、180 条已审查工具轨迹。研究总数含一条中断和一条覆盖不足的独立复核记录。交换 v1–v18 |
 
@@ -178,7 +178,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)暂停两份组合桥，目前开放五十一份。旧版质量暂停与奖励不变，恢复只适用于新资格。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v10.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥。[复位前采样与重新准入](experiments/rollout-calibration-v2/reset-observation.md)后，新包恢复开放。旧版质量暂停与奖励不变，恢复只适用于新资格。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v11.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
