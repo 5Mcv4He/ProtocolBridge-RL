@@ -5,6 +5,8 @@ from environment.native_tools.package_batch import evidence_files
 from scripts.diagnostic_replay_v1 import replay
 from task_families.diagnostics_v2 import pool as previous
 from task_families.serial_assertions_v1 import task as serial
+from task_families.serial_assertions_v2 import task as grouped
+from task_families.legacy_repair_v1 import task as legacy
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.pool import read, require, sha
 
@@ -18,7 +20,7 @@ def review(root):
             and sha(root/'result.json')==seal['result_sha256'] and result['solver_stop_confirmed']
             and result['frozen_sources_unchanged'] and seal['evidence_files']==evidence_files(root),
             'Unverified completion')
-    engine={x.RUNNER:x for x in (previous, pool, reduction, serial, feedback)}[plan['runtime']]
+    engine={x.RUNNER:x for x in (previous, pool, reduction, serial, feedback, grouped, legacy)}[plan['runtime']]
     grader=engine.bind(plan)
     require(engine.check(root)['accepted'],'Native replay failed')
     check=getattr(engine, 'replay', replay)

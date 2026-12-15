@@ -7,6 +7,8 @@ from scripts import activity_pool_v2 as prior
 from scripts.activity_replay_v3 import review
 from scripts.native_exchange import export
 from task_families.serial_assertions_v1 import task as serial
+from task_families.serial_assertions_v2 import task as grouped
+from task_families.legacy_repair_v1 import task as legacy
 from task_families.diagnostics_v3 import pool, reduction, feedback
 from task_families.diagnostics_v3.overlap import challenge
 from task_families.diagnostics_v3.pool import HOME, ROOT, read, require, sha
@@ -36,7 +38,18 @@ def separation():
 
 
 def entries(compact):
-    yield from serial.catalog()
+    if legacy.PROOF.is_file():
+        meta, _, _, _ = legacy.material()
+        yield dict(domain='x2p', task_id=meta['task_id'], base=meta['base_task_id'], goal=meta['goal'],
+                   start=meta['condition'], status='qualified', gate=meta['gate_sha256'], file=meta['deliverable'],
+                   objective_group=meta['goal'], required_faults=[meta['goal']], runtime=legacy.RUNNER,
+                   verification='frozen_campaign')
+    for row in serial.catalog():
+        if row['start']=='write' and (HOME/(row['goal']+'-grouped.json')).is_file():
+            # Grammar versions are alternate environments for one sampling option.
+            meta, _, _, _ = grouped.material(row['goal'])
+            row['grouped_profile'] = dict(task_id=meta['task_id'], runtime=grouped.RUNNER, gate=meta['gate_sha256'])
+        yield row
     for row in prior.catalog(compact=compact):
         yield dict(row, start='original')
     overlaps = separation()
@@ -69,11 +82,15 @@ def catalog(domain=None, base=None, goal=None, fault=None, verification=None, st
 def resolve_plan(path):
     z = read(path)
     trial, = z['trials']
-    row, = [r for r in catalog(base=z['base_task_id'], goal=z['goal']) if r['task_id'] == trial['task_id']]
+    candidates = list(catalog(base=z['base_task_id'], goal=z['goal']))
+    for r in list(candidates):
+        if 'grouped_profile' in r:
+            candidates.append(dict(r, **r['grouped_profile']))
+    row, = [r for r in candidates if r['task_id'] == trial['task_id']]
     if row["runtime"] == reduction.RUNNER and row["start"] == "restart" and z["runtime"] == feedback.RUNNER:
         row = dict(row, runtime=feedback.RUNNER)
     require(z['runtime'] == row['runtime'], 'Wrong runner')
-    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback)}
+    engines = {x.RUNNER: x for x in (prior.pool, prior.uart, activity_feedback_v1, pool, reduction, serial, feedback, grouped, legacy)}
     engine = engines[row['runtime']]
     engine.bind(z)
     return engine, trial['trial_id']

@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from research.activity_selection_v3 import select
+from research.activity_mechanisms_v3 import analyze
 from research.trajectory_uses import load_training
 from scripts.activity_pool_v3 import catalog
 from task_families.diagnostics_v3.pool import HOME, ROOT, read, require, sha, query
@@ -62,6 +63,10 @@ def collect():
             arm = r.get('selection_policy') or r.get('start_condition') or r['arm']
             if group == 'D':
                 arm += '/' + r['arm']
+            if group == 'R':
+                arm = r['goal']+'/'+('grouped' if r['task_id'].endswith('_grouped_v2') else 'strict')
+            if group == 'S':
+                arm = r['goal']+'/'+arm
             trials.append(dict(trial=eid, task=r['task_id'], base=r['base_task_id'], group=group,
                   arm=arm, goal=r['goal'], audited=1, submitted=int(outcome['submitted']),
                   valid=int(outcome['valid_submission']), trusted=int(trusted), reward=outcome['reward'],
@@ -83,6 +88,8 @@ def stats(items):
                 null=sum(r['reward'] is None for r in items),
                 **{k:sum(r[k] for r in items) for k in ('submitted','valid','trusted','audited','tokens','seconds',
                    'tests','verified_tests','invalid','compile_seconds','simulation_seconds')},
+                strict_chains=sum(r.get('strict_chain') is True for r in items),
+                trace_detail_unavailable=sum(r.get('strict_chain') is None for r in items),
                 final_files=len({r['final'] for r in items if r['submitted']}),
                 uses=Counter(v for r in items for v in r['uses']))
 
@@ -103,6 +110,11 @@ def report(out):
         t.update(prior_records=int(t['records']), records=int(t['records'])+len(items), new=len(items),
                  trials=' '.join(r['trial'] for r in items),
                  **{k:counts[k] for k in ('one','zero','null','submitted','valid','trusted','audited','tokens','seconds')})
+    evidence = analyze()
+    by_id = {r['trial']:r for r in evidence}
+    for row in rows:
+        data = by_id[row['trial']]
+        row.update(strict_chain=data.get('strict_chain'), repeated_tests=data.get('repeated_tests'))
     groups = {g+'/'+a:stats([r for r in rows if (r['group'], r['arm']) == (g,a)])
               for g,a in sorted({(r['group'], r['arm']) for r in rows})}
     summary = dict(total=stats(rows), groups=groups, rows=rows, measured=sum(t['records']>0 for t in table),
@@ -111,11 +123,13 @@ def report(out):
                          'Keep siblings and their parent objects together. Audit includes privately retained episodes.')
     out = Path(out)
     out.mkdir(parents=True)
-    for name, item in [('inventory',inv), ('trials',summary)]:
+    for name, item in [('inventory',inv), ('trials',summary), ('mechanisms',evidence)]:
         (out/(name+'.json')).write_text(json.dumps(item, indent=2)+'\n')
     for entry in entries:
-        entry['current_trials'] = ' '.join(r['trial'] for r in rows if r['task']==entry['task_id'])
-    fields = 'base domain goal start file objective_group verification runtime gate task_id current_trials'.split()
+        entry['syntax_alternative'] = entry.get('grouped_profile', {}).get('task_id','')
+        entry['current_trials'] = ' '.join(r['trial'] for r in rows if r['task'] in
+                                           (entry['task_id'],entry['syntax_alternative']))
+    fields = 'base domain goal start file objective_group verification runtime gate task_id syntax_alternative current_trials'.split()
     for name, data, keys in [('tasks',table,list(table[0])),('activities',entries,fields)]:
         with (out/(name+'.csv')).open('w') as f:
             writer = csv.DictWriter(f, fieldnames=keys, extrasaction='ignore', lineterminator='\n')
