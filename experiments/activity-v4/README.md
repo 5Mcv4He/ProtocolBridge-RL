@@ -73,3 +73,13 @@ python3 -m scripts.activity_audit_v4 PRIVATE NEW_AUDIT L M T B V O I P J D
 ```
 
 前两份表分别按[基础身份](results/tasks.csv)和[交付入口](results/activities.csv)组织。基础表中的 records 为累计数，其余实验结果为本轮增量。pool_open 只统计生成 RTL，activity_open 记录是否有关联活动。第三条命令汇总[跨轮实测覆盖](results/coverage.json)。末条需要受信工作区，不会调用模型。[累计库存](results/inventory.json)沿用既有 v9 轨迹及缺失字段约定，保留评价独立存放。没有进行参数训练。
+
+## 只改一个身份就能修复测试吗
+
+[深度五的失败文件](../../tasks/repair_id_fifo_checker_d5_v1/workspace/tests.json)可以直接成为[激励修复任务](../../tasks/repair_id_fifo_checker_d5_v1/spec.md)。保留原顺序与操作码，允许在 13 拍中替换一个输入或退休编号。每个编号有 255 个其他取值，共 6,630 种改法。
+
+[独立事件模型](identity-plan.json)预先给出两个解。一次 VCS 构建遍历所有修改，另有 26 次不改变原值的复位对照。每次都检查两种合法电路、四种错误电路的逐拍报警，共 [519,168 个观测](identity.json)。硬件确认恰有两种有效修改。将第 13 拍的退休编号改为 30，或将第 8 拍的入队编号改为 34，都会让最后一次满队列交换合法。此时错误拒绝交换的电路才会单独报警。
+
+[独立重编译](id-repair.json)确认原文件与无效的单处改动都只检出三种错误，两个解均检出全部四种。即便能检出全部错误，额外改动第二处未使用的引脚也会被拒绝。[原生工具验收](id-repair-sdk.json)覆盖原文件失败、越界编辑、合法修复、提交、提交后拒绝修改以及独立终局。该过程没有模型调用。旧提交仍为 0，新起点和原任务共用工程对象，不应分到相互独立的评估集合。
+
+用 `python3 -m scripts.activity_pool_v5 --start one_identity` 查询。可通过 `python3 -m unittest discover -s tests -p test_fifo_identity.py` 重建预测并检查证据绑定。有受信记录时，分别用 [run](../../task_families/fifo_identity_v1/exhaust.py) 与 [execute](../../task_families/fifo_identity_v1/gate.py) 重放扫描和单文件凭据，省略 before 即不会启动工业工具。

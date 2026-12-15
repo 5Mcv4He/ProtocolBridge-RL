@@ -34,17 +34,17 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 五十三份来源匹配，完整资格下全部开放 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
 | SPMI 的扩展读写 | 补全字节定位与告警表达式 | [读回契约](../tasks/spmi_scoreboard_completion_v1/spec.md)与[独立账本](../verification_resources/spmi_capture_v1/readback.py) |
 | 双通道板级时序 | 有限整数约束表 | [DC 和 PrimeTime](../task_families/io_timing_v1/bank.py)比较相同网表上的八个路径变化。绝对余量不参与评分 |
-| 四座历史桥的受限修复 | 选通、读目标、容量或队头表达式 | `python3 -m scripts.activity_pool_v4 --domain x2p`，[单笔桥](../task_families/legacy_repair_v1/combined.py)与[其余三座桥](../task_families/bridge_sites_v1/task.py)分别绑定评分范围 |
+| 四座历史桥的受限修复 | 选通、读目标、容量或队头表达式 | `python3 -m scripts.activity_pool_v5 --domain x2p`，[单笔桥](../task_families/legacy_repair_v1/combined.py)与[其余三座桥](../task_families/bridge_sites_v1/task.py)分别绑定评分范围 |
 | UART 与 SPMI 的三项接收边界义务 | 有限断言体 | [实测引脚与误报、漏报验收](../experiments/activity-v3/README.md) |
 | 43 个诊断条件，绑定 21 个已有对象 | 事务或事件序列 | [候选生成](../scripts/diagnostic_candidates_v1.py)、[共享控制构建](../task_families/diagnostics_v2/batch.py) |
-| 八个序列派生起点 | 按契约自由修改、只删行或只追加 | [原件、最短边界与实际输入检查](../experiments/activity-v3/README.md)，[独立交付验收](../scripts/sequence_acceptance_v1.py) |
+| 九个序列派生起点 | 按契约自由修改、只删行或只追加 | [原件、最短边界与实际输入检查](../experiments/activity-v3/README.md)，[独立交付验收](../scripts/sequence_acceptance_v1.py) |
 | UART 主动发送与接收覆盖 | 字节序列 | [独立位采样、接收事件与脉冲断言](../verification_resources/uart_active_v1/tb.sv) |
 
 同一份装置也能用来评价不同的交付。以 [APB 寄存器](../experiments/semantic-calibration-v1/README.md)为例，修复 RTL 时，模型提交的电路接受 VIP 和独立功能模型的检查。改为设计测试时，固定两个合法和四个错误实现，只允许模型指定写数据与选通。可信驱动器重放输入，评分器核对读值，再判断哪些错误可以被检出或区分。两种交付共用缺陷来源，判定对象发生了变化。
 
 [诊断任务](../experiments/activity-v1/README.md)进一步把读回、总线地址与字节选通、检查器错误位作为三种观察序列。每个领域保留自己的激励语言、引脚驱动与事件模型。共用部分只比较已经完整核对的序列，判断候选能否检出、区分或最短复现故障。
 
-[验证活动入口](../scripts/activity_pool_v4.py)独立于原 RTL 任务池。它按来源凭据选择适配器，提交后用原生记录和独立仿真或时序测量证据重放。共享编译仅用于固定门禁，每次模型评分仍有独立作业。两个目标若对所有合法输入判定相同，采样时可合并，原任务身份和记录保持独立。见[实际对照](../experiments/activity-v2/README.md)。
+[验证活动入口](../scripts/activity_pool_v5.py)独立于原 RTL 任务池。它按来源凭据选择适配器，提交后用原生记录和独立仿真或时序测量证据重放。共享编译仅用于固定门禁，每次模型评分仍有独立作业。两个目标若对所有合法输入判定相同，采样时可合并，原任务身份和记录保持独立。见[实际对照](../experiments/activity-v2/README.md)。
 
 [修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。[历史 AHB 修复视图](historical-repair-production.md)复用相同分工，从已审查公开失败生成原字节起点；其独立运行资格不继承寄存器 profile，也不改变 AHB 功能评分。[真实修复批处理与 v17](history-repair-calibration.md)已完成两条模型记录，导出同时绑定基础契约和修复起点；实际结果不继承旧奖励。
 
