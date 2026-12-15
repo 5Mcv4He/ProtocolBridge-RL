@@ -11,11 +11,11 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
 | 新准入任务池 | 53 份来源匹配，在具备完整证据的 [v13 入口](experiments/semantic-calibration-v1/ahb.md)全部开放。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
-| 验证工程活动 | [22 个诊断条件与一个 UART 接收覆盖任务](experiments/activity-v2/README.md)，诊断条件复用已有对象 |
-| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP；VCS、DC、Formality 等实际判据 |
-| 数据交付 | 319 条研究记录、276 条已审查工具轨迹。研究总数含两条中断和一条覆盖不足的独立复核记录。交换 v1–v19 |
+| 验证工程活动 | [42 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖和六种断言条件](experiments/activity-v3/README.md)，诊断条件复用已有对象 |
+| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展写实测引脚回放；VCS、DC、Formality 等实际判据 |
+| 数据交付 | 340 条研究记录、296 条公开可复核工具轨迹。研究总数含两条中断和一条覆盖不足的独立复核记录。交换 v1–v19 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/activity-v2/results/inventory.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/activity-v3/results/inventory.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 历史试次中的[同步复位评分误拒绝](docs/material-calibration-quality.md)保留原始零奖励；此前[四条真实求解与端口声明质量挑战](docs/banked-task-calibration.md)又发现等价写法被提前拒绝，按计划停止后续两条采样。轨迹审计通过不等于奖励依据可靠，质量复审可以暂停已经取得历史准入的任务。
 
@@ -25,7 +25,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 
 **同一块电路，换一种交付，能观察到什么？** 在[同一寄存器的四种受控错误](experiments/semantic-calibration-v1/README.md)上，模型交付了 8 份正确实现，却没有一次在求解中收到失败再修复。让模型为这些缺陷设计测试，四次首测都失败，三次经过修改和复验正确交付。另一次始终同时选中或关闭首尾字节，无法发现字节选通反接。这个差别提示我们，想研究多轮修复，可以保留电路和已验证的缺陷，改变模型需要交付的工程成果。
 
-[跨对象诊断研究](experiments/activity-v1/README.md)把相同问题带到另一组寄存器、AHB 桥和 FIFO 检查器。举例来说，一次写入让三个错误电路都读出了错误值，其中两个却给出完全相同的值。这份测试能发现故障，无法指出是哪一处故障。把这两个目标分开评分，可以分别观察模型的检错和诊断能力。[查看 89 个基础身份的实测地图，其中 72 个有研究记录](experiments/activity-v2/results/tasks.csv)。
+[跨对象诊断研究](experiments/activity-v1/README.md)把相同问题带到另一组寄存器、AHB 桥和 FIFO 检查器。举例来说，一次写入让三个错误电路都读出了错误值，其中两个却给出完全相同的值。这份测试能发现故障，无法指出是哪一处故障。把这两个目标分开评分，可以分别观察模型的检错和诊断能力。[查看 91 个基础身份的实测地图，其中 74 个有研究记录](experiments/activity-v3/results/tasks.csv)。
 
 **换了交付目标，真的多测了一种能力吗？** [批量门禁与目标重叠检查](experiments/activity-v2/README.md)发现，两份限定的 AHB 桥上，只要检出全部缺陷，就一定能区分它们。相同推理用到 FIFO 就会出错。一次满队列交换可能让两个错误检查器同时报错，紧接着复位又会抹去后续差异。新的采样入口保留这类能拉开差别的目标，合并已证实等价的选项。
 
@@ -274,7 +274,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[寄存器构建对照](docs/register-build-cost-v2.md)、[21 份批量准入](docs/banked-crossdomain-production.md)、[AHB 跨实例对照](docs/ahb-cross-instance-build.md)与[四实例准入／消费](docs/ahb-banked-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
-| 319 条研究记录、276 条已审查工具轨迹 | 验证激励的跨缺陷迁移、更多语义组合采样、在线 Collector 与参数训练 |
+| 340 条研究记录、296 条公开可复核工具轨迹 | 验证激励的跨缺陷迁移、更多语义组合采样、在线 Collector 与参数训练 |
 
 目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖五个生成域。恢复单目标 AHB 的新入口已完成工业对照与工具链检查，尚待真实模型校准和配套导出。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。寄存器重新准入后的单条试次首编辑通过，随后两条历史 AHB 修复均失败；这些不同条件不能合并解释为能力升降。[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
 

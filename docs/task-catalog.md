@@ -4,14 +4,14 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
-| 22 个诊断条件与一个 UART 接收覆盖任务 | [活动及准入清单](../experiments/activity-v2/results/activities.csv) | `python3 -m scripts.activity_pool_v2 --compact` |
+| 42 个诊断条件、两种 FIFO 派生起点、UART 接收覆盖和六种断言条件 | [活动及准入清单](../experiments/activity-v3/results/activities.csv) | `python3 -m scripts.activity_pool_v3 --compact` |
 | 原始单笔、路由、队列、解耦桥（4 个） | 根 [Registry](../tasks/registry.json) | `python3 scripts/tasks.py list`，下文给出生命周期命令 |
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |
 | UART／I²C／RFFE／SWD、测试生成、参考修复、Checker、综合修复与结构优化（24 个） | [追加 Registry（含原目录）](../tasks/artifact-registry-v4.json) | `python3 -m environment.artifact_task.cli_v4 list`；[逐任务说明与命令](tasks/README.md) |
 
-这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v2/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v2/results/inventory.json)，它不是任务准入证书。
+这些入口复用控制与审计方法，但没有合并成同一个 CLI。根 `scripts/tasks.py list` 只列四个原始任务，不能用它的输出作为项目任务总数。[逐任务库存](../experiments/activity-v3/results/tasks.csv)列出累计实测与新版生成池状态。历史任务另查原入口。完整研究记录与已审查轨迹的分母见[当前交换库存](../experiments/activity-v3/results/inventory.json)，它不是任务准入证书。
 
-**按工程交付选择。** 当前 89 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，72 个有研究记录。另有 22 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [11 个对象](../experiments/activity-v2/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。合并已证明等价的两对目标后，连同 UART 共 21 个采样选项。实际运行另需匹配私有材料与配置。
+**按工程交付选择。** 当前 91 个基础身份包括历史 35 个、生成 RTL 池 53 个和一个[主动 UART 接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，以及两个串行接收边界对象。74 个有研究记录。另有 42 个诊断条件复用已有对象，交付 `tests.json`。[首批六个](../experiments/activity-v1/D-plan.json)覆盖四个对象。加入新条件后共覆盖 [21 个对象](../experiments/activity-v3/README.md)。查询时可按领域、对象、目标、缺陷和验证方式过滤。加上两个 FIFO 起点、UART 接收覆盖和六个断言条件，51 个入口合并六对等价目标后有 45 个采样选项。实际运行另需匹配私有材料与配置。
 
 11 份历史 X2P [冻结材料](../experiments/activity-v1/legacy.json)已通过[原生交付检查](../experiments/activity-v2/legacy.json)。当前入口仍缺功能复验，不授予模型运行资格。
 
