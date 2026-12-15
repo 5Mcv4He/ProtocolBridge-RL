@@ -3,8 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
-from scripts.activity_profiles_v4 import _resolve, catalog
-from scripts.activity_profiles_v4 import review
+from scripts.timing_conditions_v4 import _resolve, catalog
+from scripts.timing_conditions_v4 import review
 from scripts.bridge_site_exchange_v1 import export
 from scripts.native_exchange_nested_v1 import export as nested_export
 from research.trajectory_uses import load_training
@@ -19,7 +19,7 @@ def audit(private, output, groups):
     qualified = list(catalog())
     verified = []
     for group in groups:
-        require(group in ('L','M','T','B','O','P','V'), 'Unknown cohort')
+        require(group in ('L','M','T','B','O','P','V','I','J','D'), 'Unknown cohort')
         phase = HOME/group
         design = read(HOME/(group+'-plan.json'))
         public = read(phase/'results.json')

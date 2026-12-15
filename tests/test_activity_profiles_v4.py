@@ -45,3 +45,12 @@ class ProfileBoundaries(unittest.TestCase):
                 self.assertEqual(profile.parse(raw),raw)
                 with self.assertRaises(ValueError):
                     profile.parse(raw+b' initial $finish;')
+
+    def test_only_last_lf(self):
+        from research import site_newline_v4 as ending
+        for label,raw,entry in ending.inputs():
+            key = entry['key']
+            self.assertTrue(ending.accepts(key,raw))
+            self.assertTrue(ending.accepts(key,raw+b'\n'))
+            for different in [b' '+raw,raw+b'\n\n',raw+b' // comment',raw[:-1]]:
+                self.assertFalse(ending.accepts(key,different))

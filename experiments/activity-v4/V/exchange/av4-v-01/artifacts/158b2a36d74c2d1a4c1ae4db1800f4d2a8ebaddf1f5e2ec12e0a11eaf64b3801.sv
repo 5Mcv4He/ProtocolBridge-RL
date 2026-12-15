@@ -1,0 +1,2 @@
+assign slot = ;
+assign alarm = ;
