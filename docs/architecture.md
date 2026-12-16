@@ -48,7 +48,7 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 
 [验证活动入口](../scripts/activity_pool_v5.py)独立于原 RTL 任务池。[一次查询多个筛选条件](../scripts/activity_selection_v5.py)只共享本次枚举结果。[启动前检查](../scripts/activity_preflight_v5.py)对新增入口重验起点和运行材料，拒绝错误文件及错误配置。它按来源凭据选择适配器，提交后用原生记录和独立仿真或时序测量证据重放。共享编译仅用于固定门禁，每次模型评分仍有独立作业。两个目标若对所有合法输入判定相同，采样时可合并，原任务身份和记录保持独立。见[实际对照](../experiments/activity-v2/README.md)。
 
-同一份原始提交可另作受限修复起点。[访问结束修复](../research/bridge_patch.py)先核对历史文件、规格与失败见证，再限制可编译改动。公开测试核对引脚，终局及保留对通过引脚检查的文件分别重建 VIP 套件。[材料重建与审计](../research/bridge_patch_review.py)可独立执行。此路径只适用于已经穷举的局部改动。
+同一份原始提交可另作受限修复起点。[访问结束修复](../research/bridge_patch.py)先核对历史文件、规格与失败见证，再限制可编译改动。公开测试核对引脚，终局及保留对通过引脚检查的文件分别重建 VIP 套件。[材料重建与审计](../research/bridge_patch_review.py)可独立执行。[两次真实求解](../experiments/cross-model-v1/README.md#响应被阻塞时什么代码可以交给模型修复)各自绑定新的引脚观测。此路径只适用于已经穷举的局部改动。
 
 [修复视图](repair-material-consumption.md)作为起点适配层，在已准入寄存器契约上选择具有实际错误见证的 RTL。它不改变验证后端或任务池功能契约；新运行资格另行核对 Spec／源码送达、编辑反馈身份及提交停止。机制验收记录与真实模型轨迹分开维护。[历史 AHB 修复视图](historical-repair-production.md)复用相同分工，从已审查公开失败生成原字节起点；其独立运行资格不继承寄存器 profile，也不改变 AHB 功能评分。[真实修复批处理与 v17](history-repair-calibration.md)已完成两条模型记录，导出同时绑定基础契约和修复起点；实际结果不继承旧奖励。
 

@@ -6,7 +6,7 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 
 ## 配对实验怎样读
 
-[主队列前五十个位置](paired-study/inventory-0050.json)包含二十五对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0050.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
+[主队列前六十二个位置](paired-study/inventory-0062.json)包含三十一对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0062.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
 | 工程要求 | DeepSeek Flash | Qwen4-Max |
 | --- | --- | --- |
@@ -28,13 +28,19 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 非页对齐路由上，Qwen 前两版因信号存在多个驱动而编译失败。第三版直接提交，终局通过。这可以作为正确交付候选，但缺少公开复验。整字桥上，DeepSeek 首版也未编译成功。原审计器要求检查不存在的仿真器版本，重放因而中断。[修正后的审计](../../research/cross_model_compile_review.py)核对候选诊断、实际编译器版本及材料包。[恢复记录](paired-study/compile-review.json)保留原有编译失败与后续功能失败。Qwen 的公开测试确实执行，但下一次请求遇到限流，不能确认模型收到了反馈。
 
-[早期库存](inventory.json)加上 Qwen 先导和 50 次正式启动，合计 457 条研究记录、409 条公开完整轨迹。主队列有 29 次成功、16 次失败、4 次中断和 1 次未提交。20 对具有两侧二值结果，12 对同成，4 对同败，3 对仅 Qwen 通过，1 对仅 DeepSeek 通过。把同一基础对象内的差值先平均，再对 18 个对象等权，DeepSeek 减 Qwen 为 −8.3 个百分点。逐个移去一个对象重算，结果从 −14.7 到 −2.9 个百分点。这是对样本构成的敏感性检查。每个条件只有一对，不能推断稳定能力差异。
+[早期库存](inventory.json)加上 Qwen 先导和 62 次正式启动，合计 469 条研究记录、421 条公开完整轨迹。主队列有 40 次成功、17 次失败、4 次中断和 1 次未提交。26 对具有两侧二值结果，17 对同成，4 对同败，4 对仅 Qwen 通过，1 对仅 DeepSeek 通过。把同一基础对象内的差值先平均，再对 21 个对象等权，DeepSeek 减 Qwen 为 −7.9 个百分点。逐个移去一个对象重算，结果从 −13.3 到 −3.3 个百分点。这是对样本构成的敏感性检查。每个条件只有一对，不能推断稳定能力差异。
 
-[执行账目](paired-study/work-0050.json)分开统计公开、终局和保留运行。主队列报告 1,456,864 Token，按未折扣单价估计 8.341094 元，实际账单未知。限流请求的预留不计入报告用量。182 次编译和 471 次仿真中分别有 167 次和 172 次可直接取得工具计时。198 次评分调用耗时约 6,499 秒，包含准备、传输和工具等待。
+[执行账目](paired-study/work-0062.json)分开统计公开、终局和保留运行。主队列报告 1,578,502 Token，按未折扣单价估计 9.139770 元，实际账单未知。限流请求的预留不计入报告用量。232 次编译和 565 次仿真中分别有 215 次和 220 次可直接取得工具计时。受限桥修复按实际场景退出记录计次。247 次评分调用耗时约 7,220 秒，包含准备、传输和工具等待。
 
-[交付与成本分解](paired-study/yield-0050.json)保留每次求解，另按最终文件去重。29 次正确交付对应 26 份不同文件。24 次在最后一次编辑后通过公开复验，5 次提交了从未公开测试的版本。两条完整修复链中有一条先通过再回归。含中断和失败的已知消耗，每次正确交付平均约用 5.0 万报告 Token 和 224 秒评分时间。任务构成变化会改变这个平均数。
+[交付与成本分解](paired-study/yield-0062.json)保留每次求解，另按最终文件去重。40 次正确交付对应 36 份不同文件。34 次在最后一次编辑后通过公开复验，6 次提交了从未公开测试的版本。六条完整修复链中有一条先通过再回归。含中断和失败的已知消耗，每次正确交付平均约用 3.95 万报告 Token 和 181 秒评分时间。任务构成变化会改变这个平均数。
 
-[独立评估](paired-study/evaluation/comparison-0050.json)只比较绑定同一终稿的两份回执。单独统计明确测试额外故障的 11 份诊断提交。六份同时达到原目标并检出额外故障，三份未达到原目标但检出了额外故障，一份只达到了原目标，一份两项都失败。其余任务按各自的保留判据复核。保留结果不参与训练筛选、选题和原奖励计算。
+[独立评估](paired-study/evaluation/comparison-0062.json)只比较绑定同一终稿的两份回执。单独统计明确测试额外故障的 19 份诊断提交。十三份同时达到原目标并检出额外故障，三份未达到原目标但检出了额外故障，两份只达到了原目标，一份两项都失败。其余任务按各自的保留判据复核。保留结果不参与训练筛选、选题和原奖励计算。
+
+### 改了输入，能多检出一种错误吗
+
+以深度 5 FIFO 的身份检查为例。13 行事件的操作顺序已固定，只能修改一处身份。[穷举检查](paired-study/id-search.json)覆盖 6,631 份允许的文件。六个实现逐拍比较，共核对 517,218 个输出。八种不同输出轨迹中，只有两份输入完成全部检错。Qwen 改动最后一行并通过。DeepSeek 连续修改同一行的退休身份，最后三个数值产生完全相同的输出。最后一个数值只经过终局评分。
+
+[跨对象重放](paired-study/search-0062.json)只使用公开测试和已提交终稿。22 次诊断求解的 62 次公开测试中，9 次输入无效，22 次是各自第一次有效测试。后续 31 次中，1 次换了文件却重复了输出，16 次输出变化但区分出的实现对集合已经出现过，14 次得到了不同的集合。新集合也可能漏掉原先能区分的故障。两条复核命令加上 `--simulate` 可用 Icarus 复跑，结果仅用于离线归因。
 
 ### 为什么两个请求都无法结束
 
@@ -59,7 +65,7 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 [逐行替换选通](paired-study/strobe-sensitivity.json)保留地址、数据、行序和其他选通。Qwen 终稿的 45 种单行变化中，仅第一行改为 4、5、7、12 或 14 可以修复。DeepSeek 终稿的 120 种变化里，16 种会破坏隔离，集中在第二行和第八行。包括原稿在内的 167 次本地仿真都核对了六份 RTL 的实际读回。这些变化说明了输入敏感性，不能据此推断模型的思考过程。
 
 ```bash
-python3 -m research.cross_model_transfer 50
+python3 -m research.cross_model_transfer 62
 python3 -m research.cross_model_fifo_edit
 python3 -m research.cross_model_mask --simulate
 ```
@@ -101,7 +107,7 @@ python3 -m research.cross_model_read_credit --simulate
 | [追加激励](paired-study/derived/append-scope.json) | 4 | 4 / 0 / 0 | 45,928 | [Qwen](paired-study/derived/training/qwen-extend-bb1fa6e29187.json)两次失败后公开通过并提交。[DeepSeek](paired-study/derived/training/deepseek-extend-3c876bb42e86.json)一次终稿未经公开复测 |
 | [检查器修复](paired-study/derived/phase-scope.json) | 6 | 0 / 2 / 4 | 227,475 | 两次未提交、一次无效交付、一次在下一请求发出前因预算预留不足中断 |
 
-[首批十次探索](paired-study/derived/inventory.json)增加九条完整轨迹。[六次验证工程求解](paired-study/validation/results-06.json)和[十次受限激励修复](paired-study/continuation/scope.json)另行冻结。连同主队列和早期库存，[用途和来源索引](paired-study/cohorts-0050-10.json)合计 483 条研究记录、434 条可复核轨迹。父任务、同一错误实现和派生输入应留在同一数据分组。不同任务的预算和判据不同，不能用这些结果比较交付形式的普遍优劣。
+[首批十次探索](paired-study/derived/inventory.json)增加九条完整轨迹。[六次验证工程求解](paired-study/validation/results-06.json)和[十次受限激励修复](paired-study/continuation/scope.json)另行冻结。再加入[四次前缀修复与两次桥修复](paired-study/recovery/scope.json)，连同主队列和早期库存，[用途和来源索引](paired-study/recovery/summary-0062-06.json)合计 501 条研究记录、452 条可复核轨迹。父任务、同一错误实现和派生输入应留在同一数据分组。不同任务的预算和判据不同，不能用这些结果比较交付形式的普遍优劣。
 
 **能否从已有失败继续修复？** 选两个只能删行的 APB 起点和三个只能改少量单元格的 FIFO 起点。两组[寄存器](paired-study/continuation/trim-gate/controls.json)与[队列](paired-study/continuation/fifo-gate/controls.json)门禁各运行 12 次独立 VCS 编译和仿真，共核对 1,308 项观察。另有 16 次越界对照在仿真前拒绝。每份输入分别进行公开和终局对照。
 
@@ -115,7 +121,7 @@ python3 -m research.cross_model_read_credit --simulate
 
 [反例生成器](../../research/cross_model_witness.py)将这两个失败合为一个复现任务。给出有缺陷的规则表，要求交付 `witness.json`，用相同前缀和两个不同末拍分别证明误报和漏报。[控制结果](paired-study/witness-controls.json)显示最短前缀为一拍，有 32 组最短答案。逐条解释规则与编译后的表独立核对。第二份表仅验证等价行为，未测试跨缺陷泛化。两次真实提交均失败。
 
-[逐次编辑重放](paired-study/prefix-repair.json)显示，两侧七份输入都在末拍之前就被契约或监视器拒绝。DeepSeek 的第一拍已有请求却未就绪。Qwen 的前两次编辑进入建立阶段，监视器已拒绝第二拍。由两份失败终稿派生[前缀修复](../../research/cross_model_prefix_repair.py)，允许保留一拍，再对这拍和两个末拍共 18 位做有限修改。分别至少要改 3 位和 5 位。每份起点的 32 个最短解只有一个达到最低修改数。这里的 396 次检查涵盖三种评分角色，尚未对这两个新起点调用模型。
+[逐次编辑重放](paired-study/prefix-repair.json)显示，两侧七份输入都在末拍之前就被契约或监视器拒绝。DeepSeek 的第一拍已有请求却未就绪。Qwen 的前两次编辑进入建立阶段，监视器已拒绝第二拍。由两份失败终稿派生[前缀修复](../../research/cross_model_prefix_repair.py)，允许保留一拍，再对这拍和两个末拍共 18 位做有限修改。分别至少要改 3 位和 5 位。每份起点的 32 个最短解只有一个达到最低修改数。这里的 396 次检查涵盖三种评分角色，之后两个模型各自从两个起点求解。[四次提交](paired-study/recovery/summary-0062-06.json)全部检出不足，共消耗 56,875 个报告 Token。最短解存在仍不足以让模型找到合法前缀。
 
 [反馈复查](paired-study/phase-feedback.json)只重建首个可解释公开失败之后的下一次请求，去掉新增字段后须还原原请求摘要。五条完整轨迹中四条可显示首处信号差异，一条只有无效交付。这些信息从未发给原模型。用 `python3 -m research.cross_model_witness "$NEW_DIR" --materials` 可在新目录生成可见文件。
 
@@ -186,12 +192,15 @@ python3 -m research.cross_model_word_session "$NEW_DIR/session.json"
 以下命令只复核封存数据。最后一项重算定向路径的增量。给 ready 和 word_phase 两个模块分别加 `--simulate`，可用 Icarus Verilog 13 重新执行本地探针。重新运行商业工具需另有合格环境。
 
 ```sh
-python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 50
+python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 62
 python3 -m research.cross_model_followup experiments/cross-model-v1/paired-study/derived
-python3 -m research.cross_model_lineage 50
-python3 -m research.cross_model_resource_rows 50
-python3 -m research.cross_model_yield 50
-python3 -m research.cross_model_cohorts 50 10
+python3 -m research.cross_model_lineage 62
+python3 -m research.cross_model_resource_rows 62
+python3 -m research.cross_model_yield 62
+python3 -m research.cross_model_cohorts 62 10
+python3 -m research.cross_model_recovery_report 62 6
+python3 -m research.cross_model_id_space
+python3 -m research.cross_model_search 62
 python3 -m research.cross_model_repair_review
 python3 -m research.cross_model_prefix_repair
 python3 -m research.cross_model_ready
@@ -293,7 +302,9 @@ AXI4-Lite 的地址和数据可以分开到达。[单笔桥原规格](../../task
 
 [全部 16 种组合](access-repair.json)有 5 种产生非法阶段、4 种在完成前丢失访问、4 种违反访问稳定性、2 种产生额外访问。余下一种通过引脚检查。另用脚本读取规格与源文件，依次观察原始错误、越界改动被拒、修复公开通过，再提交同一文件。终局与保留各自重新构建，场景清单摘要不同，各完成 22 个场景、2,842 笔检查、26 笔取消和 576 项交叉覆盖。保留运行仍是同一契约，不能用来证明已迁移到不同协议。
 
-这组检查共 22 次构建。编译和仿真区间分别合计 184.76 和 286.20 秒，完整套件的区间含传输。本项验证了受限交付与检查机制，未由模型求解，未加入冻结的 148 个主条件。原提交的奖励仍是 0。下列命令从公开历史材料重建两个可见文件，并独立检查公开证据。将 `NEW_VIEW` 设为新目录。可信侧可调用 [recheck](../../research/bridge_patch_review.py) 核验原始日志和逐次交互。
+这组检查共 22 次构建。编译和仿真区间分别合计 184.76 和 286.20 秒，完整套件的区间含传输。本项未加入冻结的 148 个主条件。原提交的奖励仍是 0。[两次真实修复](paired-study/recovery/summary-0062-06.json)中，两个模型都在公开测试中遇到过早撤销访问。DeepSeek 有一次越界改动被拒，最后修改未经复验，终局违反访问稳定性，共报告 65,785 Token。Qwen 再改后公开复验，并提交同一文件。[独立终局](paired-study/recovery/activity/qwen-recover-2/terminal.json)通过全部 22 个场景，共报告 33,153 Token。这说明该起点能够产生可复验的修复过程。各一次求解不足以比较模型的稳定表现。
+
+下列命令从公开历史材料重建两个可见文件，并独立检查公开证据。将 `NEW_VIEW` 设为新目录。可信侧可调用 [recheck](../../research/bridge_patch_review.py) 核验原始日志和逐次交互。
 
 ```sh
 python3 -m research.bridge_patch_review --material "$NEW_VIEW"

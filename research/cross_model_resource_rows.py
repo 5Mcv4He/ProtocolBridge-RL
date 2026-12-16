@@ -23,6 +23,25 @@ def measure(result,folder):
             require(child.get('compile_exit')==control['compile_exit'],'Control compile mismatch')
             totals.update(measure(child,path.parent))
         return dict(totals)
+    if result.get('schema')=='bridge-site-v1' and 'handoff' in result:
+        # One short pin job can trigger a separate full campaign. Its timers
+        # include transfers and must not be attributed to any one subprocess.
+        pins=result['handoff']
+        require(pins['source']==result['source_sha256'] and pins['role']==result['evaluation_role']
+                and pins['compile_exit']==pins['simulation_exit']==0,'Different pin job')
+        totals=Counter(measure(pins,folder/'pins'))
+        if 'campaign' in result:
+            full=result['campaign']
+            work=folder/'grade'
+            evidence=read(work/'result.json')
+            require(sha(work/'result.json')==full['result'] and full['source']==evidence['source_sha256']==pins['source']
+                    and full['suite']==sha(work/'cases.json') and len(evidence['cases'])==full['cases']
+                    and evidence['compile_exit']==0 and not evidence.get('compile_reused')
+                    and all(row['simulation_exit']==0 for row in evidence['cases']),'Changed full campaign')
+            totals.update(compile=1,simulation=len(evidence['cases']))
+        require(totals['compile']==result['compile_calls'] and totals['simulation']==result['simulation_calls'],
+                'Unmatched work counters')
+        return dict(totals)
     tools=grade_cost(result)
     if 'cases' in result:
         # A reused or unavailable build has no compile exit. Each executed case
@@ -43,6 +62,7 @@ def export(home,n):
     main=verify(ROOT,n)
     adaptive=read(ROOT/'derived/inventory.json')
     records=[]
+    version=1
     for group,items in [('primary',main['results'].values()),('read-phase',adaptive['results'])]:
         for item in items:
             trial=item['trial']
@@ -68,6 +88,8 @@ def export(home,n):
                 folder=root/name if role=='heldout' else root/'session'/name
                 path=folder/'result.json' if role=='public' else root/(name+'.json')
                 value=read(path)
+                if value.get('schema')=='bridge-site-v1':
+                    version=2
                 sec=read(timer)['seconds']
                 require(read(timer)['role']==role and type(sec) in (float,int) and math.isfinite(sec)
                         and sec>=0 and files[str(path.relative_to(root))]==sha(path)
@@ -75,7 +97,7 @@ def export(home,n):
                 rows[name]=dict(grade_seconds=sec,source=sha(path),timer=sha(timer),**measure(value,folder))
             records.append(dict(trial=trial,branch=item.get('branch','primary'),provider=item['provider'],
                                 grades=rows))
-    return dict(schema='role-work-v1',prefix=sha(ROOT/f'inventory-{n:04d}.json'),
+    return dict(schema=f'role-work-v{version}',prefix=sha(ROOT/f'inventory-{n:04d}.json'),
                 derived=sha(ROOT/'derived/inventory.json'),rows=records)
 
 

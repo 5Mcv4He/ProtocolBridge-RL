@@ -44,7 +44,7 @@ def cost_anchor(extra):
         return {}
     anchors={'additional_receipts':digest(c.evidence_files(extra))}
     supplemental_files={}
-    for name in ('validation','continuation'):
+    for name in ('validation','continuation','recovery'):
         trial_root=extra.parent/name
         if trial_root.exists():
             supplemental_files[name]=digest(c.evidence_files(trial_root))
@@ -59,7 +59,7 @@ def cost_anchor(extra):
 def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     cfg=read(policy)
     sibling=root.parent/'read-phase'
-    if any((root.parent/name).exists() for name in ('read-phase','validation','continuation')):
+    if any((root.parent/name).exists() for name in ('read-phase','validation','continuation','recovery')):
         require(extra is not None and extra.resolve()==sibling.resolve(),'Missing supplemental accounting')
     h=sha(policy)
     pin=sha(amendment)
@@ -84,7 +84,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
                     ==freeze['additional_receipts'],'Changed secondary charges')
             for name in freeze.get('supplemental_files',{}):
-                require(name in ('validation','continuation'),'Unknown branch')
+                require(name in ('validation','continuation','recovery'),'Unknown branch')
                 branch=extra.parent/name
                 plan=read(branch/'plan.json')
                 require(plan['policy']==h,'Different branch policy')
