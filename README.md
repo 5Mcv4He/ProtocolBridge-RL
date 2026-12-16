@@ -13,9 +13,9 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 新准入任务池 | 53 份来源匹配，在具备完整证据的 [v13 入口](experiments/semantic-calibration-v1/ahb.md)全部开放。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
 | 验证工程活动 | [77 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、十一个序列派生起点、串行接收覆盖与[换向断言](experiments/activity-v4/README.md#总线已经交还了吗)、读回检查、十一座桥的受限修复及板级时序约束补全与修复 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
-| 数据交付 | 553 条研究记录、504 条公开可复核工具轨迹。研究总数含七条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)已核对本地材料。[主队列前 102 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
+| 数据交付 | 631 条研究记录、581 条公开可复核工具轨迹。研究总数含八条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)已核对本地材料。[主队列前 180 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/cross-model-v1/paired-study/sweeps-0102.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/cross-model-v1/paired-study/sweeps-0180.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 历史试次中的[同步复位评分误拒绝](docs/material-calibration-quality.md)保留原始零奖励；此前[四条真实求解与端口声明质量挑战](docs/banked-task-calibration.md)又发现等价写法被提前拒绝，按计划停止后续两条采样。轨迹审计通过不等于奖励依据可靠，质量复审可以暂停已经取得历史准入的任务。
 
@@ -277,7 +277,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
 | 分层准入、可恢复批次；[寄存器构建对照](docs/register-build-cost-v2.md)、[21 份批量准入](docs/banked-crossdomain-production.md)、[AHB 跨实例对照](docs/ahb-cross-instance-build.md)与[四实例准入／消费](docs/ahb-banked-production.md) | 跨批次编译复用、更广域生产与仿真成本优化 |
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
-| 553 条研究记录、504 条公开可复核工具轨迹 | 验证激励的跨缺陷迁移、更多语义组合采样、在线 Collector 与参数训练 |
+| 631 条研究记录、581 条公开可复核工具轨迹 | 验证激励的跨缺陷迁移、更多语义组合采样、在线 Collector 与参数训练 |
 
 目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖五个生成域。恢复单目标 AHB 的新入口已完成工业对照与工具链检查，尚待真实模型校准和配套导出。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。寄存器重新准入后的单条试次首编辑通过，随后两条历史 AHB 修复均失败；这些不同条件不能合并解释为能力升降。[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
 

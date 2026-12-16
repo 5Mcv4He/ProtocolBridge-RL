@@ -19,7 +19,7 @@ def replay(task, files, provider, send, grade, trace):
         require(s.trace==trace and not s.submitted and trace and trace[-1]['executed']
                 and trace[-1]['action']['tool']=='test' and not trace[-1]['observation_delivered']
                 and trace[-1]['observation']['status']=='ENV_ERROR'
-                and trace[-1]['observation']['category'] in ('infrastructure_timeout','infrastructure_error')
+                and trace[-1]['observation']['category'] in ('infrastructure_timeout','infrastructure_error','test_timeout')
                 and sha(s.work/s.filename)==trace[-1]['observation']['source_sha256'],
                 'Not a public grader interruption')
         return sha(s.work/s.filename)
@@ -58,7 +58,7 @@ def audit(d,slot,row,policy,bundle,checked,rate_log=None):
     def grade(file,dest,role):
         require(role=='public','Unexpected terminal grade')
         path=d/'session'/dest.name
-        raw=(timeout_receipt(path,grader,role) if trace[-1]['observation']['category']=='infrastructure_timeout'
+        raw=(timeout_receipt(path,grader,role) if trace[-1]['observation']['category'] in ('infrastructure_timeout','test_timeout')
              and dest.name=='public-%02d'%trace[-1]['action_index']
              else verify(grader,path,role,sha(file)))
         require(raw['source_sha256']==sha(file),'Candidate mismatch')
@@ -97,7 +97,7 @@ def timeout_receipt(folder, backend, role):
     """Same provenance as task_pool_v13, exclusively for the grader's exit 2 path."""
     from environment.task_pool_v13 import (consumer, archive_check, MODULE, EXECUTION_FILES,
                                           EXTRA, audit as check_grade, toolchain)
-    require(role=='public','Only public timeouts')
+    require(role in ('public','terminal','heldout'), 'Unknown timeout role')
     backend.check()
     evidence = folder/'evidence'
     source = sha(folder/'candidate.sv')
@@ -124,9 +124,27 @@ def timeout_receipt(folder, backend, role):
     replay = dict(raw,package_manifest_sha256=backend.manifest_sha256,
                   input_sha256=backend.input_sha256[role],evidence_sha256=sha(folder/'evidence.tgz'),
                   audit=checked)
-    if replay != read(folder/'result.json') or raw['inputs']['environment_entry'] != backend.cfg['environment_entry_sha256']:
+    if replay.get('evaluation_role')!=role or replay != read(folder/'result.json') or raw['inputs']['environment_entry'] != backend.cfg['environment_entry_sha256']:
         raise ValueError('Adapter differs from independent grade')
-    require(replay['category']=='infrastructure_timeout' and replay['reward'] is None
-            and replay['compile']['exit_code']==0 and replay['runs'][-1]['execution']['exit_code']==124,
-            'Unconfirmed timeout')
+    confirm_timeout(replay, evidence/'grade')
     return replay
+
+
+def confirm_timeout(replay, folder):
+    """Separate OS timeout from an in-simulation watchdog after the full grade audit."""
+    import re
+    require(replay['reward'] is None and replay['verification_complete'] is False
+            and replay['compile']['exit_code']==0 and replay['runs'], 'Not an incomplete simulation')
+    last = replay['runs'][-1]
+    if replay['category']=='infrastructure_timeout':
+        require(last['execution']['exit_code']==124, 'Unconfirmed timeout')
+        return
+    require(replay['category']=='test_timeout' and last['execution']['exit_code']==0
+            and last['verdict']==dict(reward=None, category='test_timeout', verification_complete=False)
+            and all(r['verdict']['reward']==1 for r in replay['runs'][:-1])
+            and re.fullmatch(r'sim-reset-[0-9]+-pipeline-[01]', last['label']), 'Unconfirmed watchdog')
+    log = folder/(last['label']+'.log')
+    text = log.read_text(errors='replace')
+    require(sha(log)==last['execution']['log_sha256']
+            and len(re.findall(r'^PB_A2P_TIMEOUT accepted=[0-9]+ completed=[0-9]+$',text,re.M))==1
+            and not re.search(r'^PB_A2P_DONE|^PB_INFRA',text,re.M), 'Ambiguous watchdog evidence')

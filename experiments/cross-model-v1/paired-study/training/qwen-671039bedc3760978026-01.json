@@ -1,0 +1,379 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-671039bedc3760978026-01",
+  "task": {
+    "task_id": "uart_tx_8e1_v1",
+    "deliverable": "uart_tx.sv",
+    "profile": "finite"
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 4,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "4809e5347a877dbe44daffbecf21b0014b81990eeda767e925ac1e6affeab2e2",
+  "seal": null,
+  "initial": {
+    "spec.md": "# 修复有限 UART 发送器（8E1）\n\nUART 将一个并行字节变为串行比特流。本任务只实现发送方向：准确保存接受的字节，以固定速率输出完整帧，再恢复接收下一字节的能力。没有接收器、寄存器总线、可编程波特率或硬件流控。\n\n## 引脚与逐周期行为\n\n模块名 `uart_tx`，端口顺序和名称为 `clk,rst_n,valid,data,ready,tx`。前四项为输入，其中 data 为 8 位无符号数，其余为 1 位；ready 和 tx 为 1 位输出。无参数。单时钟，上升沿更新，低有效同步复位。复位在本契约中只要求在空闲时发生；事务中复位不在此版本范围。\n\n复位生效后 ready=1、tx=1。非复位上升沿之前 valid 与 ready 同为 1 时，接受一次 data。该上升沿之后立即开始起始位：tx=0，ready=0。每个串行位恰好保持 16 个 clk 周期。起始位后依次发送 data[0] 到 data[7]，即最低位先发送。随后发送一位偶校验位：其值是这八个数据位的异或，使数据与校验合计的 1 数为偶数；最后发送一位值为 1 的停止位。完整帧共 11 位、176 个周期。\n\n最后一个停止位保持完 16 周期后的上升沿，恢复 ready=1、tx=1。占用期间 ready 必须一直为 0；valid、data 可任意变化但不得改变正在发送的帧，也不得排队。下一次接受只能发生在 ready 已为 1 的上升沿。不能在最后停止位结束沿提前接受尚未握手的数据。\n\n例如字节 0x01 的数据部分依次是 1,0,0,0,0,0,0,0；停止位为 1。tx 在时钟沿之间保持不变，空闲保持 1。没有吞吐率优化目标，不能增加或缩短位时间。\n\n## 交付与判定\n\n只修改 `uart_tx.sv`，交付一个自包含可综合模块，保持端口定义。禁止宏、include、外部模块、层次引用、系统任务、initial、延迟控制及文件访问。\n\n可信侧用 UART VIP 的接收 Monitor 解码字节，并用独立时钟周期模型核对起始位、位顺序、位宽、校验位、停止位、ready 和输入锁存。必须有完整有效活动与准确完成数量；零 UVM 错误本身不足以通过。公开检查、终局与独立评估使用分别固定的字节顺序，均在上述合法范围内。公开反馈不提供参考实现。\n\n实际功能错误与有效候选的编译错误为 Reward=0；完整验证通过为 1；无效提交、工具故障或不完整验证为 null，并分别归因。任务准入及模型校准状态以外部冻结证据为准。有限检查不等于任意实现的形式正确性证明。\n",
+    "uart_tx.sv": "module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,\n               output logic ready,tx);\n  logic [10:0] frame;\n  logic [3:0] remaining,tick;\n  assign ready=(remaining==0);\n  assign tx=ready ? 1'b1 : frame[0];\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin frame<='1; remaining<=0; tick<=0; end\n    else if (ready) begin\n      if (valid) begin frame<={1'b1,~^data,data,1'b0};remaining<=11;tick<=0;end\n    end else if (tick==15) begin\n      frame<={1'b1,frame[10:1]};remaining<=remaining-1'b1;tick<=0;\n    end else tick<=tick+1'b1;\n  end\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "c1d7de90e447c3ae98abdc51162198e7729a9c11fefd2b63b7f0d67a005a0730",
+      "started": 1797398362.743938,
+      "seconds": 1.4608259201049805,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797398363,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_18c91e00a3bc416f8b04202b",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_810233b6c0ca41ef87d6b9c5",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"uart_tx.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 569,
+          "total_tokens": 620,
+          "completion_tokens": 51,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 569
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "13fb8d8a2e89d7952cdfc5eb0b319ee3d3299be4bc1d7a55e5518ee232f02be4"
+      }
+    },
+    {
+      "request": "e5a989acb0ff4607535cea03ac36f5456bf9bcb325c4f604069a081aea91ac69",
+      "started": 1797398364.4098592,
+      "seconds": 2.2975406646728516,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797398364,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_3f0ac316daa34cd1a1db254f",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1526,
+          "total_tokens": 1539,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 1526
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "c00256690a0f6256252dfde321b927445ab8be036ad687d55842f16beebb059d"
+      }
+    },
+    {
+      "request": "7cccd258e156cfcba2e89eec15d1c7b040ec33d3e673ead40fd454970c8e8a79",
+      "started": 1797398389.997822,
+      "seconds": 3.479379892349243,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797398390,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_dda888a78dd14b3fa73dc071",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"uart_tx.sv\", \"content\": \"module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,\\n               output logic ready,tx);\\n  // frame[0]=start, frame[8:1]=data LSB-first, frame[9]=even parity, frame[10]=stop\\n  logic [10:0] frame;\\n  logic [3:0] remaining,tick;\\n  assign ready=(remaining==0);\\n  assign tx=ready ? 1'b1 : frame[0];\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin frame<='1; remaining<=0; tick<=0; end\\n    else if (ready) begin\\n      if (valid) begin frame<={1'b1,^data,data,1'b0};remaining<=11;tick<=0;end\\n    end else if (tick==15) begin\\n      frame<={1'b1,frame[10:1]};remaining<=remaining-1'b1;tick<=0;\\n    end else tick<=tick+1'b1;\\n  end\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1628,
+          "total_tokens": 1906,
+          "completion_tokens": 278,
+          "prompt_tokens_details": {
+            "cached_tokens": 1280,
+            "text_tokens": 1628
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "e7745ad2d0ad61162119fceb3c6e9cb78eada0a5d430f2d8f503824967c3a82a"
+      }
+    },
+    {
+      "request": "d246fd98892902cd825a007020dc551126376dc2300f325ebdf839231fef713a",
+      "started": 1797398393.7166789,
+      "seconds": 1.1210711002349854,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797398394,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_c2ca9a3dcde34ccb9d088aae",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1986,
+          "total_tokens": 1999,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 1536,
+            "text_tokens": 1986
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "7c627df375abb7de7f4fef1c8c409d4805b4f7f7334c18041811fae5ee5fa5c9"
+      }
+    },
+    {
+      "request": "a8c24f60f5783aac81e7bbbce6e0c575aa8bdf96b7e9a27c9e723979fa903b70",
+      "started": 1797398420.6526022,
+      "seconds": 1.2618157863616943,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797398421,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_cc9e7f57f7d64079baef1d33",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2088,
+          "total_tokens": 2102,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 1792,
+            "text_tokens": 2088
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "554e98a8b3044285897dc8e306f6599f5ecbe97a2c92ba7bd47557f3ae786af1"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# 修复有限 UART 发送器（8E1）\n\nUART 将一个并行字节变为串行比特流。本任务只实现发送方向：准确保存接受的字节，以固定速率输出完整帧，再恢复接收下一字节的能力。没有接收器、寄存器总线、可编程波特率或硬件流控。\n\n## 引脚与逐周期行为\n\n模块名 `uart_tx`，端口顺序和名称为 `clk,rst_n,valid,data,ready,tx`。前四项为输入，其中 data 为 8 位无符号数，其余为 1 位；ready 和 tx 为 1 位输出。无参数。单时钟，上升沿更新，低有效同步复位。复位在本契约中只要求在空闲时发生；事务中复位不在此版本范围。\n\n复位生效后 ready=1、tx=1。非复位上升沿之前 valid 与 ready 同为 1 时，接受一次 data。该上升沿之后立即开始起始位：tx=0，ready=0。每个串行位恰好保持 16 个 clk 周期。起始位后依次发送 data[0] 到 data[7]，即最低位先发送。随后发送一位偶校验位：其值是这八个数据位的异或，使数据与校验合计的 1 数为偶数；最后发送一位值为 1 的停止位。完整帧共 11 位、176 个周期。\n\n最后一个停止位保持完 16 周期后的上升沿，恢复 ready=1、tx=1。占用期间 ready 必须一直为 0；valid、data 可任意变化但不得改变正在发送的帧，也不得排队。下一次接受只能发生在 ready 已为 1 的上升沿。不能在最后停止位结束沿提前接受尚未握手的数据。\n\n例如字节 0x01 的数据部分依次是 1,0,0,0,0,0,0,0；停止位为 1。tx 在时钟沿之间保持不变，空闲保持 1。没有吞吐率优化目标，不能增加或缩短位时间。\n\n## 交付与判定\n\n只修改 `uart_tx.sv`，交付一个自包含可综合模块，保持端口定义。禁止宏、include、外部模块、层次引用、系统任务、initial、延迟控制及文件访问。\n\n可信侧用 UART VIP 的接收 Monitor 解码字节，并用独立时钟周期模型核对起始位、位顺序、位宽、校验位、停止位、ready 和输入锁存。必须有完整有效活动与准确完成数量；零 UVM 错误本身不足以通过。公开检查、终局与独立评估使用分别固定的字节顺序，均在上述合法范围内。公开反馈不提供参考实现。\n\n实际功能错误与有效候选的编译错误为 Reward=0；完整验证通过为 1；无效提交、工具故障或不完整验证为 null，并分别归因。任务准入及模型校准状态以外部冻结证据为准。有限检查不等于任意实现的形式正确性证明。\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "uart_tx.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "uart_tx.sv",
+        "content": "module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,\n               output logic ready,tx);\n  logic [10:0] frame;\n  logic [3:0] remaining,tick;\n  assign ready=(remaining==0);\n  assign tx=ready ? 1'b1 : frame[0];\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin frame<='1; remaining<=0; tick<=0; end\n    else if (ready) begin\n      if (valid) begin frame<={1'b1,~^data,data,1'b0};remaining<=11;tick<=0;end\n    end else if (tick==15) begin\n      frame<={1'b1,frame[10:1]};remaining<=remaining-1'b1;tick<=0;\n    end else tick<=tick+1'b1;\n  end\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "transition_mismatch",
+        "source_sha256": "02fefb27eff7afddbc2e65b64ccb7c31ef131898576d5741e176287b3e8fde37",
+        "remaining_test_calls": 3
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "edit",
+        "content": "module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,\n               output logic ready,tx);\n  // frame[0]=start, frame[8:1]=data LSB-first, frame[9]=even parity, frame[10]=stop\n  logic [10:0] frame;\n  logic [3:0] remaining,tick;\n  assign ready=(remaining==0);\n  assign tx=ready ? 1'b1 : frame[0];\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin frame<='1; remaining<=0; tick<=0; end\n    else if (ready) begin\n      if (valid) begin frame<={1'b1,^data,data,1'b0};remaining<=11;tick<=0;end\n    end else if (tick==15) begin\n      frame<={1'b1,frame[10:1]};remaining<=remaining-1'b1;tick<=0;\n    end else tick<=tick+1'b1;\n  end\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227",
+        "remaining_test_calls": 2
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 6,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-03": {
+      "source_sha256": "02fefb27eff7afddbc2e65b64ccb7c31ef131898576d5741e176287b3e8fde37",
+      "category": "transition_mismatch",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 0,
+      "simulation_exit": 0,
+      "compile_seconds": 16.0831,
+      "simulation_seconds": 5.7901
+    },
+    "public-05": {
+      "source_sha256": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "compile_exit": 0,
+      "simulation_exit": 0,
+      "compile_seconds": 16.0094,
+      "simulation_seconds": 8.2093
+    }
+  },
+  "terminal": {
+    "source_sha256": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "compile_exit": 0,
+    "simulation_exit": 0,
+    "compile_seconds": 16.2077,
+    "simulation_seconds": 5.8614
+  },
+  "audit": {
+    "requests": 5,
+    "actions": 6,
+    "submitted": true,
+    "tests": 2,
+    "reported_tokens": 8166,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "ad8edde260beeb82586765764db0744a4f8567ffab53348c90c725e970be5227",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 107.26131054200232,
+  "submission": "module uart_tx(input logic clk,rst_n,valid,input logic [7:0] data,\n               output logic ready,tx);\n  // frame[0]=start, frame[8:1]=data LSB-first, frame[9]=even parity, frame[10]=stop\n  logic [10:0] frame;\n  logic [3:0] remaining,tick;\n  assign ready=(remaining==0);\n  assign tx=ready ? 1'b1 : frame[0];\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin frame<='1; remaining<=0; tick<=0; end\n    else if (ready) begin\n      if (valid) begin frame<={1'b1,^data,data,1'b0};remaining<=11;tick<=0;end\n    end else if (tick==15) begin\n      frame<={1'b1,frame[10:1]};remaining<=remaining-1'b1;tick<=0;\n    end else tick<=tick+1'b1;\n  end\nendmodule\n"
+}

@@ -63,7 +63,8 @@ def reconcile(home, registry, amendment, log, output):
         else:
             require(error=='RuntimeError' and row.get('domain')=='ahb_to_apb_v1',
                     'Unknown infrastructure failure')
-            expected = 'infrastructure_timeout'
+            expected = read(folder/'session/trace.json')[-1]['observation']['category']
+            require(expected in ('infrastructure_timeout','test_timeout'), 'Not a bounded timeout')
         checked = c.adapters.qualify(read(bundle))
         proof = resume.interrupt.audit(folder, slot, row, policy, bundle, checked, rate_log)
         require(proof['category']==expected and proof['reward'] is None and not proof['submitted']
