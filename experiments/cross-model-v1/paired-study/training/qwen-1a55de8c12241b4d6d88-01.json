@@ -1,0 +1,320 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-1a55de8c12241b4d6d88-01",
+  "task": {
+    "task_id": "apb_register_r1_w1c_peers_wait2_v1",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "d3a037180e985241f0ff17b198ccbc35a05c0f24fd471ca14eeb2e37f548353c",
+  "seal": null,
+  "initial": {
+    "spec.md": "# Finite APB4 register bank\n\nImplement `bridge.sv` using the declared interface. This module is an APB4 slave,\nnot an AXI bridge. One clock; active-low synchronous reset sampled at rising edges.\nThe environment asserts reset only while idle, holds it for at least two rising\nedges, and starts the next Setup after reset is released. Reset during a pending\ntransfer is outside this task. No clock crossing, bursts or sideband protection\nsemantics are required. PADDR and PWDATA are32bits; PSTRB has4byte enables.\n\nA transfer completes only at a rising edge with PSEL, PENABLE and PREADY high.\nThe master follows Setup/Access and holds address, direction, data and strobe\nuntil completion. No requirement applies to PRDATA/PSLVERR outside Access.\nPREADY must be low in reset, idle and Setup. During each Access there must be\nexactly **2** rising edges with PREADY low, followed by completion. Reset\nrestores the words below. Writes change state only on completion.\n\n| Exact byte address | Reset word | Write mask | Access |\n| --- | --- | --- | --- |\n| `0x00000080` | `0x10203040` | `0xff00ffff` | RW |\n| `0x0000008c` | `0xff00ff00` | `0xff00ff00` | W1C |\n| `0x00000108` | `0x00ff00ff` | `0x00ff00ff` | W1C |\n\nFor RW, enabled writable bits take PWDATA. For W1C, a one in PWDATA clears\nan enabled writable bit; a zero preserves it. A bit is enabled only when its\nbyte PSTRB is1 AND its write-mask bit is1. All other bits retain their prior\nvalue, including reserved bits set by reset. RO writes complete successfully\nand preserve the value. Reads return the complete current32-bit word; PSTRB\nhas no effect on reads. All mapped accesses return PSLVERR=0.\n\nAll addresses other than the exact table entries, including unaligned\naddresses, complete after the same wait count with PSLVERR=1 and PRDATA=0;\nwrites to these addresses change no state. Registers are independent. The\nnext request may start in the immediately following Setup cycle.\n\nThe submission is one self-contained synthesizable module with the fixed interface.\nNo external modules, compiler directives, hierarchy access, initial/final blocks,\nassertions, delays, system tasks or file/network operations are allowed.\n\nDeliver only `bridge.sv`; do not modify the specification, trusted checks,\nreferences or inputs. Public development results and final evaluation are\nseparate. Candidate production alone does not grant industrial admission.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,psel,penable,pwrite,\n input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,\n output logic [31:0] prdata,output logic pready,pslverr\n);\nassign prdata=0;assign pready=0;assign pslverr=0;\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "0262bcc203925baa3d674669e4ee0bab0c1c01ed02c1fe2bb7c29341bbd34aaf",
+      "started": 1797386761.832608,
+      "seconds": 1.8482601642608643,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797386762,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "I'll start by reading the specification and current artifact.",
+              "tool_calls": [
+                {
+                  "id": "call_e155422751a344769c475e75",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_0cbc2a1ef3f046198febed5b",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "total_tokens": 626,
+          "completion_tokens": 61,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 565
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "a4d21632805435ac96ec0a473d3352ec21808fae9672d77454580988722c3d50"
+      }
+    },
+    {
+      "request": "9e7f71e1c0691286cf077731a83dc317cf1a57f702ec019169b9a05d692b5ff4",
+      "started": 1797386763.7376251,
+      "seconds": 11.716888904571533,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797386764,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "Now I'll implement the APB4 slave with a 2-wait-state Access counter, masked RW/W1C registers, and address decoding.",
+              "tool_calls": [
+                {
+                  "id": "call_fcfbddf15cfc4aa89196fb40",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"// APB4 slave register bank: fixed 2 wait states per Access phase.\\nmodule bridge(\\n input logic clk,rst_n,psel,penable,pwrite,\\n input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,\\n output logic [31:0] prdata,output logic pready,pslverr\\n);\\n\\n  // Register storage (reset words from the specification).\\n  logic [31:0] reg_rw;    // 0x00000080, mask 0xff00ffff\\n  logic [31:0] reg_w1c_a; // 0x0000008c, mask 0xff00ff00\\n  logic [31:0] reg_w1c_b; // 0x00000108, mask 0x00ff00ff\\n\\n  // Wait-state counter: counts rising edges seen in Access with PREADY low.\\n  logic [1:0] wait_cnt;\\n\\n  // Exact-address decode.\\n  wire sel_rw    = (paddr == 32'h0000_0080);\\n  wire sel_w1c_a = (paddr == 32'h0000_008c);\\n  wire sel_w1c_b = (paddr == 32'h0000_0108);\\n  wire mapped    = sel_rw | sel_w1c_a | sel_w1c_b;\\n\\n  // Access phase is active only outside reset.\\n  wire access_ph = psel & penable & rst_n;\\n\\n  // Completion happens on the third Access edge (two prior low-PREADY edges).\\n  assign pready  = access_ph & (wait_cnt == 2'd2);\\n  assign pslverr = access_ph & ~mapped;\\n\\n  // Read data: full current word for mapped addresses, zero otherwise.\\n  always_comb begin\\n    if (!access_ph)      prdata = 32'h0000_0000;\\n    else if (sel_rw)     prdata = reg_rw;\\n    else if (sel_w1c_a)  prdata = reg_w1c_a;\\n    else if (sel_w1c_b)  prdata = reg_w1c_b;\\n    else                 prdata = 32'h0000_0000;\\n  end\\n\\n  // Byte-enable expanded to a bit mask, ANDed with each write mask.\\n  wire [31:0] strb_bits = {{8{pstrb[3]}},{8{pstrb[2]}},\\n                           {8{pstrb[1]}},{8{pstrb[0]}}};\\n  wire [31:0] en_rw    = strb_bits & 32'hff00_ffff;\\n  wire [31:0] en_w1c_a = strb_bits & 32'hff00_ff00;\\n  wire [31:0] en_w1c_b = strb_bits & 32'h00ff_00ff;\\n\\n  wire do_write = pready & pwrite;\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      reg_rw    <= 32'h1020_3040;\\n      reg_w1c_a <= 32'hff00_ff00;\\n      reg_w1c_b <= 32'h00ff_00ff;\\n      wait_cnt  <= 2'd0;\\n    end else begin\\n      // Wait-state sequencing.\\n      if (access_ph && !pready)\\n        wait_cnt <= wait_cnt + 2'd1;\\n      else\\n        wait_cnt <= 2'd0;\\n\\n      // Writes take effect only at completion of a mapped write.\\n      if (do_write) begin\\n        if (sel_rw)\\n          reg_rw <= (reg_rw & ~en_rw) | (pwdata & en_rw);\\n        else if (sel_w1c_a)\\n          reg_w1c_a <= reg_w1c_a & ~(pwdata & en_w1c_a);\\n        else if (sel_w1c_b)\\n          reg_w1c_b <= reg_w1c_b & ~(pwdata & en_w1c_b);\\n      end\\n    end\\n  end\\n\\nendmodule\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1389,
+          "total_tokens": 2442,
+          "completion_tokens": 1053,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 1389
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "61026e40343fb2e0d8670e92bbc3780e75e4143132325975f6631861daa3aa24"
+      }
+    },
+    {
+      "request": "9e9774c1c42818fcfb6e9854ac7f533b2fd5058f13e325bafe8c887d1dc42774",
+      "started": 1797386775.5137541,
+      "seconds": 1.2618048191070557,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797386775,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_60b9c6246b5f44cb9af7b7b6",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2527,
+          "total_tokens": 2540,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 1280,
+            "text_tokens": 2527
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "f0459b4f4054c82a8b565735bf1415f27712a216b23501863910aed379cbc7c3"
+      }
+    },
+    {
+      "request": "739491cde96ae791f075702370628ce65751a2c37d8fdb70520884702382a361",
+      "started": 1797386813.12223,
+      "seconds": 3.460310935974121,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797386813,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The public checker passes. The design meets all spec requirements:\n\n- **Timing**: `wait_cnt` counts Access-phase edges with PREADY low (0→1→2), so exactly 2 low-PREADY rising edges precede completion on the third; counter clears in idle/Setup/reset, allowing back-to-back transfers.\n- **Reset**: synchronous active-low, restores `0x10203040`, `0xff00ff00`, `0x00ff00ff`; PREADY forced low during reset.\n- **Writes**: only at completion; RW takes PWDATA on enabled bits, W1C clears enabled bits set to 1; enable = byte PSTRB AND write mask; reserved/unenabled bits retain value.\n- **Reads**: full current word, PSTRB ignored; unmapped/unaligned addresses give PRDATA=0, PSLVERR=1 after the same wait count and never modify state.",
+              "tool_calls": [
+                {
+                  "id": "call_164c1b53e56c42908fbd634a",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2634,
+          "total_tokens": 2850,
+          "completion_tokens": 216,
+          "prompt_tokens_details": {
+            "cached_tokens": 2304,
+            "text_tokens": 2634
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "69295bb4cf4e383b9d960d6c155408c8b383ab04643e8e2d1955144e8f96800d"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# Finite APB4 register bank\n\nImplement `bridge.sv` using the declared interface. This module is an APB4 slave,\nnot an AXI bridge. One clock; active-low synchronous reset sampled at rising edges.\nThe environment asserts reset only while idle, holds it for at least two rising\nedges, and starts the next Setup after reset is released. Reset during a pending\ntransfer is outside this task. No clock crossing, bursts or sideband protection\nsemantics are required. PADDR and PWDATA are32bits; PSTRB has4byte enables.\n\nA transfer completes only at a rising edge with PSEL, PENABLE and PREADY high.\nThe master follows Setup/Access and holds address, direction, data and strobe\nuntil completion. No requirement applies to PRDATA/PSLVERR outside Access.\nPREADY must be low in reset, idle and Setup. During each Access there must be\nexactly **2** rising edges with PREADY low, followed by completion. Reset\nrestores the words below. Writes change state only on completion.\n\n| Exact byte address | Reset word | Write mask | Access |\n| --- | --- | --- | --- |\n| `0x00000080` | `0x10203040` | `0xff00ffff` | RW |\n| `0x0000008c` | `0xff00ff00` | `0xff00ff00` | W1C |\n| `0x00000108` | `0x00ff00ff` | `0x00ff00ff` | W1C |\n\nFor RW, enabled writable bits take PWDATA. For W1C, a one in PWDATA clears\nan enabled writable bit; a zero preserves it. A bit is enabled only when its\nbyte PSTRB is1 AND its write-mask bit is1. All other bits retain their prior\nvalue, including reserved bits set by reset. RO writes complete successfully\nand preserve the value. Reads return the complete current32-bit word; PSTRB\nhas no effect on reads. All mapped accesses return PSLVERR=0.\n\nAll addresses other than the exact table entries, including unaligned\naddresses, complete after the same wait count with PSLVERR=1 and PRDATA=0;\nwrites to these addresses change no state. Registers are independent. The\nnext request may start in the immediately following Setup cycle.\n\nThe submission is one self-contained synthesizable module with the fixed interface.\nNo external modules, compiler directives, hierarchy access, initial/final blocks,\nassertions, delays, system tasks or file/network operations are allowed.\n\nDeliver only `bridge.sv`; do not modify the specification, trusted checks,\nreferences or inputs. Public development results and final evaluation are\nseparate. Candidate production alone does not grant industrial admission.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,psel,penable,pwrite,\n input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,\n output logic [31:0] prdata,output logic pready,pslverr\n);\nassign prdata=0;assign pready=0;assign pslverr=0;\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "// APB4 slave register bank: fixed 2 wait states per Access phase.\nmodule bridge(\n input logic clk,rst_n,psel,penable,pwrite,\n input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,\n output logic [31:0] prdata,output logic pready,pslverr\n);\n\n  // Register storage (reset words from the specification).\n  logic [31:0] reg_rw;    // 0x00000080, mask 0xff00ffff\n  logic [31:0] reg_w1c_a; // 0x0000008c, mask 0xff00ff00\n  logic [31:0] reg_w1c_b; // 0x00000108, mask 0x00ff00ff\n\n  // Wait-state counter: counts rising edges seen in Access with PREADY low.\n  logic [1:0] wait_cnt;\n\n  // Exact-address decode.\n  wire sel_rw    = (paddr == 32'h0000_0080);\n  wire sel_w1c_a = (paddr == 32'h0000_008c);\n  wire sel_w1c_b = (paddr == 32'h0000_0108);\n  wire mapped    = sel_rw | sel_w1c_a | sel_w1c_b;\n\n  // Access phase is active only outside reset.\n  wire access_ph = psel & penable & rst_n;\n\n  // Completion happens on the third Access edge (two prior low-PREADY edges).\n  assign pready  = access_ph & (wait_cnt == 2'd2);\n  assign pslverr = access_ph & ~mapped;\n\n  // Read data: full current word for mapped addresses, zero otherwise.\n  always_comb begin\n    if (!access_ph)      prdata = 32'h0000_0000;\n    else if (sel_rw)     prdata = reg_rw;\n    else if (sel_w1c_a)  prdata = reg_w1c_a;\n    else if (sel_w1c_b)  prdata = reg_w1c_b;\n    else                 prdata = 32'h0000_0000;\n  end\n\n  // Byte-enable expanded to a bit mask, ANDed with each write mask.\n  wire [31:0] strb_bits = {{8{pstrb[3]}},{8{pstrb[2]}},\n                           {8{pstrb[1]}},{8{pstrb[0]}}};\n  wire [31:0] en_rw    = strb_bits & 32'hff00_ffff;\n  wire [31:0] en_w1c_a = strb_bits & 32'hff00_ff00;\n  wire [31:0] en_w1c_b = strb_bits & 32'h00ff_00ff;\n\n  wire do_write = pready & pwrite;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      reg_rw    <= 32'h1020_3040;\n      reg_w1c_a <= 32'hff00_ff00;\n      reg_w1c_b <= 32'h00ff_00ff;\n      wait_cnt  <= 2'd0;\n    end else begin\n      // Wait-state sequencing.\n      if (access_ph && !pready)\n        wait_cnt <= wait_cnt + 2'd1;\n      else\n        wait_cnt <= 2'd0;\n\n      // Writes take effect only at completion of a mapped write.\n      if (do_write) begin\n        if (sel_rw)\n          reg_rw <= (reg_rw & ~en_rw) | (pwdata & en_rw);\n        else if (sel_w1c_a)\n          reg_w1c_a <= reg_w1c_a & ~(pwdata & en_w1c_a);\n        else if (sel_w1c_b)\n          reg_w1c_b <= reg_w1c_b & ~(pwdata & en_w1c_b);\n      end\n    end\n  end\n\nendmodule"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "evaluation_role": "public",
+      "checked": 534,
+      "compile_exit": 0,
+      "simulation_exit": 0,
+      "evidence_sha256": "6dc5fe852a76efbab86cc9a0a4a58b5097c8dbf5adc2e550f60d117cf9d27054",
+      "compile_wall_seconds": 17.221534896991216,
+      "simulation_wall_seconds": 5.980884927004809
+    }
+  },
+  "terminal": {
+    "source_sha256": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "evaluation_role": "terminal",
+    "checked": 582,
+    "compile_exit": 0,
+    "simulation_exit": 0,
+    "evidence_sha256": "2b5fcd92cec91bc52167d5966cb79569d37ddd70d2b475889c294565e8f38586",
+    "compile_wall_seconds": 17.303119145988603,
+    "simulation_wall_seconds": 6.3077010859997245
+  },
+  "audit": {
+    "requests": 4,
+    "actions": 5,
+    "submitted": true,
+    "tests": 1,
+    "reported_tokens": 8458,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "6093b32e09e56aed732859ac45341c6a7b14ef9815858b0c5a7a4f13c681a79e",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 127.47039583302103,
+  "submission": "// APB4 slave register bank: fixed 2 wait states per Access phase.\nmodule bridge(\n input logic clk,rst_n,psel,penable,pwrite,\n input logic [31:0] paddr,pwdata,input logic [3:0] pstrb,\n output logic [31:0] prdata,output logic pready,pslverr\n);\n\n  // Register storage (reset words from the specification).\n  logic [31:0] reg_rw;    // 0x00000080, mask 0xff00ffff\n  logic [31:0] reg_w1c_a; // 0x0000008c, mask 0xff00ff00\n  logic [31:0] reg_w1c_b; // 0x00000108, mask 0x00ff00ff\n\n  // Wait-state counter: counts rising edges seen in Access with PREADY low.\n  logic [1:0] wait_cnt;\n\n  // Exact-address decode.\n  wire sel_rw    = (paddr == 32'h0000_0080);\n  wire sel_w1c_a = (paddr == 32'h0000_008c);\n  wire sel_w1c_b = (paddr == 32'h0000_0108);\n  wire mapped    = sel_rw | sel_w1c_a | sel_w1c_b;\n\n  // Access phase is active only outside reset.\n  wire access_ph = psel & penable & rst_n;\n\n  // Completion happens on the third Access edge (two prior low-PREADY edges).\n  assign pready  = access_ph & (wait_cnt == 2'd2);\n  assign pslverr = access_ph & ~mapped;\n\n  // Read data: full current word for mapped addresses, zero otherwise.\n  always_comb begin\n    if (!access_ph)      prdata = 32'h0000_0000;\n    else if (sel_rw)     prdata = reg_rw;\n    else if (sel_w1c_a)  prdata = reg_w1c_a;\n    else if (sel_w1c_b)  prdata = reg_w1c_b;\n    else                 prdata = 32'h0000_0000;\n  end\n\n  // Byte-enable expanded to a bit mask, ANDed with each write mask.\n  wire [31:0] strb_bits = {{8{pstrb[3]}},{8{pstrb[2]}},\n                           {8{pstrb[1]}},{8{pstrb[0]}}};\n  wire [31:0] en_rw    = strb_bits & 32'hff00_ffff;\n  wire [31:0] en_w1c_a = strb_bits & 32'hff00_ff00;\n  wire [31:0] en_w1c_b = strb_bits & 32'h00ff_00ff;\n\n  wire do_write = pready & pwrite;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      reg_rw    <= 32'h1020_3040;\n      reg_w1c_a <= 32'hff00_ff00;\n      reg_w1c_b <= 32'h00ff_00ff;\n      wait_cnt  <= 2'd0;\n    end else begin\n      // Wait-state sequencing.\n      if (access_ph && !pready)\n        wait_cnt <= wait_cnt + 2'd1;\n      else\n        wait_cnt <= 2'd0;\n\n      // Writes take effect only at completion of a mapped write.\n      if (do_write) begin\n        if (sel_rw)\n          reg_rw <= (reg_rw & ~en_rw) | (pwdata & en_rw);\n        else if (sel_w1c_a)\n          reg_w1c_a <= reg_w1c_a & ~(pwdata & en_w1c_a);\n        else if (sel_w1c_b)\n          reg_w1c_b <= reg_w1c_b & ~(pwdata & en_w1c_b);\n      end\n    end\n  end\n\nendmodule"
+}

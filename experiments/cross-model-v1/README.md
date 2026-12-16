@@ -6,7 +6,7 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 
 ## 配对实验怎样读
 
-[主队列前二十二个位置](paired-study/inventory-0022.json)包含十一对启动。[逐条件覆盖表](paired-study/coverage-0022.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
+[主队列前三十六个位置](paired-study/inventory-0036.json)包含十八对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0036.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
 | 工程要求 | DeepSeek Flash | Qwen4-Max |
 | --- | --- | --- |
@@ -28,11 +28,29 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 非页对齐路由上，Qwen 前两版因信号存在多个驱动而编译失败。第三版直接提交，终局通过。这可以作为正确交付候选，但缺少公开复验。整字桥上，DeepSeek 首版也未编译成功。原审计器要求检查不存在的仿真器版本，重放因而中断。[修正后的审计](../../research/cross_model_compile_review.py)核对候选诊断、实际编译器版本及材料包。[恢复记录](paired-study/compile-review.json)保留原有编译失败与后续功能失败。Qwen 的公开测试确实执行，但下一次请求遇到限流，不能确认模型收到了反馈。
 
-[早期库存](inventory.json)加上 Qwen 先导和二十二次正式启动，合计 429 条研究记录、382 条公开完整轨迹。主队列十二次成功，七次失败，三次中断。八对具有两侧二值结果，五对同成，非页对齐路由一对结果不同，跨边界窗口和 RFFE 两对同败。样本不足以推断稳定能力差异。
+[早期库存](inventory.json)加上 Qwen 先导和 36 次正式启动，合计 443 条研究记录、396 条公开完整轨迹。主队列 23 次成功，10 次失败，3 次中断。15 对具有两侧二值结果，10 对同成，3 对同败。非页对齐路由与深度五 FIFO 检错两对仅 Qwen 通过。每个条件仅一对，不能推断稳定能力差异。
 
-[执行账目](paired-study/work-0022.json)另计公开、终局和保留运行。主队列报告 1,031,511 Token，有回执部分按未折扣单价估计 5.667304 元，实际账单未知。限流请求的预算预留不计作已报告用量。74 次编译和 356 次仿真中分别只有 59 次和 57 次可直接取得工具计时。共 79 次评分调用耗时约 4,684 秒，包含准备、传输和工具等待。两个三目标路由条件的四次求解占 292 次仿真和约 2,982 秒评分时间。其中两个相邻窗口加远端窗口的两份提交都在首次公开测试通过，仍须分别执行终局与保留场景。失败可能提前结束，使用固定的场景计划数推算会高估实际执行量。
+[执行账目](paired-study/work-0036.json)分开统计公开、终局和保留运行。主队列报告 1,165,938 Token，按未折扣单价估计 6.436608 元，实际账单未知。限流请求的预留不计入报告用量。125 次编译和 407 次仿真中分别有 110 次和 108 次可直接取得工具计时。133 次评分调用耗时约 5,337 秒，包含准备、传输和工具等待。仅两个三目标路由条件的四次求解就占 292 次仿真和约 2,982 秒评分时间。
 
-[交付与成本分解](paired-study/yield-0022.json)保留每次求解，另按最终文件去重。尾零计数上，两次尝试各自首次公开通过并独立交付了完全相同的源码。主队列共 12 次正确交付，11 份不同的正确文件。10 次在最后一次编辑后通过公开复验，2 次交付了从未公开测试的版本。唯一的公开失败修复链发生在一次已经通过后的回归。把中断与失败的已知消耗也计入，每次正确交付平均约用 8.6 万报告 Token 和 390 秒评分时间。缺失用量和实际账单仍未知，不能用这个混合均值外推所有任务。
+[交付与成本分解](paired-study/yield-0036.json)保留每次求解，另按最终文件去重。主队列的 23 次正确交付对应 21 份不同的正确文件。21 次在最后一次编辑后通过公开复验，2 次提交了从未公开测试的版本。唯一的公开失败修复链发生在一次已经通过后的回归。把中断与失败的已知消耗也计入，每次正确交付平均约用 5.1 万报告 Token 和 232 秒评分时间。任务构成变化会改变这个平均数。
+
+### 区分成功的探针为何仍然失败
+
+[DeepSeek](paired-study/training/deepseek-215a97c3349d750437d4-01.json)和 [Qwen](paired-study/training/qwen-215a97c3349d750437d4-01.json)都从八行寄存器操作出发。要求保留行序，删到仍能区分四种行为的最短序列。两份七行提交都能区分，均在最后一次公开测试之后改过。逐项核对原有工业枚举，每份还能继续删出 12 种两行最短解。
+
+八次公开测试都返回同一失败类别。把[原有计数反馈](../../task_families/probe_reduction_v1/observed.py)应用于同一输入和原始公开回执，[离线复核](paired-study/trim-signal.json)显示七次已能区分，可以继续缩短。只有 Qwen 第二次测试还需要消除碰撞。两次终局仍是失败。两种模型都没收到这些补充提示，其效果需要新的配对试验。
+
+### 读请求的名额何时释放
+
+历史 X2P 003 队列允许同时保留两笔读请求。若第一笔正在等待上游接收响应，第二笔地址仍须写入另一个槽。读写交替时，提前移动读指针可能碰巧不影响下一次访问。[独立引脚账本](../../research/cross_model_queue.py)的首版就漏掉了一个读指针负例和[历史第 77 行的错误提交](../task003-v1/repair/r03-test_diagnostic/submission/bridge.sv)。增加连续读、响应停顿中到达和同拍退休场景后，两个合法对照仍通过，15 个错误对照均被拒绝。15 份历史提交中只有第 71 行通过这些检查。[前后复验](paired-study/queue-replay.json)保留两版结果和未纳入的七条记录。
+
+只将指针移动推迟到响应交付，仍会在同拍接收与退休时算错占用量。只修计数，地址仍错误。[局部修复任务](../../research/cross_model_read_credit.py)允许通过四个布尔选择修改已冻结的读路径。[16 份 RTL 的 64 次仿真](paired-study/read-credit.json)中只有一种选择通过。这里使用 Icarus Verilog 13 和本地合成激励，覆盖范围限于读请求生命周期。没有取得新的工业消费资格，也没有修改历史奖励。
+
+```bash
+python3 -m research.cross_model_trim_signal
+python3 -m research.cross_model_queue
+python3 -m research.cross_model_read_credit --simulate
+```
 
 ## 从失败制品派生新任务
 
@@ -51,7 +69,7 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 | [追加激励](paired-study/derived/append-scope.json) | 4 | 4 / 0 / 0 | 45,928 | [Qwen](paired-study/derived/training/qwen-extend-bb1fa6e29187.json)两次失败后公开通过并提交。[DeepSeek](paired-study/derived/training/deepseek-extend-3c876bb42e86.json)一次终稿未经公开复测 |
 | [检查器修复](paired-study/derived/phase-scope.json) | 6 | 0 / 2 / 4 | 227,475 | 两次未提交、一次无效交付、一次在下一请求发出前因预算预留不足中断 |
 
-[十次探索](paired-study/derived/inventory.json)增加九条完整轨迹，合计 439 条研究记录和 391 条可复核轨迹。[用途和来源索引](paired-study/lineage-0022.json)把候选文件、失败动作及父任务联系起来。来源相同的样本须同组处理，另需检查更上游的设计近似性。两个方向的任务、工具预算和判据均不同，不能据此断言某种交付形式普遍更好。下一步优先测量状态表修复中首个误报或漏报的公开反馈是否能改变修改行为。
+[十次探索](paired-study/derived/inventory.json)增加九条完整轨迹，合计 453 条研究记录和 405 条可复核轨迹。[用途和来源索引](paired-study/lineage-0036.json)把候选文件、失败动作及父任务联系起来。来源相同的样本须同组处理，另需检查更上游的设计近似性。两个方向的任务、工具预算和判据均不同，不能据此断言某种交付形式普遍更好。下一步优先测量状态表修复中首个误报或漏报的公开反馈是否能改变修改行为。
 
 ## 怎样证明两份失败只代表一个缺陷
 
@@ -128,11 +146,11 @@ python3 -m research.cross_model_word_session "$NEW_DIR/session.json"
 以下命令只复核封存数据。最后一项重算定向路径的增量。重新运行商业工具需另有合格环境。
 
 ```sh
-python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 22
+python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 36
 python3 -m research.cross_model_followup experiments/cross-model-v1/paired-study/derived
-python3 -m research.cross_model_lineage 22
-python3 -m research.cross_model_resource_rows 22
-python3 -m research.cross_model_yield 22
+python3 -m research.cross_model_lineage 36
+python3 -m research.cross_model_resource_rows 36
+python3 -m research.cross_model_yield 36
 python3 -m research.bridge_phase.challenge
 ```
 
