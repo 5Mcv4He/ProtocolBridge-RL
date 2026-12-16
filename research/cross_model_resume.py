@@ -7,14 +7,15 @@ import argparse
 from pathlib import Path
 import time
 
-from research import cross_model_interrupt as interrupt, cross_model_dispatch as dispatch
+from research import cross_model_interrupt as interrupt, cross_model_dispatch as dispatch, cross_model_rate as rate
 from research.cross_model_v1 import campaign as c
+from research import cross_model_compile_review as compile_review
 from research.cross_model_v1.episode import read, sha, save
 from research.cross_model_v1.transport import require, MODELS, digest
 
 
 def code():
-    return {Path(p).name:sha(p) for p in (__file__,interrupt.__file__,dispatch.__file__)}
+    return {Path(p).name:sha(p) for p in (__file__,interrupt.__file__,dispatch.__file__,rate.__file__,compile_review.__file__)}
 
 
 def next_slot(root, matrix, policy_hash, reconciled):
@@ -41,7 +42,11 @@ def next_slot(root, matrix, policy_hash, reconciled):
 def cost_anchor(extra):
     if extra is None:
         return {}
-    return {'additional_receipts':digest(c.evidence_files(extra))}
+    anchors={'additional_receipts':digest(c.evidence_files(extra))}
+    probe=extra.parent/'availability-01.json'
+    if probe.exists():
+        anchors['availability']=sha(probe)
+    return anchors
 
 
 def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
@@ -68,23 +73,31 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
         if extra:
             require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
                     ==freeze['additional_receipts'],'Changed secondary charges')
+        if 'availability' in freeze:
+            additional['qwen'].update(rate.probe_cost(extra.parent/'availability-01.json'))
+        refused={}
         reconciled={}
         for s in matrix:
             k=s['trial']
             receipt=interruptions/(k+'.json')
             if receipt.name not in freeze['receipts']:
                 continue
-            outcome=interrupt.audit(root/k,s,entries[s['condition']],policy,bundle,checked)
+            log=None
+            if 'refused' in read(receipt):
+                log=interruptions.parent/'rate-logs'/(k+'.log')
+            outcome=interrupt.audit(root/k,s,entries[s['condition']],policy,bundle,checked,log)
+            if log:
+                refused[k]=outcome['refused']
             require(read(receipt)==outcome and sha(receipt)==freeze['receipts'][receipt.name],
                     'Unaudited interruption')
             reconciled[k]=outcome['receipt']
         require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
         while (slot:=next_slot(root,matrix,h,reconciled)) is not None:
-            dispatch.admit_pair(root,cfg,slot)
             for key,limits in cfg['providers'].items():
                 peer=slot['trial'].replace(slot['provider']+'-',key+'-',1)
                 if not (root/peer).exists():
-                    combined=c.meter(root,key)+additional[key]
+                    c.endpoint(key)
+                    combined=rate.meter(root,key,refused)+additional[key]
                     require(combined['starts']<limits['max_starts'],'Joint start cap')
                     c.reserve(limits,combined,dict(max_tokens=c.LIMITS['output_per_response']))
             provider=slot['provider']
@@ -95,6 +108,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             if row['kind']=='activity':
                 require(accepted[row['task_id']].items()<=row.items(),'Stale activity')
             task,files,grader,check=c.adapters.select(row,configs,checked)
+            check=compile_review.adapter(row,check)
             config=configs['activities'][row['task_id']] if row['kind']=='activity' else cfg
             require(sha(files[task['deliverable']])==row['initial'] and sha(files['spec.md'])==row['spec']
                     and task['task_id']==row['task_id'] and task.get('public_tests',4)==row['public_tests'],
@@ -114,7 +128,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
                 require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin,
                         'Policy or bundle changed')
                 require(cost_anchor(extra).items()<=freeze.items(),'Changed supplemental receipts')
-                c.reserve(budget,c.meter(root,provider)+additional[provider],body)
+                c.reserve(budget,rate.meter(root,provider,refused)+additional[provider],body)
             try:
                 c.episode.run(d,task,files,grader,provider,c.live(d,provider,guard))
                 result=c.episode.review(d,task,files,grader,provider,check)

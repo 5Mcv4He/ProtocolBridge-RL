@@ -123,7 +123,7 @@ def interrupted(row, slot, entry):
     if profile=='package':
         expected['public_tests']=entry['public_tests']
     require(row['schema']=='public-simulation-interruption-v1' and row['reward'] is None
-            and row['submitted'] is False and row['category']==row['trace'][-1]['observation']['category']
+            and row['submitted'] is False and row['category']==('provider_rate_limit' if 'refused' in row else row['trace'][-1]['observation']['category'])
             and row['task']==expected
             and row['provider']==slot['provider'] and row['trial']==slot['trial']
             and set(row['initial'])=={'spec.md',entry['file']},'Foreign interruption')
@@ -149,7 +149,13 @@ def interrupted(row, slot, entry):
             path.write_bytes(row['initial'][name].encode())
             require(sha(path)==entry[k],'Wrong interrupted material')
             files[name]=path
-        require(interrupt.replay(row['task'],files,row['provider'],send,grade,row['trace'])==row['candidate']
+        if 'refused' in row:
+            from research import cross_model_rate as rate
+            require(row['refused']['index']==len(row['requests'])+1,'Unbound refusal')
+            candidate=rate.replay(row['task'],files,row['provider'],send,grade,row['trace'],row['refused'])
+        else:
+            candidate=interrupt.replay(row['task'],files,row['provider'],send,grade,row['trace'])
+        require(candidate==row['candidate']
                 and len(used)==len(row['requests']) and set(grades)==set(row['public']),
                 'Incomplete interruption')
     return dict(slot, reviewed=False, submitted=False, reward=None, category=row['category'],

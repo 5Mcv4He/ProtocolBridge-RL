@@ -25,7 +25,7 @@ def replay(task, files, provider, send, grade, trace):
         return sha(s.work/s.filename)
 
 
-def audit(d,slot,row,policy,bundle,checked):
+def audit(d,slot,row,policy,bundle,checked,rate_log=None):
     h=sha(policy)
     setting=read(policy)
     provider=slot['provider']
@@ -33,7 +33,7 @@ def audit(d,slot,row,policy,bundle,checked):
     require(c.inspect_trial(d,slot,h)=='review_required'
             and read(d/'slot.json')==dict(slot=slot,policy=h)
             and plan==dict(inputs=row,profile=sha(bundle),budget=setting['providers'][provider])
-            and read(d/'review-required.json')['error']=='RuntimeError'
+            and read(d/'review-required.json')['error']==('HTTPError' if rate_log else 'RuntimeError')
             and not any((d/k).exists() for k in ('stop.json','session/submission','result.json',
                                                   'reserved.json','terminal.json','completion.json')),
             'Unexpected interruption scope')
@@ -78,13 +78,19 @@ def audit(d,slot,row,policy,bundle,checked):
             require(raw['reward'] is None and raw['compile']['exit_code']==0
                     and raw['runs'][-1]['execution']['exit_code'] in (124,137),'Unconfirmed simulation timeout')
         return raw
-    candidate=replay(task,files,provider,send,grade,trace)
-    require(candidate==sha(d/'work'/task['deliverable']) and len(responses)==len(list(d.glob('api-*.json')))
+    metadata={}
+    if rate_log:
+        from research import cross_model_rate as rate
+        metadata['refused']=rate.review(d,rate_log)
+        candidate=rate.replay(task,files,provider,send,grade,trace,metadata['refused'])
+    else:
+        candidate=replay(task,files,provider,send,grade,trace)
+    require(candidate==sha(d/'work'/task['deliverable']) and len(responses)+len(metadata)==len(list(d.glob('api-*.json')))
             and len(responses)>0 and len({r['id'] for r in responses})==len(responses),'Incomplete raw history')
     return dict(schema='public-simulation-interruption-v1',trial=slot['trial'],policy=h,
                 task=task,provider=provider,plan=sha(d/'plan.json'),initial={k:p.read_bytes().decode() for k,p in files.items()},
                 trace=trace,public=public,requests=calls,submitted=False,reward=None,candidate=candidate,
-                receipt=digest(c.evidence_files(d)),category=trace[-1]['observation']['category'])
+                receipt=digest(c.evidence_files(d)),category=('provider_rate_limit' if rate_log else trace[-1]['observation']['category']),**metadata)
 
 
 def timeout_receipt(folder, backend, role):

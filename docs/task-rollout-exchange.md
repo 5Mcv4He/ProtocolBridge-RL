@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-[主队列和派生任务的来源索引](../experiments/cross-model-v1/paired-study/lineage-0009.json)累计 **426 条研究记录、379 条公开可复核工具轨迹**。五次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[四次先导、首批正式试次和派生试验](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[先导前逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
+[主队列和派生任务的来源索引](../experiments/cross-model-v1/paired-study/lineage-0012.json)累计 **429 条研究记录、381 条公开可复核工具轨迹**。六次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[四次先导、首批正式试次和派生试验](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[先导前逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
 
 [活动研究第四轮的 30 条交付](../experiments/activity-v4/replay.json)均可重放。读回逻辑、缩减激励、桥修复和板级约束分别在原始交付文件上评分。PrimeTime 用时单列在[逐次研究表](../experiments/activity-v4/results/trials.json)，不能把时序分析时长算作仿真。后续[增量修复](../experiments/activity-v4/patch-sdk)使用实际失败终稿构造起点。原生工具的确定性检查没有模型请求，不增加交换库存。
 
