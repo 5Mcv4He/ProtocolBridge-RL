@@ -29,7 +29,7 @@ class TimingAndBudget(unittest.TestCase):
             original.mkdir()
             anchor=resume.cost_anchor(original)
             self.assertNotIn('supplemental_files',anchor)
-            for name in ('validation','continuation','recovery'):
+            for name in ('validation','continuation','recovery','checker-retest'):
                 session=root/name/'qwen-demo'
                 session.mkdir(parents=True)
                 f=session/'api-01.json'

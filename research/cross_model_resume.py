@@ -9,17 +9,20 @@ import time
 
 from research import cross_model_interrupt as interrupt, cross_model_dispatch as dispatch, cross_model_rate as rate
 from research.cross_model_v1 import campaign as c
-from research import cross_model_compile_review as compile_review
+from research import cross_model_compile_review as compile_review, cross_model_service_hold as hold, cross_model_rejoin as rejoin
 from research.cross_model_v1.episode import read, sha, save
 from research.cross_model_v1.transport import require, MODELS, digest
 
 
 def code():
-    return {Path(p).name:sha(p) for p in (__file__,interrupt.__file__,dispatch.__file__,rate.__file__,compile_review.__file__)}
+    return {Path(p).name:sha(p) for p in (__file__,interrupt.__file__,dispatch.__file__,rate.__file__,compile_review.__file__,hold.__file__,rejoin.__file__)}
 
 
-def next_slot(root, matrix, policy_hash, reconciled):
+def next_slot(root, matrix, policy_hash, reconciled, active=None):
+    require(active in (None,'deepseek','rejoin'),'Unknown active service')
     pending=None
+    inactive_pending=False
+    pending_by_provider=set()
     found=set()
     known={s['trial'] for s in matrix}
     require(all(p.name in known for p in root.iterdir() if p.is_dir()),'Foreign trial')
@@ -27,10 +30,21 @@ def next_slot(root, matrix, policy_hash, reconciled):
         key=slot['trial']
         folder=root/key
         state=c.inspect_trial(folder,slot,policy_hash)
+        if active=='rejoin':
+            # Permit a gap across services only. Neither service may skip a slot
+            # in its own frozen sequence, nor may an interruption be retried.
+            if state=='pending':
+                pending_by_provider.add(slot['provider'])
+            else:
+                require(slot['provider'] not in pending_by_provider,'Gap within service')
+        inactive = active=='deepseek' and slot['provider']!=active
         if state=='pending':
-            pending=pending or slot
+            if inactive:
+                inactive_pending=True
+            else:
+                pending=pending or slot
             continue
-        require(pending is None,'Gap in paired queue')
+        require(active=='rejoin' or (not inactive_pending if inactive else pending is None),'Gap in paired queue')
         if state=='review_required':
             require(key in reconciled and reconciled[key]==digest(c.evidence_files(folder)),
                     'Unreviewed interruption or changed raw files')
@@ -44,7 +58,7 @@ def cost_anchor(extra):
         return {}
     anchors={'additional_receipts':digest(c.evidence_files(extra))}
     supplemental_files={}
-    for name in ('validation','continuation','recovery'):
+    for name in ('validation','continuation','recovery','checker-retest'):
         trial_root=extra.parent/name
         if trial_root.exists():
             supplemental_files[name]=digest(c.evidence_files(trial_root))
@@ -53,17 +67,28 @@ def cost_anchor(extra):
     probe=extra.parent/'availability-01.json'
     if probe.exists():
         anchors['availability']=sha(probe)
+    if (extra.parent/'availability-02.json').exists():
+        proof=extra.parent/'checker-amendment.json'
+        amendment=read(proof)
+        require(amendment==hold.amendment(extra.parent),'Unverified provider hold')
+        anchors['service_hold']=sha(proof)
+        anchors['active_provider']=amendment['provider']
+        link=extra.parent/'checker-rejoin.json'
+        if link.exists():
+            require(read(link)==rejoin.rejoin(extra.parent),'Different service resumption')
+            anchors.update(active_provider='rejoin',rejoin=sha(link))
     return anchors
 
 
 def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     cfg=read(policy)
     sibling=root.parent/'read-phase'
-    if any((root.parent/name).exists() for name in ('read-phase','validation','continuation','recovery')):
+    if any((root.parent/name).exists() for name in ('read-phase','validation','continuation','recovery','checker-retest')):
         require(extra is not None and extra.resolve()==sibling.resolve(),'Missing supplemental accounting')
     h=sha(policy)
     pin=sha(amendment)
     freeze=read(amendment)
+    active=freeze.get('active_provider')
     configs=read(bundle)
     entries,matrix=c.inventory(registry)
     require(freeze==dict(policy=h,code=code(),**cost_anchor(extra),receipts={p.name:sha(p) for p in interruptions.glob('*.json')})
@@ -84,12 +109,25 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
                     ==freeze['additional_receipts'],'Changed secondary charges')
             for name in freeze.get('supplemental_files',{}):
-                require(name in ('validation','continuation','recovery'),'Unknown branch')
+                require(name in ('validation','continuation','recovery','checker-retest'),'Unknown branch')
                 branch=extra.parent/name
                 plan=read(branch/'plan.json')
                 require(plan['policy']==h,'Different branch policy')
+                if name=='checker-retest' and active:
+                    for slot in read(extra.parent/'checker-amendment.json')['schedule']:
+                        require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed checker trial')
+                if name=='checker-retest' and active=='rejoin':
+                    for slot in read(extra.parent/'checker-rejoin.json')['schedule']:
+                        require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed resumed checker')
+                    additional['qwen'].update(rejoin.checker_meter(extra.parent))
+                    additional['qwen'].update(rejoin.service(extra.parent,True))
+                    additional['deepseek'].update(c.meter(branch,'deepseek'))
+                    continue
                 for key in MODELS:
-                    additional[key].update(c.meter(branch,key))
+                    # An interrupted service is closed to all requests. Its unknown
+                    # charges must be reconciled before enabling it on a future plan.
+                    if active is None or key==active:
+                        additional[key].update(c.meter(branch,key))
         if 'availability' in freeze:
             additional['qwen'].update(rate.probe_cost(extra.parent/'availability-01.json'))
         refused={}
@@ -109,12 +147,14 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
                     'Unaudited interruption')
             reconciled[k]=outcome['receipt']
         require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
-        while (slot:=next_slot(root,matrix,h,reconciled)) is not None:
+        while (slot:=next_slot(root,matrix,h,reconciled,active)) is not None:
             # Only pause between complete trials, before opening any new position.
             if (root.parent/'pause-before-next').exists():
                 print('Paused before',slot['trial'],flush=True)
                 return
             for key,limits in cfg['providers'].items():
+                if active=='deepseek' and key!=active:
+                    continue
                 peer=slot['trial'].replace(slot['provider']+'-',key+'-',1)
                 if not (root/peer).exists():
                     c.endpoint(key)
@@ -122,6 +162,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
                     require(combined['starts']<limits['max_starts'],'Joint start cap')
                     c.reserve(limits,combined,dict(max_tokens=c.LIMITS['output_per_response']))
             provider=slot['provider']
+            require(active!='deepseek' or provider==active,'Paused provider')
             budget=cfg['providers'][provider]
             row=entries[slot['condition']]
             if row['kind']=='generated':

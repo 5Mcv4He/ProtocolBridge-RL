@@ -1,0 +1,78 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from research import cross_model_rejoin as rejoin, cross_model_resume as resume
+
+
+class Resumption(TestCase):
+    def test_one_service_never_skips_its_own_pending_trials(self):
+        with TemporaryDirectory() as temp:
+            entries = [{'trial': str(i), 'provider': ('qwen', 'deepseek')[i % 2]}
+                       for i in range(6)]
+            finished = {'0', '1', '3'}
+
+            def inspect(folder, slot, policy):
+                return 'sealed' if slot['trial'] in finished else 'pending'
+
+            args = Path(temp), entries, 'frozen', {}
+            with patch.object(resume.c, 'inspect_trial', side_effect=inspect):
+                with self.assertRaises(ValueError):
+                    resume.next_slot(*args)
+                self.assertEqual(resume.next_slot(*args, 'deepseek'), entries[5])
+                self.assertEqual(resume.next_slot(*args, 'rejoin'), entries[2])
+                finished.add('4')
+                for mode in ('rejoin', 'deepseek'):
+                    with self.assertRaises(ValueError):
+                        resume.next_slot(*args, mode)
+                finished.add('2')
+                self.assertEqual(resume.next_slot(*args, 'rejoin'), entries[5])
+                finished.add('5')
+                self.assertIsNone(resume.next_slot(*args, 'rejoin'))
+
+    def test_failed_service_probes_are_reserved_not_reported_as_usage(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            body = dict(model=rejoin.MODELS['qwen'], max_tokens=4)
+            ok = dict(model=body['model'], usage=dict(prompt_tokens=23, completion_tokens=2,
+                                                     total_tokens=25))
+            for i in range(1, 5):
+                item = dict(test='availability only', request=body, started=2*i, ended=2*i+1)
+                if i in (1, 4):
+                    item.update(response=ok)
+                else:
+                    item.update(status=400, error=dict(code='Arrearage'))
+                rejoin.save(root/f'availability-{i:02}.json', item)
+            counts = rejoin.service(root, True)
+            self.assertEqual(counts['requests'], 1)
+            self.assertEqual(counts['pending_costs'], 2)
+            self.assertEqual(counts['tokens'], 25+2*rejoin.rate.allowance(body)['tokens'])
+            (root/'availability-02.json').rename(root/'missing')
+            with self.assertRaises(ValueError):
+                rejoin.service(root, True)
+
+    def test_fresh_session_preserves_rejected_request_and_original_evidence(self):
+        from research import cross_model_checker_report as report
+        from research import cross_model_checker_retry as retry
+        spec = report.read(report.OUT/'scope.json')
+        missing = report.read(report.OUT/'continuation.json')['hold']
+        self.assertFalse(missing['model_response'])
+        self.assertIsNone(missing['reward'])
+        schedule = report.released(spec, missing)
+        self.assertEqual(len(set(s['index'] for s in schedule)), 6)
+        self.assertNotIn(missing['trial'], [s['trial'] for s in schedule])
+        self.assertEqual(schedule[-1]['trial'], retry.TRIAL)
+        row = report.read(report.OUT/'training'/(retry.TRIAL+'.json'))
+        self.assertEqual(row['requests'][0]['request'], missing['request'])
+        self.assertEqual(report.exchange.analyze(row)['reward'], 1)
+        with self.assertRaises(ValueError):
+            report.released(spec, dict(missing, request='0'*64))
+
+    def test_checker_control_must_execute_and_fail_for_the_right_reason(self):
+        from research import cross_model_checker_report as report
+        spec = report.read(report.OUT/'scope.json')
+        self.assertEqual(report.gates(spec)['simulations'], 24)
+        spec['industrial'][0]['checks'][0]['simulation_exit'] = 1
+        with self.assertRaises(ValueError):
+            report.gates(spec)

@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/cross-model-v1/paired-study/recovery/summary-0062-06.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/cross-model-v1/paired-study/checker-retest/reconciled.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 [跨模型登记、试次与中断审计](../experiments/cross-model-v1/README.md)分别列出任务覆盖计划、已观察行为及独立评分。[从失败制品派生新任务](../experiments/cross-model-v1/README.md#从失败制品派生新任务)展示如何用同一条失败记录设计另一种工程交付。[历史提交复测](../experiments/cross-model-v1/README.md#从控制转向真实历史提交)说明如何从未重现的失败发现遗漏的事务关系。
 
