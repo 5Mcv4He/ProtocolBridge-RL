@@ -13,6 +13,13 @@ from research.cross_model_v1.transport import require
 c = resume.c
 
 
+def bounded_ahb(row):
+    """Both single-target profiles share the ANSI replay and exit-2 evidence contract."""
+    return (row.get('kind') == 'generated' and row.get('family') == 'finite_ahb_apb_v1'
+            and row.get('runtime') == 'environment.ahb_consumer_v3'
+            and row.get('domain') in ('ahb_to_apb_v1', 'ahb_to_apb_banked_v1'))
+
+
 def candidate(matrix, states, reviewed):
     """Only one new gap is allowed. Stop on nearby recurrences for the same service."""
     require(len(states) == len(matrix) and all(s in ('pending', 'sealed', 'review_required')
@@ -61,7 +68,7 @@ def reconcile(home, registry, amendment, log, output):
             rate_log = log
             expected = 'provider_rate_limit'
         else:
-            require(error=='RuntimeError' and row.get('domain')=='ahb_to_apb_v1',
+            require(error=='RuntimeError' and bounded_ahb(row),
                     'Unknown infrastructure failure')
             expected = read(folder/'session/trace.json')[-1]['observation']['category']
             require(expected in ('infrastructure_timeout','test_timeout'), 'Not a bounded timeout')

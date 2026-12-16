@@ -66,3 +66,48 @@ class WatchdogEvidenceTests(unittest.TestCase):
         for change in (dict(reward=0),dict(submitted=False),dict(source='other'),dict(category='pass')):
             with self.assertRaises(ValueError):
                 check_terminal(dict(info,**change),final)
+
+    def test_offline_witness_requires_one_clean_observation(self):
+        from research.cross_model_banked_reset import observation
+        expected = 'commit=1 retired=1 reads=1'
+        line = 'OBS '+expected+'\n'
+        clean = line+'Verilog $finish\n'
+        self.assertEqual(observation(clean,expected),expected)
+        for log in (line,clean+line,clean+'%Fatal',clean+'Assertion failed',clean+'%Error',
+                    clean.replace('reads=1','reads=0')):
+            with self.assertRaises(ValueError):
+                observation(log, expected)
+
+    def test_window_probe_keeps_misses_and_hits_separate(self):
+        from research.cross_model_ready_window import ADDR,BASE,validate
+        rows = [dict(address=a, idle='01', forced=['01','10'] if a>=BASE else ['01','11'],
+                     active='timeout' if a>=BASE else '11') for a in ADDR]
+        validate(rows, True)
+        for wrong in (rows[:-1], rows[::-1], [dict(r,active='timeout') for r in rows],
+                      [dict(r,forced=['01','11']) for r in rows]):
+            with self.assertRaises(ValueError):
+                validate(wrong, True)
+        with self.assertRaises(ValueError):
+            validate(rows, False)
+
+    def test_first_sweep_probes_bind_unsubmitted_files(self):
+        from research import cross_model_banked_reset as reset, cross_model_ready_window as ready
+        from hashlib import sha256
+        for module, report in ((reset, 'banked-reset.json'),(ready,'window-ready.json')):
+            path = module.ROOT/'interruptions'/(module.KEY+'.json')
+            receipt = module.read(path)
+            evidence = module.read(module.ROOT/report)
+            self.assertEqual(evidence['interruption'],module.sha(path))
+            if module is reset:
+                self.assertEqual(evidence['observations']['observed']['source'],
+                                 sha256(reset.original(receipt).encode()).hexdigest())
+                self.assertEqual(sha256(reset.BENCH.encode()).hexdigest(), evidence['witness'])
+                self.assertIsNone(evidence['reward'])
+            else:
+                self.assertEqual(ready.sha(ready.BENCH), evidence['bench'])
+                for name,source in ready.variants(receipt).items():
+                    data = evidence['records'][name]
+                    self.assertEqual(data['source'],sha256(source.encode()).hexdigest())
+                    ready.validate(data['probes'],name=='observed')
+            with self.assertRaises(ValueError):
+                (reset.original if module is reset else ready.variants)(dict(receipt,submitted=True))

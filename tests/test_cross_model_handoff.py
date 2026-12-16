@@ -5,6 +5,15 @@ from research import cross_model_handoff as handoff, cross_model_io_review as io
 
 
 class ServiceRestart(unittest.TestCase):
+    def test_timeout_scope_requires_the_qualified_single_target_runtime(self):
+        for domain in ('ahb_to_apb_v1', 'ahb_to_apb_banked_v1'):
+            row = dict(kind='generated', family='finite_ahb_apb_v1',
+                       runtime='environment.ahb_consumer_v3', domain=domain)
+            self.assertTrue(handoff.bounded_ahb(row))
+            for key in row:
+                self.assertFalse(handoff.bounded_ahb(dict(row, **{key: 'other'})))
+                self.assertFalse(handoff.bounded_ahb({k:v for k,v in row.items() if k!=key}))
+
     def setUp(self):
         self.slots = [dict(trial=str(i),provider=('deepseek','qwen')[i%2]) for i in range(16)]
 

@@ -12,6 +12,41 @@ from research.cross_model_v1.transport import require,digest
 ROOT=HOME/'paired-study'
 
 
+def capsule_work(result,folder,role):
+    """The parent and sealed timer carry the role. Pins identify the bench instead."""
+    pins=result['handoff']
+    job=folder/'pins'
+    identity=read(job/'evidence/request.json')['identity']
+    require(role in ('public','terminal','heldout') and result['evaluation_role']==role
+            and identity=={k:pins[k] for k in ('manifest','source','bench','plan')}
+            and pins['source']==result['source_sha256']==sha(job/'evidence/candidate.sv')
+            and pins['archive']==sha(job/'evidence.tgz')
+            and pins['compile_exit']==pins['simulation_exit']==0
+            and ('campaign' in result)==(role=='terminal' and pins['reward']==1)
+            and (folder/'suite').exists()==('campaign' in result), 'Unmatched capsule pins')
+    totals=Counter(measure(pins,job))
+    if 'campaign' in result:
+        full=result['campaign']
+        suite=folder/'suite'
+        request=read(suite/'evidence/request.json')
+        binding=request['identity']
+        grade=suite/'evidence/grade'
+        evidence=read(grade/'result.json')
+        require(request['module']=='scripts.capsule_job_v4' and binding['role']=='capsule'
+                and binding['control']=='submission' and binding['pin_plan']==pins['plan']
+                and binding['manifest']==pins['manifest'] and full['archive']==sha(suite/'evidence.tgz')
+                and binding['source']==full['source']==evidence['source_sha256']==pins['source']
+                and full['suite']==sha(grade/'cases.json')==evidence['suite_sha256']
+                and evidence['compile_exit']==0 and not evidence.get('compile_reused')
+                and len(evidence['cases'])==full['cases']>0
+                and all(case['simulation_exit']==0 for case in evidence['cases']),
+                'Unmatched capsule campaign')
+        totals.update(compile=1,simulation=full['cases'])
+    require(totals['compile']==result['compile_calls'] and totals['simulation']==result['simulation_calls'],
+            'Unmatched capsule work')
+    return dict(totals)
+
+
 def measure(result,folder):
     if 'controls' in result and 'control_bank_sha256' in result:
         totals=Counter()
@@ -88,13 +123,17 @@ def export(home,n):
                 folder=root/name if role=='heldout' else root/'session'/name
                 path=folder/'result.json' if role=='public' else root/(name+'.json')
                 value=read(path)
+                capsule=False
                 if value.get('schema')=='bridge-site-v1':
-                    version=2
+                    capsule=('handoff' in value and read(root/'plan.json')['inputs']['runtime']
+                             =='task_families.capsule_repair_v1.task')
+                    version=max(version,3 if capsule else 2)
                 sec=read(timer)['seconds']
                 require(read(timer)['role']==role and type(sec) in (float,int) and math.isfinite(sec)
                         and sec>=0 and files[str(path.relative_to(root))]==sha(path)
                         and files[timer.name]==sha(timer),'Bad role or time')
-                rows[name]=dict(grade_seconds=sec,source=sha(path),timer=sha(timer),**measure(value,folder))
+                counts=capsule_work(value,folder,role) if capsule else measure(value,folder)
+                rows[name]=dict(grade_seconds=sec,source=sha(path),timer=sha(timer),**counts)
             records.append(dict(trial=trial,branch=item.get('branch','primary'),provider=item['provider'],
                                 grades=rows))
     return dict(schema=f'role-work-v{version}',prefix=sha(ROOT/f'inventory-{n:04d}.json'),

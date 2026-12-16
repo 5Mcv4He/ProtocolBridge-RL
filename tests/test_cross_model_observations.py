@@ -50,3 +50,27 @@ class Observations(unittest.TestCase):
             suite.write_text('[2,1]')
             with self.assertRaisesRegex(ValueError, 'Changed'):
                 measure(result,root)
+
+    def test_capsule_cost_binds_role_from_sealed_timer_and_parent(self):
+        from research.cross_model_resource_rows import capsule_work
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            p = path/'pins'
+            (p/'evidence').mkdir(parents=True)
+            (p/'evidence.tgz').write_bytes(b'archive')
+            candidate = p/'evidence/candidate.sv'
+            candidate.write_text('bridge')
+            identity = dict(source=sha(candidate), bench='bench', manifest='manifest', plan='plan')
+            (p/'evidence/request.json').write_text(json.dumps(dict(identity=identity)))
+            pins = dict(identity, compile_exit=0, simulation_exit=0, reward=1, archive=sha(p/'evidence.tgz'))
+            record = dict(evaluation_role='public', source_sha256=sha(candidate), handoff=pins,
+                          compile_calls=1, simulation_calls=1)
+            cost = capsule_work(record,path,'public')
+            self.assertEqual((cost['compile'],cost['simulation'],cost['simulation_timed']), (1,1,0))
+            with self.assertRaises(ValueError):
+                capsule_work(record,path,'heldout')
+            with self.assertRaises(ValueError):
+                capsule_work(dict(record,evaluation_role='terminal'),path,'terminal')
+            for key in ('archive','bench','source','plan'):
+                with self.assertRaises(ValueError):
+                    capsule_work(dict(record,handoff=dict(pins,**{key:'changed'})),path,'public')
