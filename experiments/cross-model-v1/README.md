@@ -6,21 +6,49 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 
 ## 配对实验怎样读
 
-[前六个正式位置](paired-study/inventory-0006.json)覆盖三个条件。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
+[主队列前九个位置](paired-study/inventory-0009.json)包含四对启动和一个单侧启动。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
 | 工程要求 | DeepSeek Flash | Qwen4-Max |
 | --- | --- | --- |
 | AHB 窄访问与 APB 转换 | [时序失败](paired-study/training/deepseek-001512a49acf7c78ea96-01.json)，153,441 Token | [公开仿真超时](paired-study/interruptions/qwen-001512a49acf7c78ea96-01.json)，6,327 Token |
 | APB 只读寄存器错误检出 | [通过](paired-study/training/deepseek-009fe56abadd0a8de585-01.json)，12,183 Token | [通过](paired-study/training/qwen-009fe56abadd0a8de585-01.json)，4,382 Token |
 | X2P 等待、响应与背压激励 | [通过](paired-study/training/deepseek-01756062ee07c93cf985-01.json)，8,488 Token | [可信构建复制失败](paired-study/interruptions/qwen-01756062ee07c93cf985-01.json)，4,777 Token |
+| APB 混合寄存器错误区分 | [通过，公开通过后曾回归](paired-study/training/deepseek-0308fda248187c79b3fd-01.json) | [通过，终稿未公开复测](paired-study/training/qwen-0308fda248187c79b3fd-01.json) |
+| X2P 三目标路由 | [超出响应时限](paired-study/training/deepseek-04b7d625bb5349fbf3af-01.json) | 此检查点尚未收录 |
 
 AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。DeepSeek 的终稿同时拉高了选择和使能。两次公开测试均返回时序错误，此后又编辑十次，其中两次回到先前版本，最终提交没有经过公开复测。Qwen 的仿真超时，没有收到测试反馈。另一处 X2P 中断源于共享构建被误清，恢复后用同一份已通过的激励复测，合法桥完成 22 笔事务，等待时序错误桥被拒绝。两次中断均保留空奖励。
 
 两侧均通过的寄存器任务仍能区分行为。Qwen 首测通过后提交，DeepSeek 首测通过后增加输入，第二次输入无效，第三次通过再提交。无效输入没有进入功能验证。这个过程不算功能失败后的修复。
 
-[汇总](paired-study/inventory-0006.json)在[早期库存](inventory.json)上增加一个 Qwen 先导和六个正式试次，共 413 条研究记录、367 条公开完整轨迹。四次正式提交中三次成功，一次失败，另两次启动中断。只有一对可比较，不能推断稳定能力差异。正式六次按未折扣输入和输出单价估计共 0.630304 元，实际账单未知。工具耗时只统计可读取的回执，缺失留空。保留结果独立存放，不参与挑选。
+[早期库存](inventory.json)加上 Qwen 先导和九次正式启动，合计 416 条研究记录、370 条公开完整轨迹。[前六个位置](paired-study/inventory-0006.json)仍可独立重放。前九次中五次成功，两次失败，两次中断。只有两对都取得二值评分，均来自寄存器任务。两项成功配对不足以比较跨领域能力。主队列前九次报告 499,373 Token，按未折扣单价估计共 1.620720 元，实际账单未知。
 
-在仓库根目录执行 `python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 6` 可离线重放。[检查点导出器](../../research/cross_model_checkpoint.py)按冻结顺序输出连续前缀，禁止覆盖内容不同的已有文件。未纳入该检查点的 882 个位置不代表当前实时进度。请求摘要能校验历史消息，离线重放无法替代重新运行工业工具。
+## 从失败制品派生新任务
+
+要判断模型卡在哪里，可以固定故障发生前的输入，让模型只补一项观察，也可以给出一个漏检该故障的检查器，让模型修复验证逻辑。以下试验根据前九次观察选择，独立冻结，不计入主队列的 888 个位置。
+
+**补一次寄存器访问。** 在错误区分任务中，即使合法设计和所有错误设计都运行完毕，也可能有两种设计给出相同的读回序列。两份[真实失败输入](../../research/cross_model_append.py)都只剩这样一对。DeepSeek 使用的字节选通反转后不变，Qwen 的访问没有暴露保留位误写。固定原有测试行及顺序，要求恰好追加一行，将六种行为全部区分。两种模型都在两个起点上求解，不告知起点来自哪个服务。
+
+[工业对照](paired-study/derived/append-controls.json)包含两个起点、三种输入和三个评价阶段。12 次实际编译仿真共用约 14.9 秒编译和 3.7 秒仿真。六份修改原始前缀的输入在执行前被拒。充分输入在公开与终局运行中区分六种行为，不充分输入只能区分五种。独立保留运行考察另一缺陷，不充分输入也可能通过该项。保留结果不参与奖励或选题。
+
+**修复读桥时序检查器。** [单笔读取波形](paired-study/read-probe.json)来自两份固定候选的独立仿真。DeepSeek 的提交跳过 Setup，Qwen 未提交的版本未推进到下一采样边沿。研究者的局部变更只用于诊断。由此设计三种[受控错误起点](../../research/bridge_phase/generate.py)，交付[有限状态表](../../research/bridge_phase/spec.md)。[终局判据](../../research/bridge_phase/checker.py)逐个比较所有可达状态对的 64 种下一拍信号，分别检查误报和漏报。该切片只判断读通路时序，未取得完整桥或新 VIP 的工业资格。
+
+[对照复查](paired-study/phase-controls.json)中，同一组随机路径单独使用时，32 组有 4 组漏掉跳过 Setup 的错误。增加定向路径后没有漏掉该错误，两种合法表均通过全部 32 组。这个结果只适用于所测控制集。两模型在该起点均出现宽泛匹配规则挡住更具体规则的情况。Qwen 没有提交，工作区观察不能用作终局判定。
+
+| 探索条件 | 启动 | 成功 / 失败 / 空 | 报告 Token | 观察 |
+| --- | ---: | --- | ---: | --- |
+| [追加激励](paired-study/derived/append-scope.json) | 4 | 4 / 0 / 0 | 45,928 | [Qwen](paired-study/derived/training/qwen-extend-bb1fa6e29187.json)两次失败后公开通过并提交。[DeepSeek](paired-study/derived/training/deepseek-extend-3c876bb42e86.json)一次终稿未经公开复测 |
+| [检查器修复](paired-study/derived/phase-scope.json) | 6 | 0 / 2 / 4 | 227,475 | 两次未提交、一次无效交付、一次在下一请求发出前因预算预留不足中断 |
+
+[十次探索](paired-study/derived/inventory.json)增加九条完整轨迹，合计 426 条研究记录和 379 条可复核轨迹。[用途和来源索引](paired-study/lineage-0009.json)把候选文件、失败动作及父任务联系起来。来源相同的样本须同组处理，另需检查更上游的设计近似性。两个方向的任务、工具预算和判据均不同，不能据此断言某种交付形式普遍更好。下一步优先测量状态表修复中首个误报或漏报的公开反馈是否能改变修改行为。
+
+以下命令只复核封存数据。最后一项重算定向路径的增量。重新运行商业工具需另有合格环境。
+
+```sh
+python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 9
+python3 -m research.cross_model_followup experiments/cross-model-v1/paired-study/derived
+python3 -m research.cross_model_lineage 9
+python3 -m research.bridge_phase.challenge
+```
 
 ## 先导中观察到的行为
 

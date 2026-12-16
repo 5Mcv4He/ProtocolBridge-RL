@@ -38,14 +38,20 @@ def next_slot(root, matrix, policy_hash, reconciled):
     return pending
 
 
-def run(registry,bundle,root,policy,monitor,interruptions,amendment):
+def cost_anchor(extra):
+    if extra is None:
+        return {}
+    return {'additional_receipts':digest(c.evidence_files(extra))}
+
+
+def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     cfg=read(policy)
     h=sha(policy)
     pin=sha(amendment)
     freeze=read(amendment)
     configs=read(bundle)
     entries,matrix=c.inventory(registry)
-    require(freeze==dict(policy=h,code=code(),receipts={p.name:sha(p) for p in interruptions.glob('*.json')})
+    require(freeze==dict(policy=h,code=code(),**cost_anchor(extra),receipts={p.name:sha(p) for p in interruptions.glob('*.json')})
             and freeze['receipts'] and cfg['mode']=='paired' and read(root/'policy.json')==cfg
             and set(cfg['providers'])==set(MODELS) and Path(cfg['root']).resolve()==root.resolve()
             and cfg['index']==sha(registry/'index.json') and cfg['bindings']==sha(bundle)
@@ -58,6 +64,10 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment):
     accepted={v['task_id']:v for v in c.pool.catalog(compact=True)}
     checked=c.adapters.qualify(configs)
     with c.exclusive(root):
+        additional={k:c.meter(extra,k) if extra else c.Counter() for k in MODELS}
+        if extra:
+            require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
+                    ==freeze['additional_receipts'],'Changed secondary charges')
         reconciled={}
         for s in matrix:
             k=s['trial']
@@ -71,6 +81,12 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment):
         require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
         while (slot:=next_slot(root,matrix,h,reconciled)) is not None:
             dispatch.admit_pair(root,cfg,slot)
+            for key,limits in cfg['providers'].items():
+                peer=slot['trial'].replace(slot['provider']+'-',key+'-',1)
+                if not (root/peer).exists():
+                    combined=c.meter(root,key)+additional[key]
+                    require(combined['starts']<limits['max_starts'],'Joint start cap')
+                    c.reserve(limits,combined,dict(max_tokens=c.LIMITS['output_per_response']))
             provider=slot['provider']
             budget=cfg['providers'][provider]
             row=entries[slot['condition']]
@@ -97,7 +113,8 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment):
             def guard(body):
                 require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin,
                         'Policy or bundle changed')
-                c.reserve(budget,c.meter(root,provider),body)
+                require(cost_anchor(extra).items()<=freeze.items(),'Changed supplemental receipts')
+                c.reserve(budget,c.meter(root,provider)+additional[provider],body)
             try:
                 c.episode.run(d,task,files,grader,provider,c.live(d,provider,guard))
                 result=c.episode.review(d,task,files,grader,provider,check)
@@ -124,4 +141,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ('registry','bundle','root','policy','monitor','interruptions','amendment'):
         parser.add_argument(key,type=Path)
+    parser.add_argument('--extra',type=Path)
     run(**vars(parser.parse_args()))

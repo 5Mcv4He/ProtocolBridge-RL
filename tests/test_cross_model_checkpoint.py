@@ -71,3 +71,13 @@ class PairedCheckpoint(unittest.TestCase):
         self.assertEqual(cp.grade_cost(g),dict(compile=[1],simulation=[2]))
         g.update(compile_seconds=1)
         self.assertEqual(cp.grade_cost(g)['compile'],[1])
+
+    def test_same_final_outcome_different_trajectories(self):
+        results=cp.verify(self.data,8)['results']
+        runs={r['provider']:r for r in results.values() if r['task']=='diag_isolate_apb_register_mixed_v1'}
+        self.assertEqual([r['reward'] for r in runs.values()],[1,1])
+        self.assertTrue(runs['deepseek']['verified_repair'])
+        self.assertTrue(runs['deepseek']['regression'])
+        self.assertTrue(runs['qwen']['submitted_untested'])
+        self.assertFalse(runs['qwen']['verified_repair'])
+        self.assertEqual(runs['qwen']['changes']['unchanged'],1)
