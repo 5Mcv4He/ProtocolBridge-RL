@@ -1,8 +1,8 @@
 # 从任务包到可核查的轨迹交付
 
-当前[研究库存](../experiments/cross-model-v1/inventory.json)为 **406 条研究记录、362 条公开可复核工具轨迹**。两次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[三个直接函数调用试次](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
+[首批配对检查点](../experiments/cross-model-v1/paired-study/inventory-0006.json)累计 **413 条研究记录、367 条公开可复核工具轨迹**。四次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[四次先导和首批正式试次](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[先导前逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
 
-[最新 30 条交付](../experiments/activity-v4/replay.json)均可重放。读回逻辑、缩减激励、桥修复和板级约束分别在原始交付文件上评分。PrimeTime 用时单列在[逐次研究表](../experiments/activity-v4/results/trials.json)，不能把时序分析时长算作仿真。后续[增量修复](../experiments/activity-v4/patch-sdk)使用实际失败终稿构造起点。原生工具的确定性检查没有模型请求，不增加交换库存。
+[活动研究第四轮的 30 条交付](../experiments/activity-v4/replay.json)均可重放。读回逻辑、缩减激励、桥修复和板级约束分别在原始交付文件上评分。PrimeTime 用时单列在[逐次研究表](../experiments/activity-v4/results/trials.json)，不能把时序分析时长算作仿真。后续[增量修复](../experiments/activity-v4/patch-sdk)使用实际失败终稿构造起点。原生工具的确定性检查没有模型请求，不增加交换库存。
 
 [诊断与接收覆盖](../experiments/activity-v2/README.md)的十个历史会话仍用 v9。按计划中的反馈条件、起点与目标区分试次，不能只看交换版本。[当时的统一复核](../scripts/activity_pool_v2.py)在原生回放后重算公开与独立作业，再核对[导出哈希](../experiments/activity-v2/replay.json)。
 

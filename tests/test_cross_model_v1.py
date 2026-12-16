@@ -25,6 +25,22 @@ class TestCampaign(unittest.TestCase):
         self.assertEqual(a,b)
         self.assertEqual([t['function']['name'] for t in a['tools']],['read','edit','test','submit'])
 
+    def test_shared_endpoint_requires_explicit_mainland_region(self):
+        with patch.dict(os.environ,{'DASHSCOPE_API_KEY':'sk-'+'fixture'},clear=True):
+            for region in ('','other'):
+                os.environ['DASHSCOPE_REGION']=region
+                with self.assertRaises(ValueError):
+                    transport.endpoint('qwen')
+            os.environ['DASHSCOPE_REGION']='cn-beijing'
+            self.assertEqual(transport.endpoint('qwen')[0],
+                'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions')
+            os.environ['DASHSCOPE_WORKSPACE_ID']=''
+            with self.assertRaises(ValueError):
+                transport.endpoint('qwen')
+            os.environ['DASHSCOPE_WORKSPACE_ID']='my-workspace'
+            self.assertEqual(transport.endpoint('qwen')[0],
+                'https://my-workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions')
+
     def test_subscription_closed(self):
         with patch.dict(os.environ,{'DASHSCOPE_API_KEY':'sk-sp-'+'invalid'}):
             with self.assertRaises(ValueError):

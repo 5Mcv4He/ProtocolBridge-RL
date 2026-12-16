@@ -1,0 +1,127 @@
+"""Continue the original paired order past independently reconciled public timeouts.
+
+Use an external receipt, never rewrite an interrupted directory or substitute a
+completion seal. This entry shares the exact provider meter and episode engine.
+"""
+import argparse
+from pathlib import Path
+import time
+
+from research import cross_model_interrupt as interrupt, cross_model_dispatch as dispatch
+from research.cross_model_v1 import campaign as c
+from research.cross_model_v1.episode import read, sha, save
+from research.cross_model_v1.transport import require, MODELS, digest
+
+
+def code():
+    return {Path(p).name:sha(p) for p in (__file__,interrupt.__file__,dispatch.__file__)}
+
+
+def next_slot(root, matrix, policy_hash, reconciled):
+    pending=None
+    found=set()
+    known={s['trial'] for s in matrix}
+    require(all(p.name in known for p in root.iterdir() if p.is_dir()),'Foreign trial')
+    for slot in matrix:
+        key=slot['trial']
+        folder=root/key
+        state=c.inspect_trial(folder,slot,policy_hash)
+        if state=='pending':
+            pending=pending or slot
+            continue
+        require(pending is None,'Gap in paired queue')
+        if state=='review_required':
+            require(key in reconciled and reconciled[key]==digest(c.evidence_files(folder)),
+                    'Unreviewed interruption or changed raw files')
+            found.add(key)
+    require(found==set(reconciled),'Extraneous interruption')
+    return pending
+
+
+def run(registry,bundle,root,policy,monitor,interruptions,amendment):
+    cfg=read(policy)
+    h=sha(policy)
+    pin=sha(amendment)
+    freeze=read(amendment)
+    configs=read(bundle)
+    entries,matrix=c.inventory(registry)
+    require(freeze==dict(policy=h,code=code(),receipts={p.name:sha(p) for p in interruptions.glob('*.json')})
+            and freeze['receipts'] and cfg['mode']=='paired' and read(root/'policy.json')==cfg
+            and set(cfg['providers'])==set(MODELS) and Path(cfg['root']).resolve()==root.resolve()
+            and cfg['index']==sha(registry/'index.json') and cfg['bindings']==sha(bundle)
+            and set(cfg['enabled'])=={s['task'] for s in matrix}
+            and c.unchanged(cfg) and cfg['source_files']==c.code(),'Unmatched resumption scope')
+    capacity=c.resource_check(monitor,cfg)
+    for provider in MODELS:
+        proof=cfg['compatibility'][provider]
+        require(c.compatibility(provider,proof['folder'],entries,configs)==proof['seal'],'Changed pilot')
+    accepted={v['task_id']:v for v in c.pool.catalog(compact=True)}
+    checked=c.adapters.qualify(configs)
+    with c.exclusive(root):
+        reconciled={}
+        for s in matrix:
+            k=s['trial']
+            receipt=interruptions/(k+'.json')
+            if receipt.name not in freeze['receipts']:
+                continue
+            outcome=interrupt.audit(root/k,s,entries[s['condition']],policy,bundle,checked)
+            require(read(receipt)==outcome and sha(receipt)==freeze['receipts'][receipt.name],
+                    'Unaudited interruption')
+            reconciled[k]=outcome['receipt']
+        require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
+        while (slot:=next_slot(root,matrix,h,reconciled)) is not None:
+            dispatch.admit_pair(root,cfg,slot)
+            provider=slot['provider']
+            budget=cfg['providers'][provider]
+            row=entries[slot['condition']]
+            if row['kind']=='generated':
+                checked=c.adapters.qualify(configs)
+            if row['kind']=='activity':
+                require(accepted[row['task_id']].items()<=row.items(),'Stale activity')
+            task,files,grader,check=c.adapters.select(row,configs,checked)
+            config=configs['activities'][row['task_id']] if row['kind']=='activity' else cfg
+            require(sha(files[task['deliverable']])==row['initial'] and sha(files['spec.md'])==row['spec']
+                    and task['task_id']==row['task_id'] and task.get('public_tests',4)==row['public_tests'],
+                    'Unbound visible inputs')
+            def pinned():
+                require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin
+                        and read(root/'policy.json')==cfg and freeze['code']==code()
+                        and c.unchanged(cfg) and c.code()==cfg['source_files'] and c.unchanged(config),
+                        'Continuation drift')
+            pinned()
+            capacity(dict(row,kind='generated') if row.get('domain')=='x2p' else row)
+            d=root/slot['trial']
+            d.mkdir()
+            save(d/'slot.json',dict(slot=slot,policy=h))
+            save(d/'plan.json',dict(inputs=row,profile=sha(bundle),budget=budget))
+            def guard(body):
+                require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin,
+                        'Policy or bundle changed')
+                c.reserve(budget,c.meter(root,provider),body)
+            try:
+                c.episode.run(d,task,files,grader,provider,c.live(d,provider,guard))
+                result=c.episode.review(d,task,files,grader,provider,check)
+                pinned()
+                require(result['server_models']==[MODELS[provider]] and
+                        (result['reward'] in (0,1) or result['category'] in ('agent_incomplete','invalid_submission')),
+                        'Review provider identity or rating')
+                save(d/'result.json',result)
+                projection=c.exchange.project(d,slot['trial'],task,provider,result,starter=files[task['deliverable']])
+                save(d/'projection.json',projection)
+                if result['submitted']:
+                    held=read(d/'reserved.json')
+                    require(held['source_sha256']==result['source'],'Wrong reserved submission')
+                    save(d/'evaluation.json',dict(trial=slot['trial'],receipt=sha(d/'reserved.json'),
+                        source=result['source'],category=held['category'],reward=held['reward']))
+                save(d/'completion.json',dict(result_sha256=sha(d/'result.json'),evidence_files=c.evidence_files(d)))
+            except Exception as exc:
+                save(d/'review-required.json',dict(error=type(exc).__name__,time=time.time()))
+                raise
+            print(slot['trial'],result['category'],result['reported_tokens'],flush=True)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    for key in ('registry','bundle','root','policy','monitor','interruptions','amendment'):
+        parser.add_argument(key,type=Path)
+    run(**vars(parser.parse_args()))

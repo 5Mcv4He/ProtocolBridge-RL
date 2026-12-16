@@ -54,7 +54,10 @@ def endpoint(provider):
     require(provider=='qwen', 'Unknown profile')
     key = os.environ['DASHSCOPE_API_KEY']
     require(key.startswith('sk-') and not key.startswith('sk-sp-') and key==key.strip(), 'Batch API credential required')
-    workspace = os.environ['DASHSCOPE_WORKSPACE_ID']
+    workspace = os.environ.get('DASHSCOPE_WORKSPACE_ID')
+    if workspace is None and os.environ.get('DASHSCOPE_REGION')=='cn-beijing':
+        return 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', key
+    require(workspace is not None, 'Set the mainland workspace or explicitly select cn-beijing')
     require(re.fullmatch('[a-zA-Z0-9-]{1,64}',workspace), 'Expected mainland workspace ID')
     return f'https://{workspace}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions', key
 
