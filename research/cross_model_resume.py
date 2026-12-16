@@ -43,6 +43,13 @@ def cost_anchor(extra):
     if extra is None:
         return {}
     anchors={'additional_receipts':digest(c.evidence_files(extra))}
+    supplemental_files={}
+    for name in ('validation','continuation'):
+        trial_root=extra.parent/name
+        if trial_root.exists():
+            supplemental_files[name]=digest(c.evidence_files(trial_root))
+    if supplemental_files:
+        anchors['supplemental_files']=supplemental_files
     probe=extra.parent/'availability-01.json'
     if probe.exists():
         anchors['availability']=sha(probe)
@@ -51,6 +58,9 @@ def cost_anchor(extra):
 
 def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     cfg=read(policy)
+    sibling=root.parent/'read-phase'
+    if any((root.parent/name).exists() for name in ('read-phase','validation','continuation')):
+        require(extra is not None and extra.resolve()==sibling.resolve(),'Missing supplemental accounting')
     h=sha(policy)
     pin=sha(amendment)
     freeze=read(amendment)
@@ -73,6 +83,13 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
         if extra:
             require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
                     ==freeze['additional_receipts'],'Changed secondary charges')
+            for name in freeze.get('supplemental_files',{}):
+                require(name in ('validation','continuation'),'Unknown branch')
+                branch=extra.parent/name
+                plan=read(branch/'plan.json')
+                require(plan['policy']==h,'Different branch policy')
+                for key in MODELS:
+                    additional[key].update(c.meter(branch,key))
         if 'availability' in freeze:
             additional['qwen'].update(rate.probe_cost(extra.parent/'availability-01.json'))
         refused={}
@@ -93,6 +110,10 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             reconciled[k]=outcome['receipt']
         require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
         while (slot:=next_slot(root,matrix,h,reconciled)) is not None:
+            # Only pause between complete trials, before opening any new position.
+            if (root.parent/'pause-before-next').exists():
+                print('Paused before',slot['trial'],flush=True)
+                return
             for key,limits in cfg['providers'].items():
                 peer=slot['trial'].replace(slot['provider']+'-',key+'-',1)
                 if not (root/peer).exists():
