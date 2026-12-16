@@ -6,7 +6,7 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 
 ## 配对实验怎样读
 
-[主队列前十六个位置](paired-study/inventory-0016.json)包含八对启动。[逐条件覆盖表](paired-study/coverage-0016.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
+[主队列前二十二个位置](paired-study/inventory-0022.json)包含十一对启动。[逐条件覆盖表](paired-study/coverage-0022.csv)保留未测条件及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
 | 工程要求 | DeepSeek Flash | Qwen4-Max |
 | --- | --- | --- |
@@ -14,20 +14,25 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 | APB 只读寄存器错误检出 | [通过](paired-study/training/deepseek-009fe56abadd0a8de585-01.json)，12,183 Token | [通过](paired-study/training/qwen-009fe56abadd0a8de585-01.json)，4,382 Token |
 | X2P 等待、响应与背压激励 | [通过](paired-study/training/deepseek-01756062ee07c93cf985-01.json)，8,488 Token | [可信构建复制失败](paired-study/interruptions/qwen-01756062ee07c93cf985-01.json)，4,777 Token |
 | APB 混合寄存器错误区分 | [通过，公开通过后曾回归](paired-study/training/deepseek-0308fda248187c79b3fd-01.json) | [通过，终稿未公开复测](paired-study/training/qwen-0308fda248187c79b3fd-01.json) |
-| X2P 三目标路由 | [超出响应时限](paired-study/training/deepseek-04b7d625bb5349fbf3af-01.json) | [两次编译失败后提交通过](paired-study/training/qwen-04b7d625bb5349fbf3af-01.json) |
+| X2P 三个相邻的非页对齐窗口 | [超出响应时限](paired-study/training/deepseek-04b7d625bb5349fbf3af-01.json) | [两次编译失败后提交通过](paired-study/training/qwen-04b7d625bb5349fbf3af-01.json) |
 | AHB 整字访问与地址映射 | [终局功能失败](paired-study/training/deepseek-04f34f8e3580cba58810-01.json) | [服务限流](paired-study/interruptions/qwen-04f34f8e3580cba58810-01.json)，第 4 次请求缺少用量 |
 | AHB 跨边界地址窗口 | [功能失败](paired-study/training/deepseek-067aa831e39bbfb5c6bd-01.json) | [功能失败](paired-study/training/qwen-067aa831e39bbfb5c6bd-01.json) |
 | RFFE 寄存器读写 | [事务不匹配](paired-study/training/deepseek-0689fce147361adc21ce-01.json) | [事务不匹配](paired-study/training/qwen-0689fce147361adc21ce-01.json) |
+| X2P 两个相邻窗口和一个远端窗口 | [通过](paired-study/training/deepseek-0ea8f99fe97bd42793b2-01.json)，40,891 Token | [通过](paired-study/training/qwen-0ea8f99fe97bd42793b2-01.json)，15,076 Token |
+| 写一清零状态检查器 | [通过](paired-study/training/deepseek-0f9920d078c6b474cbc1-01.json) | [通过](paired-study/training/qwen-0f9920d078c6b474cbc1-01.json) |
+| 尾零计数综合修复 | [通过](paired-study/training/deepseek-14b5a0c385d3023a272f-01.json) | [通过](paired-study/training/qwen-14b5a0c385d3023a272f-01.json) |
 
 AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。DeepSeek 的终稿同时拉高了选择和使能。两次公开测试均返回时序错误，此后又编辑十次，其中两次回到先前版本，最终提交没有经过公开复测。Qwen 的仿真超时，没有收到测试反馈。另一处 X2P 中断源于共享构建被误清，恢复后用同一份已通过的激励复测，合法桥完成 22 笔事务，等待时序错误桥被拒绝。两次中断均保留空奖励。
 
 两侧均通过的寄存器任务仍能区分行为。Qwen 首测通过后提交，DeepSeek 首测通过后增加输入，第二次输入无效，第三次通过再提交。无效输入没有进入功能验证。这个过程不算功能失败后的修复。
 
-三目标路由上，Qwen 前两版因信号存在多个驱动而编译失败。第三版直接提交，终局通过。这可以作为正确交付候选，但缺少公开复验。整字桥上，DeepSeek 首版也未编译成功。原审计器要求检查不存在的仿真器版本，重放因而中断。[修正后的审计](../../research/cross_model_compile_review.py)核对候选诊断、实际编译器版本及材料包。[恢复记录](paired-study/compile-review.json)保留原有编译失败与后续功能失败。Qwen 的公开测试确实执行，但下一次请求遇到限流，不能确认模型收到了反馈。
+非页对齐路由上，Qwen 前两版因信号存在多个驱动而编译失败。第三版直接提交，终局通过。这可以作为正确交付候选，但缺少公开复验。整字桥上，DeepSeek 首版也未编译成功。原审计器要求检查不存在的仿真器版本，重放因而中断。[修正后的审计](../../research/cross_model_compile_review.py)核对候选诊断、实际编译器版本及材料包。[恢复记录](paired-study/compile-review.json)保留原有编译失败与后续功能失败。Qwen 的公开测试确实执行，但下一次请求遇到限流，不能确认模型收到了反馈。
 
-[早期库存](inventory.json)加上 Qwen 先导和十六次正式启动，合计 423 条研究记录、376 条公开完整轨迹。主队列六次成功，七次失败，三次中断。五对具有两侧二值结果，寄存器两对同成，三目标路由一对结果不同，跨边界窗口和 RFFE 两对同败。样本不足以推断稳定能力差异。
+[早期库存](inventory.json)加上 Qwen 先导和二十二次正式启动，合计 429 条研究记录、382 条公开完整轨迹。主队列十二次成功，七次失败，三次中断。八对具有两侧二值结果，五对同成，非页对齐路由一对结果不同，跨边界窗口和 RFFE 两对同败。样本不足以推断稳定能力差异。
 
-[执行账目](paired-study/work-0016.json)另计公开、终局和保留运行。主队列报告 952,705 Token，有回执部分按未折扣单价估计 5.194196 元，实际账单未知。限流请求的预算预留不计作已报告用量。56 次编译和 192 次仿真中分别只有 47 次和 45 次可直接取得工具计时。共 61 次评分调用耗时约 3,069 秒，包含准备、传输和工具等待。单独看三目标路由，两次求解合计占 140 次仿真。失败可能提前结束，使用固定的场景计划数推算会高估实际执行量。
+[执行账目](paired-study/work-0022.json)另计公开、终局和保留运行。主队列报告 1,031,511 Token，有回执部分按未折扣单价估计 5.667304 元，实际账单未知。限流请求的预算预留不计作已报告用量。74 次编译和 356 次仿真中分别只有 59 次和 57 次可直接取得工具计时。共 79 次评分调用耗时约 4,684 秒，包含准备、传输和工具等待。两个三目标路由条件的四次求解占 292 次仿真和约 2,982 秒评分时间。其中两个相邻窗口加远端窗口的两份提交都在首次公开测试通过，仍须分别执行终局与保留场景。失败可能提前结束，使用固定的场景计划数推算会高估实际执行量。
+
+[交付与成本分解](paired-study/yield-0022.json)保留每次求解，另按最终文件去重。尾零计数上，两次尝试各自首次公开通过并独立交付了完全相同的源码。主队列共 12 次正确交付，11 份不同的正确文件。10 次在最后一次编辑后通过公开复验，2 次交付了从未公开测试的版本。唯一的公开失败修复链发生在一次已经通过后的回归。把中断与失败的已知消耗也计入，每次正确交付平均约用 8.6 万报告 Token 和 390 秒评分时间。缺失用量和实际账单仍未知，不能用这个混合均值外推所有任务。
 
 ## 从失败制品派生新任务
 
@@ -46,7 +51,7 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 | [追加激励](paired-study/derived/append-scope.json) | 4 | 4 / 0 / 0 | 45,928 | [Qwen](paired-study/derived/training/qwen-extend-bb1fa6e29187.json)两次失败后公开通过并提交。[DeepSeek](paired-study/derived/training/deepseek-extend-3c876bb42e86.json)一次终稿未经公开复测 |
 | [检查器修复](paired-study/derived/phase-scope.json) | 6 | 0 / 2 / 4 | 227,475 | 两次未提交、一次无效交付、一次在下一请求发出前因预算预留不足中断 |
 
-[十次探索](paired-study/derived/inventory.json)增加九条完整轨迹，合计 433 条研究记录和 385 条可复核轨迹。[用途和来源索引](paired-study/lineage-0016.json)把候选文件、失败动作及父任务联系起来。来源相同的样本须同组处理，另需检查更上游的设计近似性。两个方向的任务、工具预算和判据均不同，不能据此断言某种交付形式普遍更好。下一步优先测量状态表修复中首个误报或漏报的公开反馈是否能改变修改行为。
+[十次探索](paired-study/derived/inventory.json)增加九条完整轨迹，合计 439 条研究记录和 391 条可复核轨迹。[用途和来源索引](paired-study/lineage-0022.json)把候选文件、失败动作及父任务联系起来。来源相同的样本须同组处理，另需检查更上游的设计近似性。两个方向的任务、工具预算和判据均不同，不能据此断言某种交付形式普遍更好。下一步优先测量状态表修复中首个误报或漏报的公开反馈是否能改变修改行为。
 
 ## 怎样证明两份失败只代表一个缺陷
 
@@ -69,15 +74,16 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 一种解释是，之前的修改删掉了所有最短答案，模型必须回到更早的文件。我们将[工业穷举记录](../activity-v3/subsets.json)与[独立重算](paired-study/trim-paths.json)对齐，在每个终稿内再找保持顺序和重复次数的子序列。七份合法终稿均保留至少一个全局最短解。例如历史第 394 行的 W1C 终稿有三笔请求，删除其中恰好一笔可以保留五种可区分行为，另两种删法均丢失区分能力。这次分析没有向原模型追加反馈。
 
-[起点生成器](../../research/cross_model_trim_starts.py)排除一份不合法文件和两份与原始行序列相同的文件，得到[五份约束更窄的起点](paired-study/trim-starts.json)。它们沿用原设备和最短长度，只允许从失败终稿继续删除。W1C 的三行起点和混合寄存器的六行起点分别有一个和两个最短答案。原始提交、离线可达性和新起点的实际功能准入分别记录。
+[起点生成器](../../research/cross_model_trim_starts.py)排除一份不合法文件和两份与原始行序列相同的文件，得到[五份约束更窄的起点](paired-study/trim-starts.json)。它们沿用原设备和最短长度，只允许从失败终稿继续删除。W1C 的三行起点和混合寄存器的六行起点分别有一个和两个最短答案。[本地逐子序列复验](paired-study/trim-lab.json)重新编译仿真全部 70 种非空选择，核对 1,416 次观察。3 种达到最短，11 种能区分但过长，56 种仍有碰撞。这里按保留的行位置计数。[工业验收入口](../../research/cross_model_trim_gate.py)还要求旧起始文件越过新范围时被拒绝。原始提交、离线可达性和新起点的实际功能准入分别记录。
 
 ```sh
 python3 -m research.cross_model_trim_history
 python3 -m research.cross_model_trim_paths
+python3 -m research.cross_model_trim_lab "$NEW_DIR/lab.json"
 python3 -m research.cross_model_trim_starts --material av4-t-00 "$NEW_DIR/w1c"
 ```
 
-前两项默认核对公开汇总。持有原始归档时可以分别加 `--archive "$ACTIVITY_V4"` 复查原始测试。第三项从公开训练侧提交生成新的工作区，不读取保留评价。
+前两项默认核对公开汇总。持有原始归档时可以分别加 `--archive "$ACTIVITY_V4"` 复查原始测试。第三项使用 Icarus Verilog 13。最后一项从公开训练侧提交生成新的工作区，不读取保留评价。
 
 ## RFFE 读回失败能说明寄存器写错吗
 
@@ -122,10 +128,11 @@ python3 -m research.cross_model_word_session "$NEW_DIR/session.json"
 以下命令只复核封存数据。最后一项重算定向路径的增量。重新运行商业工具需另有合格环境。
 
 ```sh
-python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 16
+python3 -m research.cross_model_checkpoint experiments/cross-model-v1/paired-study 22
 python3 -m research.cross_model_followup experiments/cross-model-v1/paired-study/derived
-python3 -m research.cross_model_lineage 16
-python3 -m research.cross_model_resource_rows 16
+python3 -m research.cross_model_lineage 22
+python3 -m research.cross_model_resource_rows 22
+python3 -m research.cross_model_yield 22
 python3 -m research.bridge_phase.challenge
 ```
 
