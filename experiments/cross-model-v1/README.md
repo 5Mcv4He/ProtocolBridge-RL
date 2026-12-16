@@ -56,6 +56,24 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 [反馈复查](paired-study/phase-feedback.json)只重建首个可解释公开失败之后的下一次请求，去掉新增字段后须还原原请求摘要。五条完整轨迹中四条可显示首处信号差异，一条只有无效交付。这些信息从未发给原模型。用 `python3 -m research.cross_model_witness "$NEW_DIR" --materials` 可在新目录生成可见文件。
 
+## RFFE 读回失败能说明寄存器写错吗
+
+两份终稿在工业评分中都没有完成正确的读回。要把存储内容与总线驱动分开，可以在读数据、奇校验、Bus Park 和释放时刻分别观察输出。Bus Park 要求从设备先驱动低电平，再放开总线。若检查器只比较解释为零的数字输入，持续高阻就可能冒充正确的低电平。
+
+[新编写的主设备](../../research/cross_model_rffe.sv)先读复位值，写两个不同地址，再检查读回、别名和复位。两份原始终稿的五帧在这十一处采样均为高阻。缺少应答已足以判错，存储更新还没有从引脚得到验证。[22 次独立编译仿真](paired-study/rffe-pins.json)也包括普通读写和写一清零两种规则下的四个合法实现和十六个错误对照。两种地址错误在这些读回上表现一致，不能据此判定写入端或读取端哪一个有错。
+
+据此派生[采样点检查器修复](../../research/cross_model_pin_checker.py)。要求在 `accept.sv` 交付单个受限的 SystemVerilog 表达式。可信侧解析允许的标记，再把表达式放入固定测试台。每个结果必须是确定的接受或拒绝。除实际引脚记录外，还穷举 160 个有限输入组合，包括输出使能与物理总线不一致的情形。
+
+[终局控制](paired-study/pin-controls.json)中两种合法表达式都正确判定全部 820 个样本。忽略使能漏报 18 次，误用普通相等比较产生 174 个不确定输出。保留运行改用写一清零的记录，仍共享同一张穷举表。这里只验证采样点判断，不能证明任意帧时序正确。[两个接口的脚本回放](paired-study/pin-native.json)都完成了失败、非法、通过、提交和独立复核。它们不计入真实模型记录。
+
+[定向试验清单](paired-study/validation/scope.json)冻结上述检查器、同前缀反例和整字写入诊断。每种交付各安排两个模型独立求解，沿用总预算，单独核算。本地 Icarus 对照不能替代工业 VIP 资格。复核命令使用新目录。
+
+```sh
+python3 -m research.cross_model_rffe "$NEW_DIR/pins.json"
+python3 -m research.cross_model_pin_checker "$NEW_DIR/checks.json"
+python3 -m research.cross_model_pin_session "$NEW_DIR/pin-session.json"
+```
+
 ## 相同终局错误能否用相同方法修复
 
 两份跨边界桥的工业终局均报功能错误。把提交文件逐字取回，给两个桥相同的七个整字写请求，用 [Icarus 测试台](../../research/cross_model_boundary.sv)逐拍检查 APB 选择、地址、数据和字节使能。[逐例记录](paired-study/window-writes.json)说明两者需要不同的修复。
