@@ -2,13 +2,13 @@
 
 先分清任务和求解条件。给定同一段 FIFO 事件，可以要求找出能检出错误的最短序列，也可以从一份顺序有误的提案开始修复。二者共享硬件和判据，模型看到的起点不同。把这两次求解当成同条件重复，会把起点的影响混进模型差异。
 
-DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。首轮配对已完成，后续重复单列。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
+DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。首轮配对已完成，第二轮已有 76 个条件取得双侧启动记录。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
 
 ## 配对实验怎样读
 
-[分轮库存](paired-study/sweeps-0296.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 747 条研究记录、695 条完整轨迹。
+[分轮库存](paired-study/sweeps-0448.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 899 条研究记录、844 条完整轨迹。
 
-[主队列首轮 296 个位置](paired-study/inventory-0296.json)包含 148 对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0296.csv)标出未测重复及别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
+[主队列首轮 296 个位置](paired-study/inventory-0296.json)包含 148 对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0296.csv)保留首轮快照和别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
 | 工程要求 | DeepSeek Flash | Qwen4-Max |
 | --- | --- | --- |
@@ -45,11 +45,34 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 [独立评估](paired-study/evaluation/comparison-0296.json)只比较绑定同一终稿的两份回执。65 份诊断提交另测额外故障。36 份同时达到原目标并检出额外故障，12 份未达到原目标但检出了额外故障，11 份只达到了原目标，3 份两项都失败，另 3 份两项均无二值结果。其余任务按各自的保留判据复核。保留结果不参与训练筛选、选题和原奖励计算。
 
+### 重复一次，模型之间的差异还在吗
+
+[前 448 个位置](paired-study/inventory-0448.json)包含首轮 296 次启动和第二轮的前 152 次。[逐条件覆盖表](paired-study/coverage-0448.csv)保留未到达的 440 个位置。主队列有 438 条完整轨迹，273 次成功、142 次失败、33 次奖励为空，空值含 10 次中断。[执行账目](paired-study/work-0448.json)与[数据用途](paired-study/yield-0448.json)按试次核算。已报告 14,402,980 Token，按不计缓存折扣的单价估算 95.71 元，实际账单未知。
+
+| 第二轮的已运行部分 | 启动 | 完整轨迹 | 提交 | 成功 | 失败 | 空值 | 完整修复链 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepSeek | 76 | 75 | 72 | 46 | 24 | 6 | 10 |
+| Qwen | 76 | 74 | 72 | 49 | 23 | 4 | 11 |
+
+[按相同条件配对](paired-study/repeats-1-2-0448.json)后，76 个条件中有 59 个取得四次可信二值结果。41 个条件的两侧结果在两轮间完全相同，18 个发生变化。尤其值得注意的是，在首轮只有一方通过的 14 个可比较条件中，第二轮仅 6 个仍由同一方单独通过，6 个变成同成或同败，2 个胜负互换。另 17 个条件至少缺一个二值结果，无法判断是否延续。队列顺序决定当前样本构成，两次重复也不足以估计稳定的模型差距。
+
+[独立保留评估](paired-study/evaluation/comparison-0448.json)单独存放。重复求解检查的是相同条件的可重复性，不能用来证明遇到新硬件或新缺陷时的迁移能力。
+
+### 复位后为什么接不到第一笔请求
+
+[DeepSeek 的未提交原稿](paired-study/interruptions/deepseek-56a45fe9630bc6a336f0-02.json)在公开测试超时。接收条件要求状态为 `ST_WRITE` 且就绪信号为高，但这个状态本身又把就绪信号拉低。复位释放后立即发请求，外部看见握手，内部却没有捕获请求。先空闲一两拍，请求连握手也无法完成。
+
+[首笔传输修复](../../research/cross_model_first_transfer.py)保留原稿，只允许改动复位状态、等待条件和两处相同的局部地址表达式。[独立引脚检查](../../research/cross_model_first_transfer.sv)从上游握手开始计时，观察下游建立、访问、数据和上游完成。两个参考在 54 个公开场景、270 个终局场景和另换等待与数据的 270 个场景中均通过。[24 种改法](paired-study/first-transfer.json)中只有一种在三组中全部通过。只修等待和地址会漏掉复位释放后立即到达的请求。
+
+[双接口重放](paired-study/first-session.json)用脚本分别检查原稿失败、越界编辑无效、修复成功和同源码提交。没有发起模型请求。检查限于复位后的首个对齐整字访问，所有场景公开，尚未通过工业准入。原始中断保留空奖励。
+
 ### 同一道桥接题，为什么两次超时要分开记
 
 总线桥可以在 APB 写入完成的同一拍结束上游 AHB 响应，也可以多等一拍。原[复位场景](../../task_families/ahb_to_apb_v1/tb.sv.in)等待写入已经生效但 AHB 仍有响应未完成的时刻，再复位并读回。对同拍完成的实现，这个中间状态可能根本不存在。
 
 [Qwen 的公开测试](paired-study/interruptions/qwen-9df66e379eab748f348b-01.json)前三个场景通过，第四个场景的内部计时器到期，记录了一个已接受且已完成的请求。仿真进程正常退出，任务没有提交。[独立引脚重放](paired-study/commit-reset.json)使用三种等待长度。原稿在写入完成时已结束上游响应，两种参考结构仍有待完成响应。三者复位后均能读回数据。过早响应和复位期间重新发起写入的对照各自暴露异常。这个局部检查解释了触发条件的限制，无法证明原稿满足完整契约。后续需要分别观察同拍完成和延迟完成，并在后者继续验证复位取消。
+
+另一次 [Qwen 的两次编辑](paired-study/interruptions/qwen-5b2e2d1a34143d29cebf-02.json)展示了修正错误后仍无法评分的情况。第一版在 APB 建立阶段送出零值，到访问阶段才改用正确数据。第二版改为直接使用写数据，公开测试的前三个场景通过，第四个复位场景超时。[两版原码和四个对照的独立重放](paired-study/reset-progress.json)确认写数据已修正，两版均在同一拍完成写入和响应。这里可以确认局部修改的效果，不能计作成功交付。
 
 [DeepSeek 的同题轨迹](paired-study/training/deepseek-9df66e379eab748f348b-01.json)有两次公开时序失败，之后修改并提交。终局和保留仿真分别达到外部时间限制，均返回 124。独立重放确认交互、终稿以及两次超时记录，可以保留完整轨迹。两侧都没有可信二值奖励，均不进入成功或失败对照。参见[公开中断核验](../../research/cross_model_interrupt.py)和[已提交超时核验](../../research/cross_model_terminal_timeout.py)。
 
@@ -261,9 +284,15 @@ python3 -m research.cross_model_cohorts 68 10
 python3 -m research.cross_model_recovery_report 68 6
 python3 -m research.cross_model_checker_report --resumed
 python3 -m research.cross_model_sweeps 296
+python3 -m research.cross_model_sweeps 448
+python3 -m research.cross_model_repeatability 448
+python3 -m research.cross_model_first_transfer
 python3 -m research.cross_model_io_review
 # 下行需要 Icarus Verilog 的 iverilog 与 vvp
 python3 -m research.cross_model_commit_reset
+python3 -m research.cross_model_first_transfer --simulate
+python3 -m research.cross_model_first_session
+python3 -m research.cross_model_reset_progress
 python3 -m research.cross_model_subset_review
 python3 -m research.cross_model_lane_repair
 python3 -m research.cross_model_edit_cost 68

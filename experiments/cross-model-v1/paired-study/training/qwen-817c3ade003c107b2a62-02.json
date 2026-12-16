@@ -1,0 +1,313 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-817c3ade003c107b2a62-02",
+  "task": {
+    "task_id": "i2c_completion_word_v1",
+    "deliverable": "i2c_sink.sv",
+    "profile": "finite"
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 4,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "ef875d339cbe78bc0ade2a907764e417e4b632919e4e935bea6ddf0b08152856",
+  "seal": null,
+  "initial": {
+    "spec.md": "# I²C 接收骨架中的数据交付补全\n\n主设备通过串行总线写入数据，本模块将它转换为系统时钟域中的单拍数据事件。本版本提供串行协议基础，重点测量数据事件交付；word 版本进一步测量局部组字状态的生命周期。可信侧仍验证完整接口，改动骨架导致的时序回归也会失败。\n\n## 固定接口与时钟\n\n唯一模块 `i2c_sink`，端口按顺序为输入 `clk,rst_n,scl,sda`（各 1 位），输出 `sda_drive_low,item_valid`（各 1 位）及 `item_data[15:0]`。只修改 i2c_sink.sv；无参数、其他模块、外部实例或层次引用。clk 为 100 MHz。rst_n 为低有效同步复位，持续至少 3 个 clk 上升沿；复位后两个控制输出和 item_data 均为 0。只在总线空闲时复位，开始下一事务前至少等待 10 个 clk 周期。\n\n`sda_drive_low=1` 请求外部开漏驱动将 SDA 拉低，0 表示释放；不得驱动高电平。DUT 不驱动 SCL。内部可同步采样输入，不能假定 SCL 边沿对齐 clk。信号只有 0/1，无毛刺或模拟亚稳态模型。\n\n## 支持的总线与交付行为\n\n支持单主设备、7 位地址 0x52、写方向、MSB-first、100 kHz Standard-mode 的合法写事务。每笔包含 START、地址字节 0xA4、1–17 个数据字节、STOP；每个字节后有第 9 拍 ACK。主设备满足 Standard-mode 建立／保持、START、STOP 及总线空闲时间。必须对地址和每个数据字节 ACK。ACK 在第 8 拍之后的 SCL 低期间建立，在第 9 拍之后的低期间释放；与 ACK 有关的 SDA 输出变化距对应 SCL 下降沿为 300–1000 ns，并在 SCL 高期间稳定。该范围是本任务固定的数字时序契约。\n\n每笔写事务内按接收顺序把两个字节组成一个 16 位字，第一个字节在高 8 位。奇数长度事务的最后一个字节不产生输出，STOP 必须丢弃该半字，不能与下一笔事务拼接。\n\n每个应交付的 item_valid 为恰好一个 clk 周期，与 item_data 同步更新；数据在 item_valid=1 时有效。交付必须在该项最后数据位的 SCL 上升沿之后 8 个 clk 周期内发生，不能提前、丢失、重复或重排。没有输出反压。item_valid=0 时 item_data 可以保持或改变。\n\n不测试其他地址、读方向、10 位地址、重复 START、仲裁、多主设备、时钟拉伸、畸形帧、总线恢复、事务中复位或不符合上述时序的输入。这是有限写入角色，不是完整 I²C 控制器。\n\n## 交付与验收边界\n\n起始文件提供经过独立验收的串行接收、地址识别和 ACK 时序骨架，数据交付尚未实现。标注 BYTE_ACCEPTED 的分支仅在一个完整数据字节接收时执行，完成字节为 {shift[6:0],sda_q}；START、STOP、复位分支也有标记。骨架没有被考察的数据交付或组字状态答案。允许修改整个交付文件，但仍须保持全部原有总线行为。提交自包含可综合 SystemVerilog；不允许 initial、延迟、宏、include、系统任务、文件操作、可执行测试台或外部资源。公开运行只返回受控结果，不能读取可信参考、验证器或私有输入。\n\n可信侧由工业 VIP 主设备产生事务并检查总线协议，另以引脚事件解码核对实际字节、ACK、数据交付时刻、次数和 STOP 局部状态。VIP 无错误不单独构成功能通过。候选源代码与提交哈希绑定。完整检查通过 reward=1；确认的编译、协议时序或交付功能错误为0；无效提交、基础设施故障和不完整验证为null。保留评估独立执行，不回流求解。没有 PPA 奖励。\n",
+    "i2c_sink.sv": "module i2c_sink(input logic clk,rst_n,scl,sda,output logic sda_drive_low,item_valid,output logic [15:0] item_data);\n  logic scl_meta,scl_q,scl_prev,sda_meta,sda_q,sda_prev;\n  logic [7:0] shift;logic [2:0] bits;logic [1:0] ack_phase;\n  logic drive_target;logic [9:0] drive_delay;\n  logic selected;logic [2:0] state;\n  localparam IDLE=0,ADDRESS=1,ACK_ADDRESS=2,DATA=3,ACK_DATA=4,IGNORE=5;\n  wire rise=scl_q&&!scl_prev;\n  wire fall=!scl_q&&scl_prev;\n  wire start=scl_q&&scl_prev&&sda_prev&&!sda_q;\n  wire stop=scl_q&&scl_prev&&!sda_prev&&sda_q;\n  always_ff @(posedge clk) begin\n    if(!rst_n)begin\n      scl_meta<=1;scl_q<=1;scl_prev<=1;sda_meta<=1;sda_q<=1;sda_prev<=1;\n      /* Initialize your delivery state here. */ shift<=0;bits<=0;ack_phase<=0;selected<=0;state<=IDLE;\n      drive_target<=0;sda_drive_low<=0;drive_delay<=0;item_valid<=0;item_data<=0;\n    end else begin\n      scl_meta<=scl;scl_q<=scl_meta;scl_prev<=scl_q;\n      sda_meta<=sda;sda_q<=sda_meta;sda_prev<=sda_q;item_valid<=0;\n      if(fall)drive_delay<=35;\n      else if(drive_delay!=0)begin\n        drive_delay<=drive_delay-1;\n        if(drive_delay==1)sda_drive_low<=drive_target;\n      end\n      if(start)begin /* START boundary. */ state<=ADDRESS;bits<=0;shift<=0;drive_target<=0;selected<=0;end\n      else if(stop)begin /* STOP boundary. */ state<=IDLE;drive_target<=0;bits<=0;end\n      else case(state)\n        ADDRESS:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin selected<=({shift[6:0],sda_q}==8'ha4);state<=ACK_ADDRESS;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_ADDRESS:begin\n          if(fall && ack_phase==0)begin drive_target<=selected;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=selected?DATA:IGNORE;bits<=0;end\n        end\n        DATA:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin /* BYTE_ACCEPTED: completed byte is {shift[6:0],sda_q}. Add delivery logic. */ state<=ACK_DATA;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_DATA:begin\n          if(fall && ack_phase==0)begin drive_target<=1;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=DATA;bits<=0;end\n        end\n        default:drive_target<=0;\n      endcase\n    end\n  end\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "b8492fdbabe752f723a4cfacaeabec9fefa04ce7b99e66c5c470dfba389c2249",
+      "started": 1797451945.076705,
+      "seconds": 2.02698016166687,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797451945,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "I'll start by reading the specification and the current artifact.",
+              "tool_calls": [
+                {
+                  "id": "call_4a0a3060692b45bc9d29950c",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_cb1ee09e40fb4495a3e2bbd4",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"i2c_sink.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 577,
+          "total_tokens": 642,
+          "completion_tokens": 65,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 577
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "dfcd352009dc68b235f6001ca86b92befa32da518bcd5474258ce336a4164e36"
+      }
+    },
+    {
+      "request": "72bde87cc67b858b212a1e40614b095c86268b5e2a0cf97d17b92f0b15a2d891",
+      "started": 1797451947.366173,
+      "seconds": 8.719921112060547,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797451948,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "Now I'll implement the word-assembly and delivery logic while preserving all existing bus behavior.",
+              "tool_calls": [
+                {
+                  "id": "call_e655940330ac47cba29bce99",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"i2c_sink.sv\", \"content\": \"module i2c_sink(input logic clk,rst_n,scl,sda,output logic sda_drive_low,item_valid,output logic [15:0] item_data);\\n  logic scl_meta,scl_q,scl_prev,sda_meta,sda_q,sda_prev;\\n  logic [7:0] shift;logic [2:0] bits;logic [1:0] ack_phase;\\n  logic drive_target;logic [9:0] drive_delay;\\n  logic selected;logic [2:0] state;\\n  logic byte_pend;logic [7:0] byte_hold;\\n  localparam IDLE=0,ADDRESS=1,ACK_ADDRESS=2,DATA=3,ACK_DATA=4,IGNORE=5;\\n  wire rise=scl_q&&!scl_prev;\\n  wire fall=!scl_q&&scl_prev;\\n  wire start=scl_q&&scl_prev&&sda_prev&&!sda_q;\\n  wire stop=scl_q&&scl_prev&&!sda_prev&&sda_q;\\n  always_ff @(posedge clk) begin\\n    if(!rst_n)begin\\n      scl_meta<=1;scl_q<=1;scl_prev<=1;sda_meta<=1;sda_q<=1;sda_prev<=1;\\n      /* Initialize your delivery state here. */ shift<=0;bits<=0;ack_phase<=0;selected<=0;state<=IDLE;\\n      drive_target<=0;sda_drive_low<=0;drive_delay<=0;item_valid<=0;item_data<=0;\\n      byte_pend<=0;byte_hold<=0;\\n    end else begin\\n      scl_meta<=scl;scl_q<=scl_meta;scl_prev<=scl_q;\\n      sda_meta<=sda;sda_q<=sda_meta;sda_prev<=sda_q;item_valid<=0;\\n      if(fall)drive_delay<=35;\\n      else if(drive_delay!=0)begin\\n        drive_delay<=drive_delay-1;\\n        if(drive_delay==1)sda_drive_low<=drive_target;\\n      end\\n      if(start)begin /* START boundary. */ state<=ADDRESS;bits<=0;shift<=0;drive_target<=0;selected<=0;byte_pend<=0;byte_hold<=0;end\\n      else if(stop)begin /* STOP boundary. */ state<=IDLE;drive_target<=0;bits<=0;byte_pend<=0;byte_hold<=0;end\\n      else case(state)\\n        ADDRESS:if(rise)begin\\n          shift<={shift[6:0],sda_q};\\n          if(bits==7)begin selected<=({shift[6:0],sda_q}==8'ha4);state<=ACK_ADDRESS;ack_phase<=0;bits<=0;end\\n          else bits<=bits+1;\\n        end\\n        ACK_ADDRESS:begin\\n          if(fall && ack_phase==0)begin drive_target<=selected;ack_phase<=1;end\\n          if(rise && ack_phase==1)ack_phase<=2;\\n          if(fall && ack_phase==2)begin drive_target<=0;state<=selected?DATA:IGNORE;bits<=0;byte_pend<=0;byte_hold<=0;end\\n        end\\n        DATA:if(rise)begin\\n          shift<={shift[6:0],sda_q};\\n          if(bits==7)begin /* BYTE_ACCEPTED: completed byte is {shift[6:0],sda_q}. Add delivery logic. */\\n            state<=ACK_DATA;ack_phase<=0;bits<=0;\\n            if(byte_pend)begin\\n              item_data<={byte_hold,{shift[6:0],sda_q}};\\n              item_valid<=1'b1;\\n              byte_pend<=1'b0;\\n            end else begin\\n              byte_hold<={shift[6:0],sda_q};\\n              byte_pend<=1'b1;\\n            end\\n          end\\n          else bits<=bits+1;\\n        end\\n        ACK_DATA:begin\\n          if(fall && ack_phase==0)begin drive_target<=1;ack_phase<=1;end\\n          if(rise && ack_phase==1)ack_phase<=2;\\n          if(fall && ack_phase==2)begin drive_target<=0;state<=DATA;bits<=0;end\\n        end\\n        default:drive_target<=0;\\n      endcase\\n    end\\n  end\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2435,
+          "total_tokens": 3465,
+          "completion_tokens": 1030,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 2435
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "ba1a65f074872ba7ee708ba9f1837859ea0ca9ebabbcf90e4cd71c63a6249db3"
+      }
+    },
+    {
+      "request": "1b4b77c8c7e7b5e51f38dde6c8adbf570f6a23ee21385be83c69871225e9fde2",
+      "started": 1797451956.3492758,
+      "seconds": 1.5758912563323975,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797451957,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_20e6c5e78a394d3e8d840067",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3549,
+          "total_tokens": 3562,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 2304,
+            "text_tokens": 3549
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "c2155a6b07125c2c9f6d83898911ac4537b85f345c5af5d0a091115fb18f379e"
+      }
+    },
+    {
+      "request": "6aad6827f88e2d56defc074c51a3f11e52b52ba64f5240292641b4ca717c9e74",
+      "started": 1797452011.971606,
+      "seconds": 3.343769073486328,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797452012,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The public checker passes. The implementation:\n\n- **Word assembly**: `byte_pend`/`byte_hold` track the local half-word lifecycle. On each accepted data byte (`BYTE_ACCEPTED`), if a byte is pending, `{byte_hold, new_byte}` is emitted as a single-cycle `item_valid` pulse with synchronized `item_data`; otherwise the byte is stored as the high half.\n- **Latency**: delivery occurs on the clk edge right after the last data bit's sampled SCL rise (~3–4 cycles), well inside the 8-cycle budget, never early.\n- **STOP / START / reset**: pending half-word cleared so odd-length tails are discarded and never spliced across transactions; also cleared when entering DATA after address ACK.\n- **Bus behavior untouched**: synchronizers, address match, ACK phase machine, and the 350 ns drive-delay contract are preserved verbatim.",
+              "tool_calls": [
+                {
+                  "id": "call_e56869523db644bd9c238dd5",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3655,
+          "total_tokens": 3858,
+          "completion_tokens": 203,
+          "prompt_tokens_details": {
+            "cached_tokens": 3328,
+            "text_tokens": 3655
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "2e58bddbc7a5bb7e5ef17f178aa8c1a6017502e63c57692e9c2fb20d805c2256"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# I²C 接收骨架中的数据交付补全\n\n主设备通过串行总线写入数据，本模块将它转换为系统时钟域中的单拍数据事件。本版本提供串行协议基础，重点测量数据事件交付；word 版本进一步测量局部组字状态的生命周期。可信侧仍验证完整接口，改动骨架导致的时序回归也会失败。\n\n## 固定接口与时钟\n\n唯一模块 `i2c_sink`，端口按顺序为输入 `clk,rst_n,scl,sda`（各 1 位），输出 `sda_drive_low,item_valid`（各 1 位）及 `item_data[15:0]`。只修改 i2c_sink.sv；无参数、其他模块、外部实例或层次引用。clk 为 100 MHz。rst_n 为低有效同步复位，持续至少 3 个 clk 上升沿；复位后两个控制输出和 item_data 均为 0。只在总线空闲时复位，开始下一事务前至少等待 10 个 clk 周期。\n\n`sda_drive_low=1` 请求外部开漏驱动将 SDA 拉低，0 表示释放；不得驱动高电平。DUT 不驱动 SCL。内部可同步采样输入，不能假定 SCL 边沿对齐 clk。信号只有 0/1，无毛刺或模拟亚稳态模型。\n\n## 支持的总线与交付行为\n\n支持单主设备、7 位地址 0x52、写方向、MSB-first、100 kHz Standard-mode 的合法写事务。每笔包含 START、地址字节 0xA4、1–17 个数据字节、STOP；每个字节后有第 9 拍 ACK。主设备满足 Standard-mode 建立／保持、START、STOP 及总线空闲时间。必须对地址和每个数据字节 ACK。ACK 在第 8 拍之后的 SCL 低期间建立，在第 9 拍之后的低期间释放；与 ACK 有关的 SDA 输出变化距对应 SCL 下降沿为 300–1000 ns，并在 SCL 高期间稳定。该范围是本任务固定的数字时序契约。\n\n每笔写事务内按接收顺序把两个字节组成一个 16 位字，第一个字节在高 8 位。奇数长度事务的最后一个字节不产生输出，STOP 必须丢弃该半字，不能与下一笔事务拼接。\n\n每个应交付的 item_valid 为恰好一个 clk 周期，与 item_data 同步更新；数据在 item_valid=1 时有效。交付必须在该项最后数据位的 SCL 上升沿之后 8 个 clk 周期内发生，不能提前、丢失、重复或重排。没有输出反压。item_valid=0 时 item_data 可以保持或改变。\n\n不测试其他地址、读方向、10 位地址、重复 START、仲裁、多主设备、时钟拉伸、畸形帧、总线恢复、事务中复位或不符合上述时序的输入。这是有限写入角色，不是完整 I²C 控制器。\n\n## 交付与验收边界\n\n起始文件提供经过独立验收的串行接收、地址识别和 ACK 时序骨架，数据交付尚未实现。标注 BYTE_ACCEPTED 的分支仅在一个完整数据字节接收时执行，完成字节为 {shift[6:0],sda_q}；START、STOP、复位分支也有标记。骨架没有被考察的数据交付或组字状态答案。允许修改整个交付文件，但仍须保持全部原有总线行为。提交自包含可综合 SystemVerilog；不允许 initial、延迟、宏、include、系统任务、文件操作、可执行测试台或外部资源。公开运行只返回受控结果，不能读取可信参考、验证器或私有输入。\n\n可信侧由工业 VIP 主设备产生事务并检查总线协议，另以引脚事件解码核对实际字节、ACK、数据交付时刻、次数和 STOP 局部状态。VIP 无错误不单独构成功能通过。候选源代码与提交哈希绑定。完整检查通过 reward=1；确认的编译、协议时序或交付功能错误为0；无效提交、基础设施故障和不完整验证为null。保留评估独立执行，不回流求解。没有 PPA 奖励。\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "i2c_sink.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "i2c_sink.sv",
+        "content": "module i2c_sink(input logic clk,rst_n,scl,sda,output logic sda_drive_low,item_valid,output logic [15:0] item_data);\n  logic scl_meta,scl_q,scl_prev,sda_meta,sda_q,sda_prev;\n  logic [7:0] shift;logic [2:0] bits;logic [1:0] ack_phase;\n  logic drive_target;logic [9:0] drive_delay;\n  logic selected;logic [2:0] state;\n  localparam IDLE=0,ADDRESS=1,ACK_ADDRESS=2,DATA=3,ACK_DATA=4,IGNORE=5;\n  wire rise=scl_q&&!scl_prev;\n  wire fall=!scl_q&&scl_prev;\n  wire start=scl_q&&scl_prev&&sda_prev&&!sda_q;\n  wire stop=scl_q&&scl_prev&&!sda_prev&&sda_q;\n  always_ff @(posedge clk) begin\n    if(!rst_n)begin\n      scl_meta<=1;scl_q<=1;scl_prev<=1;sda_meta<=1;sda_q<=1;sda_prev<=1;\n      /* Initialize your delivery state here. */ shift<=0;bits<=0;ack_phase<=0;selected<=0;state<=IDLE;\n      drive_target<=0;sda_drive_low<=0;drive_delay<=0;item_valid<=0;item_data<=0;\n    end else begin\n      scl_meta<=scl;scl_q<=scl_meta;scl_prev<=scl_q;\n      sda_meta<=sda;sda_q<=sda_meta;sda_prev<=sda_q;item_valid<=0;\n      if(fall)drive_delay<=35;\n      else if(drive_delay!=0)begin\n        drive_delay<=drive_delay-1;\n        if(drive_delay==1)sda_drive_low<=drive_target;\n      end\n      if(start)begin /* START boundary. */ state<=ADDRESS;bits<=0;shift<=0;drive_target<=0;selected<=0;end\n      else if(stop)begin /* STOP boundary. */ state<=IDLE;drive_target<=0;bits<=0;end\n      else case(state)\n        ADDRESS:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin selected<=({shift[6:0],sda_q}==8'ha4);state<=ACK_ADDRESS;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_ADDRESS:begin\n          if(fall && ack_phase==0)begin drive_target<=selected;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=selected?DATA:IGNORE;bits<=0;end\n        end\n        DATA:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin /* BYTE_ACCEPTED: completed byte is {shift[6:0],sda_q}. Add delivery logic. */ state<=ACK_DATA;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_DATA:begin\n          if(fall && ack_phase==0)begin drive_target<=1;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=DATA;bits<=0;end\n        end\n        default:drive_target<=0;\n      endcase\n    end\n  end\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module i2c_sink(input logic clk,rst_n,scl,sda,output logic sda_drive_low,item_valid,output logic [15:0] item_data);\n  logic scl_meta,scl_q,scl_prev,sda_meta,sda_q,sda_prev;\n  logic [7:0] shift;logic [2:0] bits;logic [1:0] ack_phase;\n  logic drive_target;logic [9:0] drive_delay;\n  logic selected;logic [2:0] state;\n  logic byte_pend;logic [7:0] byte_hold;\n  localparam IDLE=0,ADDRESS=1,ACK_ADDRESS=2,DATA=3,ACK_DATA=4,IGNORE=5;\n  wire rise=scl_q&&!scl_prev;\n  wire fall=!scl_q&&scl_prev;\n  wire start=scl_q&&scl_prev&&sda_prev&&!sda_q;\n  wire stop=scl_q&&scl_prev&&!sda_prev&&sda_q;\n  always_ff @(posedge clk) begin\n    if(!rst_n)begin\n      scl_meta<=1;scl_q<=1;scl_prev<=1;sda_meta<=1;sda_q<=1;sda_prev<=1;\n      /* Initialize your delivery state here. */ shift<=0;bits<=0;ack_phase<=0;selected<=0;state<=IDLE;\n      drive_target<=0;sda_drive_low<=0;drive_delay<=0;item_valid<=0;item_data<=0;\n      byte_pend<=0;byte_hold<=0;\n    end else begin\n      scl_meta<=scl;scl_q<=scl_meta;scl_prev<=scl_q;\n      sda_meta<=sda;sda_q<=sda_meta;sda_prev<=sda_q;item_valid<=0;\n      if(fall)drive_delay<=35;\n      else if(drive_delay!=0)begin\n        drive_delay<=drive_delay-1;\n        if(drive_delay==1)sda_drive_low<=drive_target;\n      end\n      if(start)begin /* START boundary. */ state<=ADDRESS;bits<=0;shift<=0;drive_target<=0;selected<=0;byte_pend<=0;byte_hold<=0;end\n      else if(stop)begin /* STOP boundary. */ state<=IDLE;drive_target<=0;bits<=0;byte_pend<=0;byte_hold<=0;end\n      else case(state)\n        ADDRESS:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin selected<=({shift[6:0],sda_q}==8'ha4);state<=ACK_ADDRESS;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_ADDRESS:begin\n          if(fall && ack_phase==0)begin drive_target<=selected;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=selected?DATA:IGNORE;bits<=0;byte_pend<=0;byte_hold<=0;end\n        end\n        DATA:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin /* BYTE_ACCEPTED: completed byte is {shift[6:0],sda_q}. Add delivery logic. */\n            state<=ACK_DATA;ack_phase<=0;bits<=0;\n            if(byte_pend)begin\n              item_data<={byte_hold,{shift[6:0],sda_q}};\n              item_valid<=1'b1;\n              byte_pend<=1'b0;\n            end else begin\n              byte_hold<={shift[6:0],sda_q};\n              byte_pend<=1'b1;\n            end\n          end\n          else bits<=bits+1;\n        end\n        ACK_DATA:begin\n          if(fall && ack_phase==0)begin drive_target<=1;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=DATA;bits<=0;end\n        end\n        default:drive_target<=0;\n      endcase\n    end\n  end\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4",
+        "remaining_test_calls": 3
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "compile_exit": 0,
+      "simulation_exit": 0,
+      "compile_seconds": 28.7497,
+      "simulation_seconds": 23.7387
+    }
+  },
+  "terminal": {
+    "source_sha256": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "compile_exit": 0,
+    "simulation_exit": 0,
+    "compile_seconds": 28.935,
+    "simulation_seconds": 23.6556
+  },
+  "audit": {
+    "requests": 4,
+    "actions": 5,
+    "submitted": true,
+    "tests": 1,
+    "reported_tokens": 11527,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "e881e3c9063eabdd316755273eb11526cf92b9ac244d01f3561c4b13228165a4",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 178.91468104091473,
+  "submission": "module i2c_sink(input logic clk,rst_n,scl,sda,output logic sda_drive_low,item_valid,output logic [15:0] item_data);\n  logic scl_meta,scl_q,scl_prev,sda_meta,sda_q,sda_prev;\n  logic [7:0] shift;logic [2:0] bits;logic [1:0] ack_phase;\n  logic drive_target;logic [9:0] drive_delay;\n  logic selected;logic [2:0] state;\n  logic byte_pend;logic [7:0] byte_hold;\n  localparam IDLE=0,ADDRESS=1,ACK_ADDRESS=2,DATA=3,ACK_DATA=4,IGNORE=5;\n  wire rise=scl_q&&!scl_prev;\n  wire fall=!scl_q&&scl_prev;\n  wire start=scl_q&&scl_prev&&sda_prev&&!sda_q;\n  wire stop=scl_q&&scl_prev&&!sda_prev&&sda_q;\n  always_ff @(posedge clk) begin\n    if(!rst_n)begin\n      scl_meta<=1;scl_q<=1;scl_prev<=1;sda_meta<=1;sda_q<=1;sda_prev<=1;\n      /* Initialize your delivery state here. */ shift<=0;bits<=0;ack_phase<=0;selected<=0;state<=IDLE;\n      drive_target<=0;sda_drive_low<=0;drive_delay<=0;item_valid<=0;item_data<=0;\n      byte_pend<=0;byte_hold<=0;\n    end else begin\n      scl_meta<=scl;scl_q<=scl_meta;scl_prev<=scl_q;\n      sda_meta<=sda;sda_q<=sda_meta;sda_prev<=sda_q;item_valid<=0;\n      if(fall)drive_delay<=35;\n      else if(drive_delay!=0)begin\n        drive_delay<=drive_delay-1;\n        if(drive_delay==1)sda_drive_low<=drive_target;\n      end\n      if(start)begin /* START boundary. */ state<=ADDRESS;bits<=0;shift<=0;drive_target<=0;selected<=0;byte_pend<=0;byte_hold<=0;end\n      else if(stop)begin /* STOP boundary. */ state<=IDLE;drive_target<=0;bits<=0;byte_pend<=0;byte_hold<=0;end\n      else case(state)\n        ADDRESS:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin selected<=({shift[6:0],sda_q}==8'ha4);state<=ACK_ADDRESS;ack_phase<=0;bits<=0;end\n          else bits<=bits+1;\n        end\n        ACK_ADDRESS:begin\n          if(fall && ack_phase==0)begin drive_target<=selected;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=selected?DATA:IGNORE;bits<=0;byte_pend<=0;byte_hold<=0;end\n        end\n        DATA:if(rise)begin\n          shift<={shift[6:0],sda_q};\n          if(bits==7)begin /* BYTE_ACCEPTED: completed byte is {shift[6:0],sda_q}. Add delivery logic. */\n            state<=ACK_DATA;ack_phase<=0;bits<=0;\n            if(byte_pend)begin\n              item_data<={byte_hold,{shift[6:0],sda_q}};\n              item_valid<=1'b1;\n              byte_pend<=1'b0;\n            end else begin\n              byte_hold<={shift[6:0],sda_q};\n              byte_pend<=1'b1;\n            end\n          end\n          else bits<=bits+1;\n        end\n        ACK_DATA:begin\n          if(fall && ack_phase==0)begin drive_target<=1;ack_phase<=1;end\n          if(rise && ack_phase==1)ack_phase<=2;\n          if(fall && ack_phase==2)begin drive_target<=0;state<=DATA;bits<=0;end\n        end\n        default:drive_target<=0;\n      endcase\n    end\n  end\nendmodule\n"
+}
