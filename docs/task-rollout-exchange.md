@@ -1,6 +1,6 @@
 # 从任务包到可核查的轨迹交付
 
-[主队列和派生任务的来源索引](../experiments/cross-model-v1/paired-study/sweeps-0544.json)累计 **995 条研究记录、937 条公开可复核工具轨迹**。统计以已封存的批次为界。另有[一次首个请求被拒](../experiments/cross-model-v1/paired-study/checker-retest/continuation.json)，没有模型回复，未计入研究记录和轨迹。十六次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[四次先导、首批正式试次和派生试验](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[先导前逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
+[主队列和派生任务的来源索引](../experiments/cross-model-v1/paired-study/sweeps-0592.json)累计 **1,043 条研究记录、985 条公开可复核工具轨迹**。统计以已封存的批次为界。另有[一次首个请求被拒](../experiments/cross-model-v1/paired-study/checker-retest/continuation.json)，没有模型回复，未计入研究记录和轨迹。十六次中断和一条[组合桥覆盖不足记录](../experiments/rollout-calibration-v1/reset-review.json)独立保留。[四次先导、首批正式试次和派生试验](../experiments/cross-model-v1/README.md)单独核对请求与回执，保留原有 v9 交换。[先导前逐条件覆盖](../experiments/cross-model-v1/coverage.csv)和[用途索引](../experiments/cross-model-v1/pilot-uses.json)分别记录实验缺口与可审查材料。前轮 E00 一条已审计失败的原始调用含工作区路径，仅保留公开摘要与清单哈希，计入研究记录，未计入公开交换。实际交互按运行条件保留原格式，重新导出不增加试次。
 
 在划分训练与评估候选前，先把旧的同组标识按[父对象映射](../experiments/cross-model-v1/historical-groups.json)合并。它保留历史关联，还能识别规格文字和起始文件都变过的修复题。[恢复依据与本地复核方法](../experiments/cross-model-v1/README.md#为什么恢复了起点还要重新分组)说明哪些关系可从公开材料复核。
 

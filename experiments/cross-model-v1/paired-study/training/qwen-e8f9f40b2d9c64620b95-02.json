@@ -1,0 +1,310 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-e8f9f40b2d9c64620b95-02",
+  "task": {
+    "task_id": "axil_to_apb4_queue_003_site_repair_v1",
+    "deliverable": "bridge.sv"
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 4,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "34236ec7181326766770a660fd6e4a878822e5b8aaace352b0ab5f041a91def9",
+  "seal": null,
+  "initial": {
+    "spec.md": "# Repair the second event in the AW occupancy case selector\n\nThis bridge contains one injected defect. Replace only `(bpop || (state==ACCESS && pready && pwrite))` at\nthe second event in the AW occupancy case selector in `bridge.sv`. Submit the full source. Use one of these\nexpressions exactly, with optional surrounding spaces, tabs or line breaks.\n\n`(bpop || (state==ACCESS && pready && pwrite))`, `1'b0`, `1'b1`, `apush`, `bpop`, `rpop`, `s_bvalid`, `wpush`\n\nKeep all other bytes intact. Public tests check the affected site at the\npins. A terminal pass requires an independent pin run and the complete\nbridge campaign. A separate pin replay varies the stimulus for evaluation.\nSubmit explicitly. The original bridge requirements follow.\n\n# AXI4-Lite to APB4 with bounded request queues — task 003, revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There is one APB target, no address decoding: pass all\naddress bits unchanged. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its APB setup during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected non-aborted request produces exactly one APB setup cycle with\n  PSEL=1/PENABLE=0, then access with both high until PREADY=1.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- Only at APB completion sample PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic psel,penable,pwrite, input logic [31:0] prdata, input logic pready,pslverr\n);\n typedef enum logic [2:0] {IDLE,SETUP,ACCESS,RESP} state_t;\n state_t state;\n logic [31:0] aq[0:1],dq[0:1],rq[0:1];\n logic [3:0] sq[0:1];\n logic awp,wp,rp,arp,wrp,rrp;\n logic [1:0] ac,wc,rc;\n logic prefer_read;\n wire apush=s_awvalid && s_awready;\n wire wpush=s_wvalid && s_wready;\n wire rpush=s_arvalid && s_arready;\n wire bpop=s_bvalid && s_bready;\n wire rpop=s_rvalid && s_rready;\n assign s_awready=rst_n && ac<2;\n assign s_wready=rst_n && wc<2;\n assign s_arready=rst_n && rc<2;\n assign psel=state==SETUP || state==ACCESS;\n assign penable=state==ACCESS;\n assign pprot=0;\n always_ff @(posedge clk) begin\n  if(!rst_n) begin\n   state<=IDLE;ac<=0;wc<=0;rc<=0;\n   awp<=0;wp<=0;rp<=0;arp<=0;wrp<=0;rrp<=0;prefer_read<=1;\n   s_bvalid<=0;s_rvalid<=0;s_bresp<=0;s_rresp<=0;s_rdata<=0;\n   paddr<=0;pwdata<=0;pstrb<=0;pwrite<=0;\n  end else begin\n   if(apush) begin aq[awp]<=s_awaddr;awp<=!awp;end\n   if(wpush) begin dq[wp]<=s_wdata;sq[wp]<=s_wstrb;wp<=!wp;end\n   if(rpush) begin rq[rp]<=s_araddr;rp<=!rp;end\n   if(bpop) begin arp<=!arp;wrp<=!wrp;end\n   if(rpop) rrp<=!rrp;\n   case({apush,(bpop || (state==ACCESS && pready && pwrite))}) 2'b10:ac<=ac+1;2'b01:ac<=ac-1;default:ac<=ac;endcase\n   case({wpush,bpop}) 2'b10:wc<=wc+1;2'b01:wc<=wc-1;default:wc<=wc;endcase\n   case({rpush,rpop}) 2'b10:rc<=rc+1;2'b01:rc<=rc-1;default:rc<=rc;endcase\n   case(state)\n    IDLE: begin\n     if(rc>0 && (!(ac>0 && wc>0) || prefer_read)) begin\n      paddr<=rq[rrp];pwdata<=0;pstrb<=0;pwrite<=0;prefer_read<=0;state<=SETUP;\n     end else if(ac>0 && wc>0) begin\n      paddr<=aq[arp];pwdata<=dq[wrp];pstrb<=sq[wrp];pwrite<=1;prefer_read<=1;state<=SETUP;\n     end\n    end\n    SETUP:state<=ACCESS;\n    ACCESS:if(pready) begin\n     if(pwrite) begin s_bresp<=pslverr?2'b10:2'b00;s_bvalid<=1;end\n     else begin s_rresp<=pslverr?2'b10:2'b00;s_rdata<=prdata;s_rvalid<=1;end\n     state<=RESP;\n    end\n    RESP:if(bpop || rpop) begin s_bvalid<=0;s_rvalid<=0;state<=IDLE;end\n    default:state<=IDLE;\n   endcase\n  end\n end\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "69fc82f3b52ce7f3e0e0f47e0d7347ebf79988352356178f4938df6dc4c04984",
+      "started": 1797473346.060231,
+      "seconds": 1.3287091255187988,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797473346,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_cde6436cc4d84eb9b3ad350a",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_7cda8f3eb01d4133bb05b217",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "total_tokens": 615,
+          "completion_tokens": 50,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 565
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "909a7bb8291af735d3d8a12b8594937d38685f0188147009a274cd08350644de"
+      }
+    },
+    {
+      "request": "919164676325c1ff0f1f28353902d1cdde0044483684cf85f7847ba7d4620cf4",
+      "started": 1797473347.681081,
+      "seconds": 8.35944676399231,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797473348,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_bb5f68196e054eda9110891f",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic psel,penable,pwrite, input logic [31:0] prdata, input logic pready,pslverr\\n);\\n typedef enum logic [2:0] {IDLE,SETUP,ACCESS,RESP} state_t;\\n state_t state;\\n logic [31:0] aq[0:1],dq[0:1],rq[0:1];\\n logic [3:0] sq[0:1];\\n logic awp,wp,rp,arp,wrp,rrp;\\n logic [1:0] ac,wc,rc;\\n logic prefer_read;\\n wire apush=s_awvalid && s_awready;\\n wire wpush=s_wvalid && s_wready;\\n wire rpush=s_arvalid && s_arready;\\n wire bpop=s_bvalid && s_bready;\\n wire rpop=s_rvalid && s_rready;\\n assign s_awready=rst_n && ac<2;\\n assign s_wready=rst_n && wc<2;\\n assign s_arready=rst_n && rc<2;\\n assign psel=state==SETUP || state==ACCESS;\\n assign penable=state==ACCESS;\\n assign pprot=0;\\n always_ff @(posedge clk) begin\\n  if(!rst_n) begin\\n   state<=IDLE;ac<=0;wc<=0;rc<=0;\\n   awp<=0;wp<=0;rp<=0;arp<=0;wrp<=0;rrp<=0;prefer_read<=1;\\n   s_bvalid<=0;s_rvalid<=0;s_bresp<=0;s_rresp<=0;s_rdata<=0;\\n   paddr<=0;pwdata<=0;pstrb<=0;pwrite<=0;\\n  end else begin\\n   if(apush) begin aq[awp]<=s_awaddr;awp<=!awp;end\\n   if(wpush) begin dq[wp]<=s_wdata;sq[wp]<=s_wstrb;wp<=!wp;end\\n   if(rpush) begin rq[rp]<=s_araddr;rp<=!rp;end\\n   if(bpop) begin arp<=!arp;wrp<=!wrp;end\\n   if(rpop) rrp<=!rrp;\\n   case({apush,bpop}) 2'b10:ac<=ac+1;2'b01:ac<=ac-1;default:ac<=ac;endcase\\n   case({wpush,bpop}) 2'b10:wc<=wc+1;2'b01:wc<=wc-1;default:wc<=wc;endcase\\n   case({rpush,rpop}) 2'b10:rc<=rc+1;2'b01:rc<=rc-1;default:rc<=rc;endcase\\n   case(state)\\n    IDLE: begin\\n     if(rc>0 && (!(ac>0 && wc>0) || prefer_read)) begin\\n      paddr<=rq[rrp];pwdata<=0;pstrb<=0;pwrite<=0;prefer_read<=0;state<=SETUP;\\n     end else if(ac>0 && wc>0) begin\\n      paddr<=aq[arp];pwdata<=dq[wrp];pstrb<=sq[wrp];pwrite<=1;prefer_read<=1;state<=SETUP;\\n     end\\n    end\\n    SETUP:state<=ACCESS;\\n    ACCESS:if(pready) begin\\n     if(pwrite) begin s_bresp<=pslverr?2'b10:2'b00;s_bvalid<=1;end\\n     else begin s_rresp<=pslverr?2'b10:2'b00;s_rdata<=prdata;s_rvalid<=1;end\\n     state<=RESP;\\n    end\\n    RESP:if(bpop || rpop) begin s_bvalid<=0;s_rvalid<=0;state<=IDLE;end\\n    default:state<=IDLE;\\n   endcase\\n  end\\n end\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3404,
+          "total_tokens": 4523,
+          "completion_tokens": 1119,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 3404
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "3c39853d3e092756a73fc38934dfb08f5f15eee96ef961846e8d7382c62b8c4d"
+      }
+    },
+    {
+      "request": "9460f82acdf3e6d70b0efa936e829f2224240a00034b1b9b17421ed1ba6020ce",
+      "started": 1797473356.326111,
+      "seconds": 1.2836909294128418,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797473356,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_bd80c49434254172a1cd2cae",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 4602,
+          "total_tokens": 4615,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 3328,
+            "text_tokens": 4602
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "6ee80901687ae1eb1f86b55aad1a35ae1ceb95fcfd71aae8db9c312863e6e4d8"
+      }
+    },
+    {
+      "request": "deb4dc470ea9adb55c40f0ce788f5f0e0b8b0c8786279fa5468bf1a71ba110f7",
+      "started": 1797473363.672836,
+      "seconds": 1.0290439128875732,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797473364,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_1613b6fe0649461086c1023a",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 4703,
+          "total_tokens": 4717,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 4352,
+            "text_tokens": 4703
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "081f512c7481bb487ea243e84b41500061f9c043b0ad8849ada322b5075b4590"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# Repair the second event in the AW occupancy case selector\n\nThis bridge contains one injected defect. Replace only `(bpop || (state==ACCESS && pready && pwrite))` at\nthe second event in the AW occupancy case selector in `bridge.sv`. Submit the full source. Use one of these\nexpressions exactly, with optional surrounding spaces, tabs or line breaks.\n\n`(bpop || (state==ACCESS && pready && pwrite))`, `1'b0`, `1'b1`, `apush`, `bpop`, `rpop`, `s_bvalid`, `wpush`\n\nKeep all other bytes intact. Public tests check the affected site at the\npins. A terminal pass requires an independent pin run and the complete\nbridge campaign. A separate pin replay varies the stimulus for evaluation.\nSubmit explicitly. The original bridge requirements follow.\n\n# AXI4-Lite to APB4 with bounded request queues — task 003, revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There is one APB target, no address decoding: pass all\naddress bits unchanged. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its APB setup during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected non-aborted request produces exactly one APB setup cycle with\n  PSEL=1/PENABLE=0, then access with both high until PREADY=1.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- Only at APB completion sample PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic psel,penable,pwrite, input logic [31:0] prdata, input logic pready,pslverr\n);\n typedef enum logic [2:0] {IDLE,SETUP,ACCESS,RESP} state_t;\n state_t state;\n logic [31:0] aq[0:1],dq[0:1],rq[0:1];\n logic [3:0] sq[0:1];\n logic awp,wp,rp,arp,wrp,rrp;\n logic [1:0] ac,wc,rc;\n logic prefer_read;\n wire apush=s_awvalid && s_awready;\n wire wpush=s_wvalid && s_wready;\n wire rpush=s_arvalid && s_arready;\n wire bpop=s_bvalid && s_bready;\n wire rpop=s_rvalid && s_rready;\n assign s_awready=rst_n && ac<2;\n assign s_wready=rst_n && wc<2;\n assign s_arready=rst_n && rc<2;\n assign psel=state==SETUP || state==ACCESS;\n assign penable=state==ACCESS;\n assign pprot=0;\n always_ff @(posedge clk) begin\n  if(!rst_n) begin\n   state<=IDLE;ac<=0;wc<=0;rc<=0;\n   awp<=0;wp<=0;rp<=0;arp<=0;wrp<=0;rrp<=0;prefer_read<=1;\n   s_bvalid<=0;s_rvalid<=0;s_bresp<=0;s_rresp<=0;s_rdata<=0;\n   paddr<=0;pwdata<=0;pstrb<=0;pwrite<=0;\n  end else begin\n   if(apush) begin aq[awp]<=s_awaddr;awp<=!awp;end\n   if(wpush) begin dq[wp]<=s_wdata;sq[wp]<=s_wstrb;wp<=!wp;end\n   if(rpush) begin rq[rp]<=s_araddr;rp<=!rp;end\n   if(bpop) begin arp<=!arp;wrp<=!wrp;end\n   if(rpop) rrp<=!rrp;\n   case({apush,(bpop || (state==ACCESS && pready && pwrite))}) 2'b10:ac<=ac+1;2'b01:ac<=ac-1;default:ac<=ac;endcase\n   case({wpush,bpop}) 2'b10:wc<=wc+1;2'b01:wc<=wc-1;default:wc<=wc;endcase\n   case({rpush,rpop}) 2'b10:rc<=rc+1;2'b01:rc<=rc-1;default:rc<=rc;endcase\n   case(state)\n    IDLE: begin\n     if(rc>0 && (!(ac>0 && wc>0) || prefer_read)) begin\n      paddr<=rq[rrp];pwdata<=0;pstrb<=0;pwrite<=0;prefer_read<=0;state<=SETUP;\n     end else if(ac>0 && wc>0) begin\n      paddr<=aq[arp];pwdata<=dq[wrp];pstrb<=sq[wrp];pwrite<=1;prefer_read<=1;state<=SETUP;\n     end\n    end\n    SETUP:state<=ACCESS;\n    ACCESS:if(pready) begin\n     if(pwrite) begin s_bresp<=pslverr?2'b10:2'b00;s_bvalid<=1;end\n     else begin s_rresp<=pslverr?2'b10:2'b00;s_rdata<=prdata;s_rvalid<=1;end\n     state<=RESP;\n    end\n    RESP:if(bpop || rpop) begin s_bvalid<=0;s_rvalid<=0;state<=IDLE;end\n    default:state<=IDLE;\n   endcase\n  end\n end\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic psel,penable,pwrite, input logic [31:0] prdata, input logic pready,pslverr\n);\n typedef enum logic [2:0] {IDLE,SETUP,ACCESS,RESP} state_t;\n state_t state;\n logic [31:0] aq[0:1],dq[0:1],rq[0:1];\n logic [3:0] sq[0:1];\n logic awp,wp,rp,arp,wrp,rrp;\n logic [1:0] ac,wc,rc;\n logic prefer_read;\n wire apush=s_awvalid && s_awready;\n wire wpush=s_wvalid && s_wready;\n wire rpush=s_arvalid && s_arready;\n wire bpop=s_bvalid && s_bready;\n wire rpop=s_rvalid && s_rready;\n assign s_awready=rst_n && ac<2;\n assign s_wready=rst_n && wc<2;\n assign s_arready=rst_n && rc<2;\n assign psel=state==SETUP || state==ACCESS;\n assign penable=state==ACCESS;\n assign pprot=0;\n always_ff @(posedge clk) begin\n  if(!rst_n) begin\n   state<=IDLE;ac<=0;wc<=0;rc<=0;\n   awp<=0;wp<=0;rp<=0;arp<=0;wrp<=0;rrp<=0;prefer_read<=1;\n   s_bvalid<=0;s_rvalid<=0;s_bresp<=0;s_rresp<=0;s_rdata<=0;\n   paddr<=0;pwdata<=0;pstrb<=0;pwrite<=0;\n  end else begin\n   if(apush) begin aq[awp]<=s_awaddr;awp<=!awp;end\n   if(wpush) begin dq[wp]<=s_wdata;sq[wp]<=s_wstrb;wp<=!wp;end\n   if(rpush) begin rq[rp]<=s_araddr;rp<=!rp;end\n   if(bpop) begin arp<=!arp;wrp<=!wrp;end\n   if(rpop) rrp<=!rrp;\n   case({apush,bpop}) 2'b10:ac<=ac+1;2'b01:ac<=ac-1;default:ac<=ac;endcase\n   case({wpush,bpop}) 2'b10:wc<=wc+1;2'b01:wc<=wc-1;default:wc<=wc;endcase\n   case({rpush,rpop}) 2'b10:rc<=rc+1;2'b01:rc<=rc-1;default:rc<=rc;endcase\n   case(state)\n    IDLE: begin\n     if(rc>0 && (!(ac>0 && wc>0) || prefer_read)) begin\n      paddr<=rq[rrp];pwdata<=0;pstrb<=0;pwrite<=0;prefer_read<=0;state<=SETUP;\n     end else if(ac>0 && wc>0) begin\n      paddr<=aq[arp];pwdata<=dq[wrp];pstrb<=sq[wrp];pwrite<=1;prefer_read<=1;state<=SETUP;\n     end\n    end\n    SETUP:state<=ACCESS;\n    ACCESS:if(pready) begin\n     if(pwrite) begin s_bresp<=pslverr?2'b10:2'b00;s_bvalid<=1;end\n     else begin s_rresp<=pslverr?2'b10:2'b00;s_rdata<=prdata;s_rvalid<=1;end\n     state<=RESP;\n    end\n    RESP:if(bpop || rpop) begin s_bvalid<=0;s_rvalid<=0;state<=IDLE;end\n    default:state<=IDLE;\n   endcase\n  end\n end\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4",
+        "remaining_test_calls": 3
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4",
+      "category": "pass",
+      "reward": 1,
+      "verification_complete": true,
+      "evaluation_role": "public",
+      "compile_seconds": 1.2310784620058257,
+      "simulation_seconds": 0.31525321799563244
+    }
+  },
+  "terminal": {
+    "source_sha256": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4",
+    "category": "pass",
+    "reward": 1,
+    "verification_complete": true,
+    "evaluation_role": "terminal",
+    "compile_seconds": 81.77877258200205,
+    "simulation_seconds": 134.37030286800984
+  },
+  "audit": {
+    "requests": 4,
+    "actions": 5,
+    "submitted": true,
+    "tests": 1,
+    "reported_tokens": 14470,
+    "reward": 1,
+    "category": "pass",
+    "source": "9f5f9a2cc56be6fe9a891bf869c0e76cb7f9a3bbad2b3d5398fc7409436baac4",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 247.52912945812568,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic psel,penable,pwrite, input logic [31:0] prdata, input logic pready,pslverr\n);\n typedef enum logic [2:0] {IDLE,SETUP,ACCESS,RESP} state_t;\n state_t state;\n logic [31:0] aq[0:1],dq[0:1],rq[0:1];\n logic [3:0] sq[0:1];\n logic awp,wp,rp,arp,wrp,rrp;\n logic [1:0] ac,wc,rc;\n logic prefer_read;\n wire apush=s_awvalid && s_awready;\n wire wpush=s_wvalid && s_wready;\n wire rpush=s_arvalid && s_arready;\n wire bpop=s_bvalid && s_bready;\n wire rpop=s_rvalid && s_rready;\n assign s_awready=rst_n && ac<2;\n assign s_wready=rst_n && wc<2;\n assign s_arready=rst_n && rc<2;\n assign psel=state==SETUP || state==ACCESS;\n assign penable=state==ACCESS;\n assign pprot=0;\n always_ff @(posedge clk) begin\n  if(!rst_n) begin\n   state<=IDLE;ac<=0;wc<=0;rc<=0;\n   awp<=0;wp<=0;rp<=0;arp<=0;wrp<=0;rrp<=0;prefer_read<=1;\n   s_bvalid<=0;s_rvalid<=0;s_bresp<=0;s_rresp<=0;s_rdata<=0;\n   paddr<=0;pwdata<=0;pstrb<=0;pwrite<=0;\n  end else begin\n   if(apush) begin aq[awp]<=s_awaddr;awp<=!awp;end\n   if(wpush) begin dq[wp]<=s_wdata;sq[wp]<=s_wstrb;wp<=!wp;end\n   if(rpush) begin rq[rp]<=s_araddr;rp<=!rp;end\n   if(bpop) begin arp<=!arp;wrp<=!wrp;end\n   if(rpop) rrp<=!rrp;\n   case({apush,bpop}) 2'b10:ac<=ac+1;2'b01:ac<=ac-1;default:ac<=ac;endcase\n   case({wpush,bpop}) 2'b10:wc<=wc+1;2'b01:wc<=wc-1;default:wc<=wc;endcase\n   case({rpush,rpop}) 2'b10:rc<=rc+1;2'b01:rc<=rc-1;default:rc<=rc;endcase\n   case(state)\n    IDLE: begin\n     if(rc>0 && (!(ac>0 && wc>0) || prefer_read)) begin\n      paddr<=rq[rrp];pwdata<=0;pstrb<=0;pwrite<=0;prefer_read<=0;state<=SETUP;\n     end else if(ac>0 && wc>0) begin\n      paddr<=aq[arp];pwdata<=dq[wrp];pstrb<=sq[wrp];pwrite<=1;prefer_read<=1;state<=SETUP;\n     end\n    end\n    SETUP:state<=ACCESS;\n    ACCESS:if(pready) begin\n     if(pwrite) begin s_bresp<=pslverr?2'b10:2'b00;s_bvalid<=1;end\n     else begin s_rresp<=pslverr?2'b10:2'b00;s_rdata<=prdata;s_rvalid<=1;end\n     state<=RESP;\n    end\n    RESP:if(bpop || rpop) begin s_bvalid<=0;s_rvalid<=0;state<=IDLE;end\n    default:state<=IDLE;\n   endcase\n  end\n end\nendmodule\n"
+}

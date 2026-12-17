@@ -1,0 +1,491 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "deepseek-f8ca71352907c34da0a8-02",
+  "task": {
+    "task_id": "x2p_router_roundwordn_v1",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "deepseek",
+  "requested": "deepseek-flash",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "74d57d68d07a7efa31edf0e75f08487dd02d269329b3926fe967b5b594c8dae5",
+  "seal": null,
+  "initial": {
+    "spec.md": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordn_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x0010000c–0x00102017 | AXI address minus 0x0010000c |\n| 1 | 0xfffffff4–0xfffffff7 | AXI address minus 0xfffffff4 |\n| 2 | 0x7000000c–0x7000008b | AXI address minus 0x7000000c |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "f27b9d60a2ed25619dc81823a585f1e04715d45871ef74c6b87b4bb2cf0777b7",
+      "started": 1797477863.878747,
+      "seconds": 0.9806070327758789,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477864,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_AXT9tgkqoexW96lsiOt70808",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  }
+                },
+                {
+                  "index": 1,
+                  "id": "call_01_kML7kyYkn6fZU3cueIFm5069",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 629,
+          "completion_tokens": 66,
+          "total_tokens": 695,
+          "prompt_tokens_details": {
+            "cached_tokens": 384
+          },
+          "prompt_cache_hit_tokens": 384,
+          "prompt_cache_miss_tokens": 245
+        },
+        "id": "d88b8522e32c30c0648fae1b0c803c4a2810955bdc8fb14c72da584b167bab9a"
+      }
+    },
+    {
+      "request": "1e950048496da3c7022c83ec458300165bf1b95b3e6e30db1ef170a56b42e0c8",
+      "started": 1797477865.163496,
+      "seconds": 5.717443943023682,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477865,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_ez0VTDW3CrBIDOvLFRcS1372",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n logic aw_buffered, w_buffered;\\n logic [31:0] aw_addr_q, w_data_q;\\n logic [3:0] w_strb_q;\\n\\n logic apb_active, apb_setup, apb_access;\\n logic [1:0] target_q;\\n logic [31:0] addr_q, wdata_q;\\n logic [3:0] strb_q;\\n logic apb_write_q;\\n logic [1:0] apb_resp_q;\\n\\n always_comb begin\\n  s_awready = 1'b0;\\n  s_wready = 1'b0;\\n  s_arready = 1'b0;\\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_ready) begin\\n   if (!apb_active && !aw_buffered && !w_buffered) begin\\n    if (s_arvalid)\\n     s_arready = 1'b1;\\n    else if (s_awvalid && s_wvalid) begin\\n     s_awready = 1'b1;\\n     s_wready = 1'b1;\\n    end\\n    else if (s_awvalid)\\n     s_awready = 1'b1;\\n    else if (s_wvalid)\\n     s_wready = 1'b1;\\n   end\\n   else if (!apb_active) begin\\n    if (aw_buffered && !w_buffered)\\n     s_wready = 1'b1;\\n    else if (!aw_buffered && w_buffered)\\n     s_awready = 1'b1;\\n   end\\n  end\\n end\\n\\n // apb_ready is true only for both buffered halves, and never while active.\\n logic apb_ready;\\n always_comb apb_ready = aw_buffered && w_buffered && !apb_active;\\n\\n logic [1:0] decode_addr;\\n logic [31:0] decoded_offset;\\n logic addr_mapped;\\n\\n always_comb begin\\n  decode_addr = 2'd0;\\n  decoded_offset = 32'd0;\\n  addr_mapped = 1'b0;\\n\\n  if (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) begin\\n   decode_addr = 2'd0;\\n   decoded_offset = s_araddr - 32'h0010000c;\\n   addr_mapped = 1'b1;\\n  end\\n  else if (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) begin\\n   decode_addr = 2'd1;\\n   decoded_offset = s_araddr - 32'hfffffff4;\\n   addr_mapped = 1'b1;\\n  end\\n  else if (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b) begin\\n   decode_addr = 2'd2;\\n   decoded_offset = s_araddr - 32'h7000000c;\\n   addr_mapped = 1'b1;\\n  end\\n end\\n\\n logic [1:0] write_decode_addr;\\n logic [31:0] write_decoded_offset;\\n logic write_addr_mapped;\\n\\n always_comb begin\\n  write_decode_addr = 2'd0;\\n  write_decoded_offset = 32'd0;\\n  write_addr_mapped = 1'b0;\\n\\n  if (s_awaddr >= 32'h0010000c && s_awaddr <= 32'h00102017) begin\\n   write_decode_addr = 2'd0;\\n   write_decoded_offset = s_awaddr - 32'h0010000c;\\n   write_addr_mapped = 1'b1;\\n  end\\n  else if (s_awaddr >= 32'hfffffff4 && s_awaddr <= 32'hfffffff7) begin\\n   write_decode_addr = 2'd1;\\n   write_decoded_offset = s_awaddr - 32'hfffffff4;\\n   write_addr_mapped = 1'b1;\\n  end\\n  else if (s_awaddr >= 32'h7000000c && s_awaddr <= 32'h7000008b) begin\\n   write_decode_addr = 2'd2;\\n   write_decoded_offset = s_awaddr - 32'h7000000c;\\n   write_addr_mapped = 1'b1;\\n  end\\n end\\n\\n always_comb begin\\n  psel = 3'b000;\\n  penable = 1'b0;\\n  pwrite = 1'b0;\\n  paddr = 32'd0;\\n  pwdata = 32'd0;\\n  pstrb = 4'b0000;\\n  pprot = 3'b000;\\n\\n  if (apb_active) begin\\n   case (target_q)\\n    2'd0: psel = 3'b001;\\n    2'd1: psel = 3'b010;\\n    default: psel = 3'b100;\\n   endcase\\n   penable = apb_access;\\n   pwrite = apb_write_q;\\n   paddr = addr_q;\\n   pwdata = wdata_q;\\n   pstrb = strb_q;\\n  end\\n end\\n\\n logic selected_ready;\\n logic selected_error;\\n logic [31:0] selected_rdata;\\n\\n always_comb begin\\n  selected_ready = 1'b0;\\n  selected_error = 1'b0;\\n  selected_rdata = 32'd0;\\n  case (target_q)\\n   2'd0: begin\\n    selected_ready = pready[0];\\n    selected_error = pslverr[0];\\n    selected_rdata = prdata[31:0];\\n   end\\n   2'd1: begin\\n    selected_ready = pready[1];\\n    selected_error = pslverr[1];\\n    selected_rdata = prdata[63:32];\\n   end\\n   default: begin\\n    selected_ready = pready[2];\\n    selected_error = pslverr[2];\\n    selected_rdata = prdata[95:64];\\n   end\\n  endcase\\n end\\n\\n always_ff @(posedge clk) begin\\n  if (!rst_n) begin\\n   aw_buffered <= 1'b0;\\n   w_buffered <= 1'b0;\\n   aw_addr_q <= 32'd0;\\n   w_data_q <= 32'd0;\\n   w_strb_q <= 4'b0000;\\n   apb_active <= 1'b0;\\n   apb_setup <= 1'b0;\\n   apb_access <= 1'b0;\\n   target_q <= 2'd0;\\n   addr_q <= 32'd0;\\n   wdata_q <= 32'd0;\\n   strb_q <= 4'b0000;\\n   apb_write_q <= 1'b0;\\n   apb_resp_q <= 2'b00;\\n   s_bvalid <= 1'b0;\\n   s_bresp <= 2'b00;\\n   s_rvalid <= 1'b0;\\n   s_rdata <= 32'd0;\\n   s_rresp <= 2'b00;\\n  end\\n  else begin\\n   if (s_bvalid && s_bready) begin\\n    s_bvalid <= 1'b0;\\n    s_bresp <= 2'b00;\\n   end\\n   if (s_rvalid && s_rready) begin\\n    s_rvalid <= 1'b0;\\n    s_rdata <= 32'd0;\\n    s_rresp <= 2'b00;\\n   end\\n\\n   if (apb_setup) begin\\n    apb_setup <= 1'b0;\\n    apb_access <= 1'b1;\\n   end\\n   else if (apb_active && apb_access) begin\\n    if (selected_ready) begin\\n     apb_active <= 1'b0;\\n     apb_setup <= 1'b0;\\n     apb_access <= 1'b0;\\n     if (apb_write_q)\\n      s_bvalid <= 1'b1;\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= selected_rdata;\\n     end\\n    end\\n   end\\n   else if (!apb_active) begin\\n    if (s_arvalid && s_arready) begin\\n     if (addr_mapped) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= decode_addr;\\n      addr_q <= decoded_offset;\\n      wdata_q <= 32'd0;\\n      strb_q <= 4'b0000;\\n      apb_write_q <= 1'b0;\\n     end\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= 32'd0;\\n      s_rresp <= 2'b11;\\n     end\\n    end\\n\\n    if ((s_awvalid && s_awready) || (s_wvalid && s_wready)) begin\\n     if (s_awvalid && s_awready) begin\\n      aw_buffered <= 1'b1;\\n      aw_addr_q <= s_awaddr;\\n     end\\n     if (s_wvalid && s_wready) begin\\n      w_buffered <= 1'b1;\\n      w_data_q <= s_wdata;\\n      w_strb_q <= s_wstrb;\\n     end\\n    end\\n    else if (apb_ready) begin\\n     // Both halves were buffered in earlier cycles.\\n     aw_buffered <= 1'b0;\\n     w_buffered <= 1'b0;\\n     if (write_addr_mapped) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= write_decode_addr;\\n      addr_q <= write_decoded_offset;\\n      wdata_q <= w_data_q;\\n      strb_q <= w_strb_q;\\n      apb_write_q <= 1'b1;\\n      s_bresp <= 2'b00;\\n     end\\n     else begin\\n      s_bvalid <= 1'b1;\\n      s_bresp <= 2'b11;\\n     end\\n    end\\n   end\\n  end\\n end\\n\\nendmodule\\n\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2547,
+          "completion_tokens": 2495,
+          "total_tokens": 5042,
+          "prompt_tokens_details": {
+            "cached_tokens": 2304
+          },
+          "prompt_cache_hit_tokens": 2304,
+          "prompt_cache_miss_tokens": 243
+        },
+        "id": "b2385cde2655e97086553a4d29fc77f91e3ee0e1bac75530954dc7c027fd2542"
+      }
+    },
+    {
+      "request": "0212aa39166b5d11b82a370c1b0af5acf088febca334d4fd2b88a4f6239f54c2",
+      "started": 1797477871.1855109,
+      "seconds": 4.761717081069946,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477871,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_wYiSjWg70N4RLOC6NxsQ1267",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n logic aw_buffered, w_buffered;\\n logic [31:0] aw_addr_q, w_data_q;\\n logic [3:0] w_strb_q;\\n\\n logic apb_active, apb_setup, apb_access;\\n logic [1:0] target_q;\\n logic [31:0] addr_q, wdata_q;\\n logic [3:0] strb_q;\\n logic apb_write_q, apb_err_q;\\n\\n logic apb_ready;\\n always_comb apb_ready = aw_buffered && w_buffered && !apb_active;\\n\\n always_comb begin\\n  s_awready = 1'b0;\\n  s_wready = 1'b0;\\n  s_arready = 1'b0;\\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_ready) begin\\n   if (!apb_active && !aw_buffered && !w_buffered) begin\\n    if (s_arvalid)\\n     s_arready = 1'b1;\\n    else if (s_awvalid && s_wvalid) begin\\n     s_awready = 1'b1;\\n     s_wready = 1'b1;\\n    end\\n    else if (s_awvalid)\\n     s_awready = 1'b1;\\n    else if (s_wvalid)\\n     s_wready = 1'b1;\\n   end\\n   else if (!apb_active) begin\\n    if (aw_buffered && !w_buffered)\\n     s_wready = 1'b1;\\n    else if (!aw_buffered && w_buffered)\\n     s_awready = 1'b1;\\n   end\\n  end\\n end\\n\\n function automatic logic address_is_mapped(input logic [31:0] a);\\n  address_is_mapped = ((a >= 32'h0010000c && a <= 32'h00102017) ||\\n                       (a >= 32'hfffffff4 && a <= 32'hfffffff7) ||\\n                       (a >= 32'h7000000c && a <= 32'h7000008b));\\n endfunction\\n\\n function automatic logic [1:0] address_target(input logic [31:0] a);\\n  if (a >= 32'h0010000c && a <= 32'h00102017)\\n   address_target = 2'd0;\\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\\n   address_target = 2'd1;\\n  else\\n   address_target = 2'd2;\\n endfunction\\n\\n function automatic logic [31:0] address_offset(input logic [31:0] a);\\n  if (a >= 32'h0010000c && a <= 32'h00102017)\\n   address_offset = a - 32'h0010000c;\\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\\n   address_offset = a - 32'hfffffff4;\\n  else\\n   address_offset = a - 32'h7000000c;\\n endfunction\\n\\n always_comb begin\\n  psel = 3'b000;\\n  penable = 1'b0;\\n  pwrite = 1'b0;\\n  paddr = 32'd0;\\n  pwdata = 32'd0;\\n  pstrb = 4'b0000;\\n  pprot = 3'b000;\\n\\n  if (apb_active) begin\\n   case (target_q)\\n    2'd0: psel = 3'b001;\\n    2'd1: psel = 3'b010;\\n    default: psel = 3'b100;\\n   endcase\\n   penable = apb_access;\\n   pwrite = apb_write_q;\\n   paddr = addr_q;\\n   pwdata = wdata_q;\\n   pstrb = strb_q;\\n  end\\n end\\n\\n logic selected_ready;\\n logic selected_error;\\n logic [31:0] selected_rdata;\\n always_comb begin\\n  selected_ready = 1'b0;\\n  selected_error = 1'b0;\\n  selected_rdata = 32'd0;\\n  case (target_q)\\n   2'd0: begin\\n    selected_ready = pready[0];\\n    selected_error = pslverr[0];\\n    selected_rdata = prdata[31:0];\\n   end\\n   2'd1: begin\\n    selected_ready = pready[1];\\n    selected_error = pslverr[1];\\n    selected_rdata = prdata[63:32];\\n   end\\n   default: begin\\n    selected_ready = pready[2];\\n    selected_error = pslverr[2];\\n    selected_rdata = prdata[95:64];\\n   end\\n  endcase\\n end\\n\\n always_ff @(posedge clk) begin\\n  if (!rst_n) begin\\n   aw_buffered <= 1'b0;\\n   w_buffered <= 1'b0;\\n   aw_addr_q <= 32'd0;\\n   w_data_q <= 32'd0;\\n   w_strb_q <= 4'b0000;\\n   apb_active <= 1'b0;\\n   apb_setup <= 1'b0;\\n   apb_access <= 1'b0;\\n   target_q <= 2'd0;\\n   addr_q <= 32'd0;\\n   wdata_q <= 32'd0;\\n   strb_q <= 4'b0000;\\n   apb_write_q <= 1'b0;\\n   apb_err_q <= 1'b0;\\n   s_bvalid <= 1'b0;\\n   s_bresp <= 2'b00;\\n   s_rvalid <= 1'b0;\\n   s_rdata <= 32'd0;\\n   s_rresp <= 2'b00;\\n  end\\n  else begin\\n   if (s_bvalid && s_bready) begin\\n    s_bvalid <= 1'b0;\\n    s_bresp <= 2'b00;\\n   end\\n   if (s_rvalid && s_rready) begin\\n    s_rvalid <= 1'b0;\\n    s_rdata <= 32'd0;\\n    s_rresp <= 2'b00;\\n   end\\n\\n   if (apb_setup) begin\\n    apb_setup <= 1'b0;\\n    apb_access <= 1'b1;\\n   end\\n   else if (apb_active && apb_access) begin\\n    if (selected_ready) begin\\n     apb_active <= 1'b0;\\n     apb_setup <= 1'b0;\\n     apb_access <= 1'b0;\\n     if (apb_write_q) begin\\n      s_bvalid <= 1'b1;\\n      s_bresp <= apb_err_q ? 2'b10 : 2'b00;\\n     end\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= selected_rdata;\\n      s_rresp <= selected_error ? 2'b10 : 2'b00;\\n     end\\n    end\\n   end\\n   else if (!apb_active) begin\\n    if (s_arvalid && s_arready) begin\\n     if (address_is_mapped(s_araddr)) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= address_target(s_araddr);\\n      addr_q <= address_offset(s_araddr);\\n      wdata_q <= 32'd0;\\n      strb_q <= 4'b0000;\\n      apb_write_q <= 1'b0;\\n      apb_err_q <= 1'b0;\\n     end\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= 32'd0;\\n      s_rresp <= 2'b11;\\n     end\\n    end\\n    else if (s_awvalid && s_awready) begin\\n     aw_buffered <= 1'b1;\\n     aw_addr_q <= s_awaddr;\\n     if (s_wvalid && s_wready) begin\\n      w_buffered <= 1'b1;\\n      w_data_q <= s_wdata;\\n      w_strb_q <= s_wstrb;\\n     end\\n    end\\n    else if (s_wvalid && s_wready) begin\\n     w_buffered <= 1'b1;\\n     w_data_q <= s_wdata;\\n     w_strb_q <= s_wstrb;\\n    end\\n    else if (apb_ready) begin\\n     aw_buffered <= 1'b0;\\n     w_buffered <= 1'b0;\\n     if (address_is_mapped(aw_addr_q)) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= address_target(aw_addr_q);\\n      addr_q <= address_offset(aw_addr_q);\\n      wdata_q <= w_data_q;\\n      strb_q <= w_strb_q;\\n      apb_write_q <= 1'b1;\\n      apb_err_q <= 1'b0;\\n     end\\n     else begin\\n      s_bvalid <= 1'b1;\\n      s_bresp <= 2'b11;\\n     end\\n    end\\n   end\\n  end\\n end\\n\\nendmodule\\n\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5099,
+          "completion_tokens": 2298,
+          "total_tokens": 7397,
+          "prompt_tokens_details": {
+            "cached_tokens": 4864
+          },
+          "prompt_cache_hit_tokens": 4864,
+          "prompt_cache_miss_tokens": 235
+        },
+        "id": "e3c8a920f85892d105533710365ed8f24e7eb2d1e4552e7ead70a76b35fafae6"
+      }
+    },
+    {
+      "request": "6ebea3fd68a840ca12baa8115c343a7aa16b063f6691b50342bbe1ccb485628f",
+      "started": 1797477876.245238,
+      "seconds": 0.5823719501495361,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477876,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_XPTkegoa4cDzUk5hUHJs9263",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7459,
+          "completion_tokens": 20,
+          "total_tokens": 7479,
+          "prompt_tokens_details": {
+            "cached_tokens": 7296
+          },
+          "prompt_cache_hit_tokens": 7296,
+          "prompt_cache_miss_tokens": 163
+        },
+        "id": "2a04f06fad5a6663054e1b7cd74fe4fcfc6ea537431477e24ca7f308251974fe"
+      }
+    },
+    {
+      "request": "841dca8f225aa72fac22688fc59fde7ce920e06c852fcbba04552c1a7ac61c99",
+      "started": 1797477986.493566,
+      "seconds": 5.010409832000732,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477986,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_WSLIz8xxvUFTcBHDiRAZ1462",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n logic aw_buffered, w_buffered;\\n logic [31:0] aw_addr_q, w_data_q;\\n logic [3:0] w_strb_q;\\n\\n logic apb_active, apb_setup, apb_access;\\n logic [1:0] target_q;\\n logic [31:0] addr_q, wdata_q;\\n logic [3:0] strb_q;\\n logic apb_write_q;\\n\\n logic apb_launch;\\n always_comb apb_launch = aw_buffered && w_buffered && !apb_active;\\n\\n always_comb begin\\n  s_awready = 1'b0;\\n  s_wready = 1'b0;\\n  s_arready = 1'b0;\\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_launch) begin\\n   if (!apb_active && !aw_buffered && !w_buffered) begin\\n    if (s_arvalid)\\n     s_arready = 1'b1;\\n    else if (s_awvalid && s_wvalid) begin\\n     s_awready = 1'b1;\\n     s_wready = 1'b1;\\n    end\\n    else if (s_awvalid)\\n     s_awready = 1'b1;\\n    else if (s_wvalid)\\n     s_wready = 1'b1;\\n   end\\n   else if (!apb_active) begin\\n    if (aw_buffered && !w_buffered)\\n     s_wready = aw_buffered && !apb_launch;\\n    else if (!aw_buffered && w_buffered)\\n     s_awready = w_buffered && !apb_launch;\\n   end\\n  end\\n end\\n\\n function automatic logic address_is_mapped(input logic [31:0] a);\\n  address_is_mapped = ((a >= 32'h0010000c && a <= 32'h00102017) ||\\n                       (a >= 32'hfffffff4 && a <= 32'hfffffff7) ||\\n                       (a >= 32'h7000000c && a <= 32'h7000008b));\\n endfunction\\n\\n function automatic logic [1:0] address_target(input logic [31:0] a);\\n  if (a >= 32'h0010000c && a <= 32'h00102017)\\n   address_target = 2'd0;\\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\\n   address_target = 2'd1;\\n  else\\n   address_target = 2'd2;\\n endfunction\\n\\n function automatic logic [31:0] address_offset(input logic [31:0] a);\\n  if (a >= 32'h0010000c && a <= 32'h00102017)\\n   address_offset = a - 32'h0010000c;\\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\\n   address_offset = a - 32'hfffffff4;\\n  else\\n   address_offset = a - 32'h7000000c;\\n endfunction\\n\\n always_comb begin\\n  psel = 3'b000;\\n  penable = 1'b0;\\n  pwrite = 1'b0;\\n  paddr = 32'd0;\\n  pwdata = 32'd0;\\n  pstrb = 4'b0000;\\n  pprot = 3'b000;\\n\\n  if (apb_active) begin\\n   case (target_q)\\n    2'd0: psel = 3'b001;\\n    2'd1: psel = 3'b010;\\n    default: psel = 3'b100;\\n   endcase\\n   penable = apb_access;\\n   pwrite = apb_write_q;\\n   paddr = addr_q;\\n   pwdata = wdata_q;\\n   pstrb = strb_q;\\n  end\\n end\\n\\n logic selected_ready;\\n logic selected_error;\\n logic [31:0] selected_rdata;\\n always_comb begin\\n  selected_ready = 1'b0;\\n  selected_error = 1'b0;\\n  selected_rdata = 32'd0;\\n  case (target_q)\\n   2'd0: begin\\n    selected_ready = pready[0];\\n    selected_error = pslverr[0];\\n    selected_rdata = prdata[31:0];\\n   end\\n   2'd1: begin\\n    selected_ready = pready[1];\\n    selected_error = pslverr[1];\\n    selected_rdata = prdata[63:32];\\n   end\\n   default: begin\\n    selected_ready = pready[2];\\n    selected_error = pslverr[2];\\n    selected_rdata = prdata[95:64];\\n   end\\n  endcase\\n end\\n\\n always_ff @(posedge clk) begin\\n  if (!rst_n) begin\\n   aw_buffered <= 1'b0;\\n   w_buffered <= 1'b0;\\n   aw_addr_q <= 32'd0;\\n   w_data_q <= 32'd0;\\n   w_strb_q <= 4'b0000;\\n   apb_active <= 1'b0;\\n   apb_setup <= 1'b0;\\n   apb_access <= 1'b0;\\n   target_q <= 2'd0;\\n   addr_q <= 32'd0;\\n   wdata_q <= 32'd0;\\n   strb_q <= 4'b0000;\\n   apb_write_q <= 1'b0;\\n   s_bvalid <= 1'b0;\\n   s_bresp <= 2'b00;\\n   s_rvalid <= 1'b0;\\n   s_rdata <= 32'd0;\\n   s_rresp <= 2'b00;\\n  end\\n  else begin\\n   if (s_bvalid && s_bready) begin\\n    s_bvalid <= 1'b0;\\n    s_bresp <= 2'b00;\\n   end\\n   if (s_rvalid && s_rready) begin\\n    s_rvalid <= 1'b0;\\n    s_rdata <= 32'd0;\\n    s_rresp <= 2'b00;\\n   end\\n\\n   if (apb_setup) begin\\n    apb_setup <= 1'b0;\\n    apb_access <= 1'b1;\\n   end\\n   else if (apb_active && apb_access) begin\\n    if (selected_ready) begin\\n     apb_active <= 1'b0;\\n     apb_setup <= 1'b0;\\n     apb_access <= 1'b0;\\n     if (apb_write_q) begin\\n      s_bvalid <= 1'b1;\\n      s_bresp <= selected_error ? 2'b10 : 2'b00;\\n     end\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= selected_rdata;\\n      s_rresp <= selected_error ? 2'b10 : 2'b00;\\n     end\\n    end\\n   end\\n   else if (!apb_active) begin\\n    if (apb_launch) begin\\n     aw_buffered <= 1'b0;\\n     w_buffered <= 1'b0;\\n     if (address_is_mapped(aw_addr_q)) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= address_target(aw_addr_q);\\n      addr_q <= address_offset(aw_addr_q);\\n      wdata_q <= w_data_q;\\n      strb_q <= w_strb_q;\\n      apb_write_q <= 1'b1;\\n     end\\n     else begin\\n      s_bvalid <= 1'b1;\\n      s_bresp <= 2'b11;\\n     end\\n    end\\n    else if (s_arvalid && s_arready) begin\\n     if (address_is_mapped(s_araddr)) begin\\n      apb_active <= 1'b1;\\n      apb_setup <= 1'b1;\\n      apb_access <= 1'b0;\\n      target_q <= address_target(s_araddr);\\n      addr_q <= address_offset(s_araddr);\\n      wdata_q <= 32'd0;\\n      strb_q <= 4'b0000;\\n      apb_write_q <= 1'b0;\\n     end\\n     else begin\\n      s_rvalid <= 1'b1;\\n      s_rdata <= 32'd0;\\n      s_rresp <= 2'b11;\\n     end\\n    end\\n    else if (s_awvalid && s_awready) begin\\n     aw_buffered <= 1'b1;\\n     aw_addr_q <= s_awaddr;\\n     if (s_wvalid && s_wready) begin\\n      w_buffered <= 1'b1;\\n      w_data_q <= s_wdata;\\n      w_strb_q <= s_wstrb;\\n     end\\n    end\\n    else if (s_wvalid && s_wready) begin\\n     w_buffered <= 1'b1;\\n     w_data_q <= s_wdata;\\n     w_strb_q <= s_wstrb;\\n    end\\n   end\\n  end\\n end\\n\\nendmodule\\n\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7553,
+          "completion_tokens": 2276,
+          "total_tokens": 9829,
+          "prompt_tokens_details": {
+            "cached_tokens": 7296
+          },
+          "prompt_cache_hit_tokens": 7296,
+          "prompt_cache_miss_tokens": 257
+        },
+        "id": "41ae313ef35d85bb0b3fad482661ebb02873da625dbb96df8ff79fdfaf948916"
+      }
+    },
+    {
+      "request": "ab6268264f8d1f1bfaaa21ad4acf2bf14a7e753145fedd6cfb478f94ac2a1f8d",
+      "started": 1797477991.811169,
+      "seconds": 0.4876880645751953,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797477991,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_BPZSbdDuelaWP1mDsHb53702",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 9895,
+          "completion_tokens": 20,
+          "total_tokens": 9915,
+          "prompt_tokens_details": {
+            "cached_tokens": 9728
+          },
+          "prompt_cache_hit_tokens": 9728,
+          "prompt_cache_miss_tokens": 167
+        },
+        "id": "a062bb35aefd029385796ed2b5b8ecce053b01d6b6486866f36e50a029cfee09"
+      }
+    },
+    {
+      "request": "ead6282c0f27b822516742348abdce1a6846ad77526016b859250f7bfb794a8e",
+      "started": 1797478212.682614,
+      "seconds": 1.1746389865875244,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797478212,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_tu6jVOXWIEkI6Au2s3wP4229",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 9991,
+          "completion_tokens": 20,
+          "total_tokens": 10011,
+          "prompt_tokens_details": {
+            "cached_tokens": 9856
+          },
+          "prompt_cache_hit_tokens": 9856,
+          "prompt_cache_miss_tokens": 135
+        },
+        "id": "47965df7a21180ad4e2704400ef65163f5c2972a8025a5cec4ea4e188e344ab0"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordn_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x0010000c–0x00102017 | AXI address minus 0x0010000c |\n| 1 | 0xfffffff4–0xfffffff7 | AXI address minus 0xfffffff4 |\n| 2 | 0x7000000c–0x7000008b | AXI address minus 0x7000000c |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n logic aw_buffered, w_buffered;\n logic [31:0] aw_addr_q, w_data_q;\n logic [3:0] w_strb_q;\n\n logic apb_active, apb_setup, apb_access;\n logic [1:0] target_q;\n logic [31:0] addr_q, wdata_q;\n logic [3:0] strb_q;\n logic apb_write_q;\n logic [1:0] apb_resp_q;\n\n always_comb begin\n  s_awready = 1'b0;\n  s_wready = 1'b0;\n  s_arready = 1'b0;\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_ready) begin\n   if (!apb_active && !aw_buffered && !w_buffered) begin\n    if (s_arvalid)\n     s_arready = 1'b1;\n    else if (s_awvalid && s_wvalid) begin\n     s_awready = 1'b1;\n     s_wready = 1'b1;\n    end\n    else if (s_awvalid)\n     s_awready = 1'b1;\n    else if (s_wvalid)\n     s_wready = 1'b1;\n   end\n   else if (!apb_active) begin\n    if (aw_buffered && !w_buffered)\n     s_wready = 1'b1;\n    else if (!aw_buffered && w_buffered)\n     s_awready = 1'b1;\n   end\n  end\n end\n\n // apb_ready is true only for both buffered halves, and never while active.\n logic apb_ready;\n always_comb apb_ready = aw_buffered && w_buffered && !apb_active;\n\n logic [1:0] decode_addr;\n logic [31:0] decoded_offset;\n logic addr_mapped;\n\n always_comb begin\n  decode_addr = 2'd0;\n  decoded_offset = 32'd0;\n  addr_mapped = 1'b0;\n\n  if (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) begin\n   decode_addr = 2'd0;\n   decoded_offset = s_araddr - 32'h0010000c;\n   addr_mapped = 1'b1;\n  end\n  else if (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) begin\n   decode_addr = 2'd1;\n   decoded_offset = s_araddr - 32'hfffffff4;\n   addr_mapped = 1'b1;\n  end\n  else if (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b) begin\n   decode_addr = 2'd2;\n   decoded_offset = s_araddr - 32'h7000000c;\n   addr_mapped = 1'b1;\n  end\n end\n\n logic [1:0] write_decode_addr;\n logic [31:0] write_decoded_offset;\n logic write_addr_mapped;\n\n always_comb begin\n  write_decode_addr = 2'd0;\n  write_decoded_offset = 32'd0;\n  write_addr_mapped = 1'b0;\n\n  if (s_awaddr >= 32'h0010000c && s_awaddr <= 32'h00102017) begin\n   write_decode_addr = 2'd0;\n   write_decoded_offset = s_awaddr - 32'h0010000c;\n   write_addr_mapped = 1'b1;\n  end\n  else if (s_awaddr >= 32'hfffffff4 && s_awaddr <= 32'hfffffff7) begin\n   write_decode_addr = 2'd1;\n   write_decoded_offset = s_awaddr - 32'hfffffff4;\n   write_addr_mapped = 1'b1;\n  end\n  else if (s_awaddr >= 32'h7000000c && s_awaddr <= 32'h7000008b) begin\n   write_decode_addr = 2'd2;\n   write_decoded_offset = s_awaddr - 32'h7000000c;\n   write_addr_mapped = 1'b1;\n  end\n end\n\n always_comb begin\n  psel = 3'b000;\n  penable = 1'b0;\n  pwrite = 1'b0;\n  paddr = 32'd0;\n  pwdata = 32'd0;\n  pstrb = 4'b0000;\n  pprot = 3'b000;\n\n  if (apb_active) begin\n   case (target_q)\n    2'd0: psel = 3'b001;\n    2'd1: psel = 3'b010;\n    default: psel = 3'b100;\n   endcase\n   penable = apb_access;\n   pwrite = apb_write_q;\n   paddr = addr_q;\n   pwdata = wdata_q;\n   pstrb = strb_q;\n  end\n end\n\n logic selected_ready;\n logic selected_error;\n logic [31:0] selected_rdata;\n\n always_comb begin\n  selected_ready = 1'b0;\n  selected_error = 1'b0;\n  selected_rdata = 32'd0;\n  case (target_q)\n   2'd0: begin\n    selected_ready = pready[0];\n    selected_error = pslverr[0];\n    selected_rdata = prdata[31:0];\n   end\n   2'd1: begin\n    selected_ready = pready[1];\n    selected_error = pslverr[1];\n    selected_rdata = prdata[63:32];\n   end\n   default: begin\n    selected_ready = pready[2];\n    selected_error = pslverr[2];\n    selected_rdata = prdata[95:64];\n   end\n  endcase\n end\n\n always_ff @(posedge clk) begin\n  if (!rst_n) begin\n   aw_buffered <= 1'b0;\n   w_buffered <= 1'b0;\n   aw_addr_q <= 32'd0;\n   w_data_q <= 32'd0;\n   w_strb_q <= 4'b0000;\n   apb_active <= 1'b0;\n   apb_setup <= 1'b0;\n   apb_access <= 1'b0;\n   target_q <= 2'd0;\n   addr_q <= 32'd0;\n   wdata_q <= 32'd0;\n   strb_q <= 4'b0000;\n   apb_write_q <= 1'b0;\n   apb_resp_q <= 2'b00;\n   s_bvalid <= 1'b0;\n   s_bresp <= 2'b00;\n   s_rvalid <= 1'b0;\n   s_rdata <= 32'd0;\n   s_rresp <= 2'b00;\n  end\n  else begin\n   if (s_bvalid && s_bready) begin\n    s_bvalid <= 1'b0;\n    s_bresp <= 2'b00;\n   end\n   if (s_rvalid && s_rready) begin\n    s_rvalid <= 1'b0;\n    s_rdata <= 32'd0;\n    s_rresp <= 2'b00;\n   end\n\n   if (apb_setup) begin\n    apb_setup <= 1'b0;\n    apb_access <= 1'b1;\n   end\n   else if (apb_active && apb_access) begin\n    if (selected_ready) begin\n     apb_active <= 1'b0;\n     apb_setup <= 1'b0;\n     apb_access <= 1'b0;\n     if (apb_write_q)\n      s_bvalid <= 1'b1;\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= selected_rdata;\n     end\n    end\n   end\n   else if (!apb_active) begin\n    if (s_arvalid && s_arready) begin\n     if (addr_mapped) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= decode_addr;\n      addr_q <= decoded_offset;\n      wdata_q <= 32'd0;\n      strb_q <= 4'b0000;\n      apb_write_q <= 1'b0;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= 32'd0;\n      s_rresp <= 2'b11;\n     end\n    end\n\n    if ((s_awvalid && s_awready) || (s_wvalid && s_wready)) begin\n     if (s_awvalid && s_awready) begin\n      aw_buffered <= 1'b1;\n      aw_addr_q <= s_awaddr;\n     end\n     if (s_wvalid && s_wready) begin\n      w_buffered <= 1'b1;\n      w_data_q <= s_wdata;\n      w_strb_q <= s_wstrb;\n     end\n    end\n    else if (apb_ready) begin\n     // Both halves were buffered in earlier cycles.\n     aw_buffered <= 1'b0;\n     w_buffered <= 1'b0;\n     if (write_addr_mapped) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= write_decode_addr;\n      addr_q <= write_decoded_offset;\n      wdata_q <= w_data_q;\n      strb_q <= w_strb_q;\n      apb_write_q <= 1'b1;\n      s_bresp <= 2'b00;\n     end\n     else begin\n      s_bvalid <= 1'b1;\n      s_bresp <= 2'b11;\n     end\n    end\n   end\n  end\n end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "3f36881a7428f7871142554b203c27457bf2fd544d777ac85702769e7bd8024f"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n logic aw_buffered, w_buffered;\n logic [31:0] aw_addr_q, w_data_q;\n logic [3:0] w_strb_q;\n\n logic apb_active, apb_setup, apb_access;\n logic [1:0] target_q;\n logic [31:0] addr_q, wdata_q;\n logic [3:0] strb_q;\n logic apb_write_q, apb_err_q;\n\n logic apb_ready;\n always_comb apb_ready = aw_buffered && w_buffered && !apb_active;\n\n always_comb begin\n  s_awready = 1'b0;\n  s_wready = 1'b0;\n  s_arready = 1'b0;\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_ready) begin\n   if (!apb_active && !aw_buffered && !w_buffered) begin\n    if (s_arvalid)\n     s_arready = 1'b1;\n    else if (s_awvalid && s_wvalid) begin\n     s_awready = 1'b1;\n     s_wready = 1'b1;\n    end\n    else if (s_awvalid)\n     s_awready = 1'b1;\n    else if (s_wvalid)\n     s_wready = 1'b1;\n   end\n   else if (!apb_active) begin\n    if (aw_buffered && !w_buffered)\n     s_wready = 1'b1;\n    else if (!aw_buffered && w_buffered)\n     s_awready = 1'b1;\n   end\n  end\n end\n\n function automatic logic address_is_mapped(input logic [31:0] a);\n  address_is_mapped = ((a >= 32'h0010000c && a <= 32'h00102017) ||\n                       (a >= 32'hfffffff4 && a <= 32'hfffffff7) ||\n                       (a >= 32'h7000000c && a <= 32'h7000008b));\n endfunction\n\n function automatic logic [1:0] address_target(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_target = 2'd0;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_target = 2'd1;\n  else\n   address_target = 2'd2;\n endfunction\n\n function automatic logic [31:0] address_offset(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_offset = a - 32'h0010000c;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_offset = a - 32'hfffffff4;\n  else\n   address_offset = a - 32'h7000000c;\n endfunction\n\n always_comb begin\n  psel = 3'b000;\n  penable = 1'b0;\n  pwrite = 1'b0;\n  paddr = 32'd0;\n  pwdata = 32'd0;\n  pstrb = 4'b0000;\n  pprot = 3'b000;\n\n  if (apb_active) begin\n   case (target_q)\n    2'd0: psel = 3'b001;\n    2'd1: psel = 3'b010;\n    default: psel = 3'b100;\n   endcase\n   penable = apb_access;\n   pwrite = apb_write_q;\n   paddr = addr_q;\n   pwdata = wdata_q;\n   pstrb = strb_q;\n  end\n end\n\n logic selected_ready;\n logic selected_error;\n logic [31:0] selected_rdata;\n always_comb begin\n  selected_ready = 1'b0;\n  selected_error = 1'b0;\n  selected_rdata = 32'd0;\n  case (target_q)\n   2'd0: begin\n    selected_ready = pready[0];\n    selected_error = pslverr[0];\n    selected_rdata = prdata[31:0];\n   end\n   2'd1: begin\n    selected_ready = pready[1];\n    selected_error = pslverr[1];\n    selected_rdata = prdata[63:32];\n   end\n   default: begin\n    selected_ready = pready[2];\n    selected_error = pslverr[2];\n    selected_rdata = prdata[95:64];\n   end\n  endcase\n end\n\n always_ff @(posedge clk) begin\n  if (!rst_n) begin\n   aw_buffered <= 1'b0;\n   w_buffered <= 1'b0;\n   aw_addr_q <= 32'd0;\n   w_data_q <= 32'd0;\n   w_strb_q <= 4'b0000;\n   apb_active <= 1'b0;\n   apb_setup <= 1'b0;\n   apb_access <= 1'b0;\n   target_q <= 2'd0;\n   addr_q <= 32'd0;\n   wdata_q <= 32'd0;\n   strb_q <= 4'b0000;\n   apb_write_q <= 1'b0;\n   apb_err_q <= 1'b0;\n   s_bvalid <= 1'b0;\n   s_bresp <= 2'b00;\n   s_rvalid <= 1'b0;\n   s_rdata <= 32'd0;\n   s_rresp <= 2'b00;\n  end\n  else begin\n   if (s_bvalid && s_bready) begin\n    s_bvalid <= 1'b0;\n    s_bresp <= 2'b00;\n   end\n   if (s_rvalid && s_rready) begin\n    s_rvalid <= 1'b0;\n    s_rdata <= 32'd0;\n    s_rresp <= 2'b00;\n   end\n\n   if (apb_setup) begin\n    apb_setup <= 1'b0;\n    apb_access <= 1'b1;\n   end\n   else if (apb_active && apb_access) begin\n    if (selected_ready) begin\n     apb_active <= 1'b0;\n     apb_setup <= 1'b0;\n     apb_access <= 1'b0;\n     if (apb_write_q) begin\n      s_bvalid <= 1'b1;\n      s_bresp <= apb_err_q ? 2'b10 : 2'b00;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= selected_rdata;\n      s_rresp <= selected_error ? 2'b10 : 2'b00;\n     end\n    end\n   end\n   else if (!apb_active) begin\n    if (s_arvalid && s_arready) begin\n     if (address_is_mapped(s_araddr)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(s_araddr);\n      addr_q <= address_offset(s_araddr);\n      wdata_q <= 32'd0;\n      strb_q <= 4'b0000;\n      apb_write_q <= 1'b0;\n      apb_err_q <= 1'b0;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= 32'd0;\n      s_rresp <= 2'b11;\n     end\n    end\n    else if (s_awvalid && s_awready) begin\n     aw_buffered <= 1'b1;\n     aw_addr_q <= s_awaddr;\n     if (s_wvalid && s_wready) begin\n      w_buffered <= 1'b1;\n      w_data_q <= s_wdata;\n      w_strb_q <= s_wstrb;\n     end\n    end\n    else if (s_wvalid && s_wready) begin\n     w_buffered <= 1'b1;\n     w_data_q <= s_wdata;\n     w_strb_q <= s_wstrb;\n    end\n    else if (apb_ready) begin\n     aw_buffered <= 1'b0;\n     w_buffered <= 1'b0;\n     if (address_is_mapped(aw_addr_q)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(aw_addr_q);\n      addr_q <= address_offset(aw_addr_q);\n      wdata_q <= w_data_q;\n      strb_q <= w_strb_q;\n      apb_write_q <= 1'b1;\n      apb_err_q <= 1'b0;\n     end\n     else begin\n      s_bvalid <= 1'b1;\n      s_bresp <= 2'b11;\n     end\n    end\n   end\n  end\n end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "658c32a9dbd5dcc24c2384169492ec990ae6ee3f42d13552bc123b05c2d5ff1c"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "transaction_functional_error",
+        "source_sha256": "658c32a9dbd5dcc24c2384169492ec990ae6ee3f42d13552bc123b05c2d5ff1c",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 6,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n logic aw_buffered, w_buffered;\n logic [31:0] aw_addr_q, w_data_q;\n logic [3:0] w_strb_q;\n\n logic apb_active, apb_setup, apb_access;\n logic [1:0] target_q;\n logic [31:0] addr_q, wdata_q;\n logic [3:0] strb_q;\n logic apb_write_q;\n\n logic apb_launch;\n always_comb apb_launch = aw_buffered && w_buffered && !apb_active;\n\n always_comb begin\n  s_awready = 1'b0;\n  s_wready = 1'b0;\n  s_arready = 1'b0;\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_launch) begin\n   if (!apb_active && !aw_buffered && !w_buffered) begin\n    if (s_arvalid)\n     s_arready = 1'b1;\n    else if (s_awvalid && s_wvalid) begin\n     s_awready = 1'b1;\n     s_wready = 1'b1;\n    end\n    else if (s_awvalid)\n     s_awready = 1'b1;\n    else if (s_wvalid)\n     s_wready = 1'b1;\n   end\n   else if (!apb_active) begin\n    if (aw_buffered && !w_buffered)\n     s_wready = aw_buffered && !apb_launch;\n    else if (!aw_buffered && w_buffered)\n     s_awready = w_buffered && !apb_launch;\n   end\n  end\n end\n\n function automatic logic address_is_mapped(input logic [31:0] a);\n  address_is_mapped = ((a >= 32'h0010000c && a <= 32'h00102017) ||\n                       (a >= 32'hfffffff4 && a <= 32'hfffffff7) ||\n                       (a >= 32'h7000000c && a <= 32'h7000008b));\n endfunction\n\n function automatic logic [1:0] address_target(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_target = 2'd0;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_target = 2'd1;\n  else\n   address_target = 2'd2;\n endfunction\n\n function automatic logic [31:0] address_offset(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_offset = a - 32'h0010000c;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_offset = a - 32'hfffffff4;\n  else\n   address_offset = a - 32'h7000000c;\n endfunction\n\n always_comb begin\n  psel = 3'b000;\n  penable = 1'b0;\n  pwrite = 1'b0;\n  paddr = 32'd0;\n  pwdata = 32'd0;\n  pstrb = 4'b0000;\n  pprot = 3'b000;\n\n  if (apb_active) begin\n   case (target_q)\n    2'd0: psel = 3'b001;\n    2'd1: psel = 3'b010;\n    default: psel = 3'b100;\n   endcase\n   penable = apb_access;\n   pwrite = apb_write_q;\n   paddr = addr_q;\n   pwdata = wdata_q;\n   pstrb = strb_q;\n  end\n end\n\n logic selected_ready;\n logic selected_error;\n logic [31:0] selected_rdata;\n always_comb begin\n  selected_ready = 1'b0;\n  selected_error = 1'b0;\n  selected_rdata = 32'd0;\n  case (target_q)\n   2'd0: begin\n    selected_ready = pready[0];\n    selected_error = pslverr[0];\n    selected_rdata = prdata[31:0];\n   end\n   2'd1: begin\n    selected_ready = pready[1];\n    selected_error = pslverr[1];\n    selected_rdata = prdata[63:32];\n   end\n   default: begin\n    selected_ready = pready[2];\n    selected_error = pslverr[2];\n    selected_rdata = prdata[95:64];\n   end\n  endcase\n end\n\n always_ff @(posedge clk) begin\n  if (!rst_n) begin\n   aw_buffered <= 1'b0;\n   w_buffered <= 1'b0;\n   aw_addr_q <= 32'd0;\n   w_data_q <= 32'd0;\n   w_strb_q <= 4'b0000;\n   apb_active <= 1'b0;\n   apb_setup <= 1'b0;\n   apb_access <= 1'b0;\n   target_q <= 2'd0;\n   addr_q <= 32'd0;\n   wdata_q <= 32'd0;\n   strb_q <= 4'b0000;\n   apb_write_q <= 1'b0;\n   s_bvalid <= 1'b0;\n   s_bresp <= 2'b00;\n   s_rvalid <= 1'b0;\n   s_rdata <= 32'd0;\n   s_rresp <= 2'b00;\n  end\n  else begin\n   if (s_bvalid && s_bready) begin\n    s_bvalid <= 1'b0;\n    s_bresp <= 2'b00;\n   end\n   if (s_rvalid && s_rready) begin\n    s_rvalid <= 1'b0;\n    s_rdata <= 32'd0;\n    s_rresp <= 2'b00;\n   end\n\n   if (apb_setup) begin\n    apb_setup <= 1'b0;\n    apb_access <= 1'b1;\n   end\n   else if (apb_active && apb_access) begin\n    if (selected_ready) begin\n     apb_active <= 1'b0;\n     apb_setup <= 1'b0;\n     apb_access <= 1'b0;\n     if (apb_write_q) begin\n      s_bvalid <= 1'b1;\n      s_bresp <= selected_error ? 2'b10 : 2'b00;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= selected_rdata;\n      s_rresp <= selected_error ? 2'b10 : 2'b00;\n     end\n    end\n   end\n   else if (!apb_active) begin\n    if (apb_launch) begin\n     aw_buffered <= 1'b0;\n     w_buffered <= 1'b0;\n     if (address_is_mapped(aw_addr_q)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(aw_addr_q);\n      addr_q <= address_offset(aw_addr_q);\n      wdata_q <= w_data_q;\n      strb_q <= w_strb_q;\n      apb_write_q <= 1'b1;\n     end\n     else begin\n      s_bvalid <= 1'b1;\n      s_bresp <= 2'b11;\n     end\n    end\n    else if (s_arvalid && s_arready) begin\n     if (address_is_mapped(s_araddr)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(s_araddr);\n      addr_q <= address_offset(s_araddr);\n      wdata_q <= 32'd0;\n      strb_q <= 4'b0000;\n      apb_write_q <= 1'b0;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= 32'd0;\n      s_rresp <= 2'b11;\n     end\n    end\n    else if (s_awvalid && s_awready) begin\n     aw_buffered <= 1'b1;\n     aw_addr_q <= s_awaddr;\n     if (s_wvalid && s_wready) begin\n      w_buffered <= 1'b1;\n      w_data_q <= s_wdata;\n      w_strb_q <= s_wstrb;\n     end\n    end\n    else if (s_wvalid && s_wready) begin\n     w_buffered <= 1'b1;\n     w_data_q <= s_wdata;\n     w_strb_q <= s_wstrb;\n    end\n   end\n  end\n end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 7,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99",
+        "remaining_test_calls": 0
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 8,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-05": {
+      "source_sha256": "658c32a9dbd5dcc24c2384169492ec990ae6ee3f42d13552bc123b05c2d5ff1c",
+      "category": "transaction_functional_error",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 0
+    },
+    "public-07": {
+      "source_sha256": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "checked": 955,
+      "compile_exit": 0
+    }
+  },
+  "terminal": {
+    "source_sha256": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "evaluation_role": "terminal",
+    "checked": 6015,
+    "compile_exit": 0
+  },
+  "audit": {
+    "requests": 7,
+    "actions": 8,
+    "submitted": true,
+    "tests": 2,
+    "reported_tokens": 50368,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "995e12d0d7aee43676678ed5a0126e3f97e8c9289a8c6f914a992d1f9ef81b99",
+    "server_models": [
+      "deepseek-flash"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 955.5676270842087,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n logic aw_buffered, w_buffered;\n logic [31:0] aw_addr_q, w_data_q;\n logic [3:0] w_strb_q;\n\n logic apb_active, apb_setup, apb_access;\n logic [1:0] target_q;\n logic [31:0] addr_q, wdata_q;\n logic [3:0] strb_q;\n logic apb_write_q;\n\n logic apb_launch;\n always_comb apb_launch = aw_buffered && w_buffered && !apb_active;\n\n always_comb begin\n  s_awready = 1'b0;\n  s_wready = 1'b0;\n  s_arready = 1'b0;\n  if (rst_n && !s_bvalid && !s_rvalid && !apb_launch) begin\n   if (!apb_active && !aw_buffered && !w_buffered) begin\n    if (s_arvalid)\n     s_arready = 1'b1;\n    else if (s_awvalid && s_wvalid) begin\n     s_awready = 1'b1;\n     s_wready = 1'b1;\n    end\n    else if (s_awvalid)\n     s_awready = 1'b1;\n    else if (s_wvalid)\n     s_wready = 1'b1;\n   end\n   else if (!apb_active) begin\n    if (aw_buffered && !w_buffered)\n     s_wready = aw_buffered && !apb_launch;\n    else if (!aw_buffered && w_buffered)\n     s_awready = w_buffered && !apb_launch;\n   end\n  end\n end\n\n function automatic logic address_is_mapped(input logic [31:0] a);\n  address_is_mapped = ((a >= 32'h0010000c && a <= 32'h00102017) ||\n                       (a >= 32'hfffffff4 && a <= 32'hfffffff7) ||\n                       (a >= 32'h7000000c && a <= 32'h7000008b));\n endfunction\n\n function automatic logic [1:0] address_target(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_target = 2'd0;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_target = 2'd1;\n  else\n   address_target = 2'd2;\n endfunction\n\n function automatic logic [31:0] address_offset(input logic [31:0] a);\n  if (a >= 32'h0010000c && a <= 32'h00102017)\n   address_offset = a - 32'h0010000c;\n  else if (a >= 32'hfffffff4 && a <= 32'hfffffff7)\n   address_offset = a - 32'hfffffff4;\n  else\n   address_offset = a - 32'h7000000c;\n endfunction\n\n always_comb begin\n  psel = 3'b000;\n  penable = 1'b0;\n  pwrite = 1'b0;\n  paddr = 32'd0;\n  pwdata = 32'd0;\n  pstrb = 4'b0000;\n  pprot = 3'b000;\n\n  if (apb_active) begin\n   case (target_q)\n    2'd0: psel = 3'b001;\n    2'd1: psel = 3'b010;\n    default: psel = 3'b100;\n   endcase\n   penable = apb_access;\n   pwrite = apb_write_q;\n   paddr = addr_q;\n   pwdata = wdata_q;\n   pstrb = strb_q;\n  end\n end\n\n logic selected_ready;\n logic selected_error;\n logic [31:0] selected_rdata;\n always_comb begin\n  selected_ready = 1'b0;\n  selected_error = 1'b0;\n  selected_rdata = 32'd0;\n  case (target_q)\n   2'd0: begin\n    selected_ready = pready[0];\n    selected_error = pslverr[0];\n    selected_rdata = prdata[31:0];\n   end\n   2'd1: begin\n    selected_ready = pready[1];\n    selected_error = pslverr[1];\n    selected_rdata = prdata[63:32];\n   end\n   default: begin\n    selected_ready = pready[2];\n    selected_error = pslverr[2];\n    selected_rdata = prdata[95:64];\n   end\n  endcase\n end\n\n always_ff @(posedge clk) begin\n  if (!rst_n) begin\n   aw_buffered <= 1'b0;\n   w_buffered <= 1'b0;\n   aw_addr_q <= 32'd0;\n   w_data_q <= 32'd0;\n   w_strb_q <= 4'b0000;\n   apb_active <= 1'b0;\n   apb_setup <= 1'b0;\n   apb_access <= 1'b0;\n   target_q <= 2'd0;\n   addr_q <= 32'd0;\n   wdata_q <= 32'd0;\n   strb_q <= 4'b0000;\n   apb_write_q <= 1'b0;\n   s_bvalid <= 1'b0;\n   s_bresp <= 2'b00;\n   s_rvalid <= 1'b0;\n   s_rdata <= 32'd0;\n   s_rresp <= 2'b00;\n  end\n  else begin\n   if (s_bvalid && s_bready) begin\n    s_bvalid <= 1'b0;\n    s_bresp <= 2'b00;\n   end\n   if (s_rvalid && s_rready) begin\n    s_rvalid <= 1'b0;\n    s_rdata <= 32'd0;\n    s_rresp <= 2'b00;\n   end\n\n   if (apb_setup) begin\n    apb_setup <= 1'b0;\n    apb_access <= 1'b1;\n   end\n   else if (apb_active && apb_access) begin\n    if (selected_ready) begin\n     apb_active <= 1'b0;\n     apb_setup <= 1'b0;\n     apb_access <= 1'b0;\n     if (apb_write_q) begin\n      s_bvalid <= 1'b1;\n      s_bresp <= selected_error ? 2'b10 : 2'b00;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= selected_rdata;\n      s_rresp <= selected_error ? 2'b10 : 2'b00;\n     end\n    end\n   end\n   else if (!apb_active) begin\n    if (apb_launch) begin\n     aw_buffered <= 1'b0;\n     w_buffered <= 1'b0;\n     if (address_is_mapped(aw_addr_q)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(aw_addr_q);\n      addr_q <= address_offset(aw_addr_q);\n      wdata_q <= w_data_q;\n      strb_q <= w_strb_q;\n      apb_write_q <= 1'b1;\n     end\n     else begin\n      s_bvalid <= 1'b1;\n      s_bresp <= 2'b11;\n     end\n    end\n    else if (s_arvalid && s_arready) begin\n     if (address_is_mapped(s_araddr)) begin\n      apb_active <= 1'b1;\n      apb_setup <= 1'b1;\n      apb_access <= 1'b0;\n      target_q <= address_target(s_araddr);\n      addr_q <= address_offset(s_araddr);\n      wdata_q <= 32'd0;\n      strb_q <= 4'b0000;\n      apb_write_q <= 1'b0;\n     end\n     else begin\n      s_rvalid <= 1'b1;\n      s_rdata <= 32'd0;\n      s_rresp <= 2'b11;\n     end\n    end\n    else if (s_awvalid && s_awready) begin\n     aw_buffered <= 1'b1;\n     aw_addr_q <= s_awaddr;\n     if (s_wvalid && s_wready) begin\n      w_buffered <= 1'b1;\n      w_data_q <= s_wdata;\n      w_strb_q <= s_wstrb;\n     end\n    end\n    else if (s_wvalid && s_wready) begin\n     w_buffered <= 1'b1;\n     w_data_q <= s_wdata;\n     w_strb_q <= s_wstrb;\n    end\n   end\n  end\n end\n\nendmodule\n"
+}
