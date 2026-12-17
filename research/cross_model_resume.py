@@ -138,11 +138,11 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             if receipt.name not in freeze['receipts']:
                 continue
             log=None
-            if 'refused' in read(receipt):
+            if rate.notice(read(receipt)) is not None:
                 log=interruptions.parent/'rate-logs'/(k+'.log')
             outcome=interrupt.audit(root/k,s,entries[s['condition']],policy,bundle,checked,log)
             if log:
-                refused[k]=outcome['refused']
+                refused[k]=rate.notice(outcome)
             require(read(receipt)==outcome and sha(receipt)==freeze['receipts'][receipt.name],
                     'Unaudited interruption')
             reconciled[k]=outcome['receipt']

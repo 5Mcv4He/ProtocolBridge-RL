@@ -2,11 +2,11 @@
 
 先分清任务和求解条件。给定同一段 FIFO 事件，可以要求找出能检出错误的最短序列，也可以从一份顺序有误的提案开始修复。二者共享硬件和判据，模型看到的起点不同。把这两次求解当成同条件重复，会把起点的影响混进模型差异。
 
-DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。首轮配对已完成，第二轮已有 76 个条件取得双侧启动记录。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
+DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。首轮配对已完成，第二轮已有 124 个条件取得双侧启动记录。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
 
 ## 配对实验怎样读
 
-[分轮库存](paired-study/sweeps-0448.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 899 条研究记录、844 条完整轨迹。
+[分轮库存](paired-study/sweeps-0544.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 995 条研究记录、937 条完整轨迹。
 
 [主队列首轮 296 个位置](paired-study/inventory-0296.json)包含 148 对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0296.csv)保留首轮快照和别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
@@ -47,16 +47,18 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 ### 重复一次，模型之间的差异还在吗
 
-[前 448 个位置](paired-study/inventory-0448.json)包含首轮 296 次启动和第二轮的前 152 次。[逐条件覆盖表](paired-study/coverage-0448.csv)保留未到达的 440 个位置。主队列有 438 条完整轨迹，273 次成功、142 次失败、33 次奖励为空，空值含 10 次中断。[执行账目](paired-study/work-0448.json)与[数据用途](paired-study/yield-0448.json)按试次核算。已报告 14,402,980 Token，按不计缓存折扣的单价估算 95.71 元，实际账单未知。
+[前 544 个位置](paired-study/inventory-0544.json)包含首轮 296 次启动和第二轮的前 248 次。[逐条件覆盖表](paired-study/coverage-0544.csv)保留其余 344 个位置。主队列有 531 条完整轨迹，334 次成功、169 次失败、41 次奖励为空，空值含 13 次中断。[执行账目](paired-study/work-0544.json)与[数据用途](paired-study/yield-0544.json)按试次核算。已报告 17,726,764 Token，按不计缓存折扣的单价估算 119.20 元，实际账单未知。
 
 | 第二轮的已运行部分 | 启动 | 完整轨迹 | 提交 | 成功 | 失败 | 空值 | 完整修复链 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| DeepSeek | 76 | 75 | 72 | 46 | 24 | 6 | 10 |
-| Qwen | 76 | 74 | 72 | 49 | 23 | 4 | 11 |
+| DeepSeek | 124 | 123 | 119 | 75 | 40 | 9 | 15 |
+| Qwen | 124 | 119 | 115 | 81 | 34 | 9 | 16 |
 
-[按相同条件配对](paired-study/repeats-1-2-0448.json)后，76 个条件中有 59 个取得四次可信二值结果。41 个条件的两侧结果在两轮间完全相同，18 个发生变化。尤其值得注意的是，在首轮只有一方通过的 14 个可比较条件中，第二轮仅 6 个仍由同一方单独通过，6 个变成同成或同败，2 个胜负互换。另 17 个条件至少缺一个二值结果，无法判断是否延续。队列顺序决定当前样本构成，两次重复也不足以估计稳定的模型差距。
+[按相同条件配对](paired-study/repeats-1-2-0544.json)后，124 个条件中有 95 个取得四次可信二值结果。70 个条件的两侧结果在两轮间完全相同，25 个发生变化。在首轮只有一方通过的 21 个可比较条件中，第二轮有 9 个仍由同一方单独通过，10 个变成同成或同败，2 个胜负互换。另 29 个条件至少缺一个二值结果，无法判断是否延续。队列顺序决定当前样本构成，两次重复也不足以估计稳定的模型差距。
 
-[独立保留评估](paired-study/evaluation/comparison-0448.json)单独存放。重复求解检查的是相同条件的可重复性，不能用来证明遇到新硬件或新缺陷时的迁移能力。
+[独立保留评估](paired-study/evaluation/comparison-0544.json)单独存放。重复求解检查的是相同条件的可重复性，不能用来证明遇到新硬件或新缺陷时的迁移能力。
+
+有些中断甚至没有拿到判定所需的回执。[路由任务](paired-study/interruptions/qwen-8d6607f081df26da337d-02.json)在公开测试中拿到了前 14 个场景的通过记录，第 15 个场景缺少退出状态，不能据此认证整套测试。[寄存器激励缩减](paired-study/interruptions/qwen-96929b8043b7f02a55a8-02.json)收到七次模型响应后，第八次请求没有返回响应头。最后一次编辑已落盘，反馈送达无法确认。该请求的用量保持未知，预算预留不计入实测 Token。两次都没有提交。
 
 ### 复位后为什么接不到第一笔请求
 
@@ -76,7 +78,7 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 [DeepSeek 的同题轨迹](paired-study/training/deepseek-9df66e379eab748f348b-01.json)有两次公开时序失败，之后修改并提交。终局和保留仿真分别达到外部时间限制，均返回 124。独立重放确认交互、终稿以及两次超时记录，可以保留完整轨迹。两侧都没有可信二值奖励，均不进入成功或失败对照。参见[公开中断核验](../../research/cross_model_interrupt.py)和[已提交超时核验](../../research/cross_model_terminal_timeout.py)。
 
-另一个采用共享构建的[整字桥提案](paired-study/interruptions/qwen-adfad62948271a4e4712-01.json)也在第四个场景超时。Icarus 未能编译原稿中的枚举表达式。保留原稿，改用 Verilator 5.054 做[五种实现与三种等待的复查](paired-study/banked-reset.json)。原稿同拍完成，两份延迟响应参考均在复位前保留待处理响应，另两份错误对照分别出现过早完成和重复写入。
+另一个采用共享构建的[整字桥提案](paired-study/interruptions/qwen-adfad62948271a4e4712-01.json)也在第四个场景超时。Icarus 未能编译原稿中的枚举表达式。保留原稿，改用 Verilator 5.054 做[五种实现与三种等待的复查](paired-study/banked-reset.json)。原稿同拍完成，两份延迟响应参考均在复位前保留待处理响应，另两份错误对照分别出现过早完成和重复写入。[第二轮独立提案](paired-study/interruptions/qwen-adfad62948271a4e4712-02.json)的源码不同，也在第四个场景超时。[同一组局部探针](paired-study/banked-reset-repeat.json)再次观察到写入与响应同拍完成。这个现象可以重复观察，完整功能仍未判定。
 
 [窄访问提案](paired-study/interruptions/qwen-f9e9cfb8704ba03abe8e-01.json)则在首场仿真被外部计时器停止。它用就绪信号判断是否接收请求，又在接收合法请求时撤销就绪。[握手探针](paired-study/window-ready.json)固定接收条件为假或真，看到三个窗口内地址的就绪信号分别返回真或假，两种假设都不能自洽。两个窗口外地址能稳定。只改这处逻辑的离线对照在五处都能稳定。它解释了特定时序错误，不能替代一次完整交付。两份提案均未提交，原奖励仍为空。
 
@@ -284,8 +286,8 @@ python3 -m research.cross_model_cohorts 68 10
 python3 -m research.cross_model_recovery_report 68 6
 python3 -m research.cross_model_checker_report --resumed
 python3 -m research.cross_model_sweeps 296
-python3 -m research.cross_model_sweeps 448
-python3 -m research.cross_model_repeatability 448
+python3 -m research.cross_model_sweeps 544
+python3 -m research.cross_model_repeatability 544
 python3 -m research.cross_model_first_transfer
 python3 -m research.cross_model_io_review
 # 下行需要 Icarus Verilog 的 iverilog 与 vvp

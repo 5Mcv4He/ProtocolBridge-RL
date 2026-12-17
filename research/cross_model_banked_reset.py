@@ -17,11 +17,14 @@ BENCH = (TB.replace('ffffffd0', 'fffffff0')
          .replace('end\nalways @(posedge clk)', 'end $finish; end\nalways @(posedge clk)'))
 
 
-def original(record):
+REPEAT = KEY[:-2]+'02'
+
+
+def original(record, key=KEY):
     last = record['trace'][-1]
     edits = [e['action']['content'] for e in record['trace']
              if e['executed'] and e['action']['tool']=='edit']
-    require(edits and record['trial']==KEY and record['task']['task_id']==CONTRACT['task_id']
+    require(key in (KEY,REPEAT) and edits and record['trial']==key and record['task']['task_id']==CONTRACT['task_id']
             and '[0xfffffff0, 0x100000000)' in record['initial']['spec.md']
             and record['reward'] is None and not record['submitted']
             and last['executed'] and last['action']['tool']=='test' and not last['observation_delivered']
@@ -38,9 +41,9 @@ def observation(log, expected):
     return expected
 
 
-def replay(root):
-    receipt = root/'interruptions'/(KEY+'.json')
-    variants = dict(observed=original(read(receipt)), delayed=generate.reference(CONTRACT),
+def replay(root, key=KEY):
+    receipt = root/'interruptions'/(key+'.json')
+    variants = dict(observed=original(read(receipt),key), delayed=generate.reference(CONTRACT),
                     registered=generate.reference(CONTRACT, True),
                     premature=generate.reference(CONTRACT, fault=3),
                     replayed_write=generate.reference(CONTRACT, fault=11))
@@ -64,4 +67,6 @@ def replay(root):
 
 if __name__=='__main__':
     require(replay(ROOT)==read(ROOT/'banked-reset.json'),'Changed replay')
-    print('Five designs, three wait lengths, no replacement verdict')
+    if (ROOT/'banked-reset-repeat.json').exists():
+        require(replay(ROOT,REPEAT)==read(ROOT/'banked-reset-repeat.json'),'Changed repeat')
+    print('Five designs per session, three wait lengths, no replacement verdict')

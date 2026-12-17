@@ -29,11 +29,18 @@ def audit(d,slot,row,policy,bundle,checked,rate_log=None):
     h=sha(policy)
     setting=read(policy)
     provider=slot['provider']
+    if rate_log:
+        from research import cross_model_rate as rate
+        missing = rate.review(d,rate_log)
+        category = rate.service_status(missing)
+        error = 'HTTPError' if category=='provider_rate_limit' else 'TimeoutError'
+    else:
+        error = 'RuntimeError'
     plan=read(d/'plan.json')
     require(c.inspect_trial(d,slot,h)=='review_required'
             and read(d/'slot.json')==dict(slot=slot,policy=h)
             and plan==dict(inputs=row,profile=sha(bundle),budget=setting['providers'][provider])
-            and read(d/'review-required.json')['error']==('HTTPError' if rate_log else 'RuntimeError')
+            and read(d/'review-required.json')['error']==error
             and not any((d/k).exists() for k in ('stop.json','session/submission','result.json',
                                                   'reserved.json','terminal.json','completion.json')),
             'Unexpected interruption scope')
@@ -58,11 +65,17 @@ def audit(d,slot,row,policy,bundle,checked,rate_log=None):
     def grade(file,dest,role):
         require(role=='public','Unexpected terminal grade')
         path=d/'session'/dest.name
-        raw=(timeout_receipt(path,grader,role) if trace[-1]['observation']['category'] in ('infrastructure_timeout','test_timeout')
-             and dest.name=='public-%02d'%trace[-1]['action_index']
-             else verify(grader,path,role,sha(file)))
+        last = dest.name=='public-%02d'%trace[-1]['action_index']
+        category = trace[-1]['observation'].get('category')
+        router_stop = last and category=='infrastructure_error' and row.get('domain')=='x2p_three_target_router_v5'
+        if router_stop:
+            raw = router_interruption(path, grader, sha(file))
+        elif last and category in ('infrastructure_timeout','test_timeout'):
+            raw = timeout_receipt(path,grader,role)
+        else:
+            raw = verify(grader,path,role,sha(file))
         require(raw['source_sha256']==sha(file),'Candidate mismatch')
-        if raw['category']=='infrastructure_error':
+        if raw['category']=='infrastructure_error' and not router_stop:
             child=path/'reference'
             reference=read(child/'result.json')
             require(task['task_id'] in ('x2p_stimulus_timing_v1','x2p_stimulus_mapping_v1')
@@ -80,9 +93,8 @@ def audit(d,slot,row,policy,bundle,checked,rate_log=None):
         return raw
     metadata={}
     if rate_log:
-        from research import cross_model_rate as rate
-        metadata['refused']=rate.review(d,rate_log)
-        candidate=rate.replay(task,files,provider,send,grade,trace,metadata['refused'])
+        metadata['refused' if error=='HTTPError' else 'unanswered'] = missing
+        candidate=rate.replay(task,files,provider,send,grade,trace,missing)
     else:
         candidate=replay(task,files,provider,send,grade,trace)
     require(candidate==sha(d/'work'/task['deliverable']) and len(responses)+len(metadata)==len(list(d.glob('api-*.json')))
@@ -90,7 +102,7 @@ def audit(d,slot,row,policy,bundle,checked,rate_log=None):
     return dict(schema='public-simulation-interruption-v1',trial=slot['trial'],policy=h,
                 task=task,provider=provider,plan=sha(d/'plan.json'),initial={k:p.read_bytes().decode() for k,p in files.items()},
                 trace=trace,public=public,requests=calls,submitted=False,reward=None,candidate=candidate,
-                receipt=digest(c.evidence_files(d)),category=('provider_rate_limit' if rate_log else trace[-1]['observation']['category']),**metadata)
+                receipt=digest(c.evidence_files(d)),category=(category if rate_log else trace[-1]['observation']['category']),**metadata)
 
 
 def timeout_receipt(folder, backend, role):
@@ -148,3 +160,64 @@ def confirm_timeout(replay, folder):
     require(sha(log)==last['execution']['log_sha256']
             and len(re.findall(r'^PB_A2P_TIMEOUT accepted=[0-9]+ completed=[0-9]+$',text,re.M))==1
             and not re.search(r'^PB_A2P_DONE|^PB_INFRA',text,re.M), 'Ambiguous watchdog evidence')
+
+
+
+def router_prefix(result, cases):
+    """Accept evidence of an interrupted transfer only. No functional verdict."""
+    runs = result['cases']
+    require(result['public'] is True and result['reward'] is None
+            and result['verification_complete'] is False and result['verdict_determinate'] is False
+            and result['category']=='infrastructure_error' and result['reason'].startswith("TimeoutExpired: Command '['ssh', ")
+            and result['compile_exit']==0 and not result.get('compile_reused')
+            and result['required_cases']==[c['name'] for c in cases]
+            and 0<len(runs)<len(cases) and len(set(result['required_cases']))==len(cases)
+            and all(v['name']==c['name'] and v['reward']==1 and v['category']=='pass'
+                    and v['simulation_exit']==0 for v,c in zip(runs,cases)),
+            'Not a successful public prefix followed by a transport timeout')
+    return cases[len(runs)]
+
+
+def router_interruption(path, b, source):
+    """Recheck actual returned router logs. Never supply a missing simulator exit code."""
+    import hashlib
+    import json
+    import subprocess
+    import sys
+    from research.cross_model_v1 import router_audit as audit
+    b.check()
+    r = read(path/'result.json')
+    cases = read(b.inputs['public'])
+    pending = router_prefix(r,cases)
+    meta = read(path/'adapter-provenance.json')
+    require(meta['evaluation_role']=='public' and meta['input_seed']==b.seeds['public']
+            and meta['package_manifest_sha256']==b.manifest_sha256
+            and meta['frozen_input_sha256']==b.input_sha256['public']==sha(b.inputs['public'])
+            and read(path/'cases.json')==cases and sha(path/'cases.json')==r['suite_sha256']
+            and sha(path/'bridge.sv')==source==r['source_sha256'], 'Unbound router interruption')
+    cfg = read(b.config)
+    base = b.package/'verifier/task002'
+    inputs = read(path/'runtime.json')['inputs']
+    expected = {p.name:sha(p) for p in base.glob('*.sv')}
+    config = {k:v for k,v in cfg.items() if k not in ('variant','remote_root')}
+    expected.update(candidate=source,campaign=sha(base/'campaign.py'),
+                    build_configuration=hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest())
+    require(set(inputs)==set(expected)|{'environment_entry'} and expected.items()<=inputs.items()
+            and dict(read(path/'runtime.json'),execution_adapter='router-deployment-v1')==read(path/'backend.json'),
+            'Changed router execution')
+    runs = r['cases']
+    require({f.name for f in path.iterdir() if f.is_dir()}=={c['name'] for c in cases[:len(runs)+1]},
+            'Extra or missing router cases')
+    for c in cases[:len(runs)+1]:
+        loc = path/c['name']
+        lines = ''.join('%d %08x %08x %x %d %d %d %d %d %d %d\n'%tuple(row) for row in c['rows'])
+        require((loc/'vectors.txt').read_text()==lines, 'Unbound router input')
+        if c==pending:
+            require({p.name for p in loc.iterdir()}=={'vectors.txt'}, 'Unexpected final receipt')
+    for v in runs:
+        loc = path/v['name']
+        require(read(loc/'result.json')==v, 'Changed verdict')
+        audit.check(audit.observed((loc/'simulation.log').read_text()),cfg['toolchain'])
+    subprocess.run([sys.executable,'-I','-B','-c',audit.PARSER,str(path.resolve())],
+                         cwd=b.package,check=True,timeout=60)
+    return dict(r,**meta)

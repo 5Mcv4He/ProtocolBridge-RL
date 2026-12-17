@@ -118,12 +118,18 @@ def export_one(dest, folder, policy, slot, entry):
 def interrupted(row, slot, entry):
     """Replay the last unanswered tool result. No terminal or held-out data exist."""
     from tempfile import TemporaryDirectory
-    profile=('finite' if entry['kind']=='finite' else 'package')
-    expected=dict(task_id=entry['task_id'],deliverable=entry['file'],profile=profile)
-    if profile=='package':
-        expected['public_tests']=entry['public_tests']
+    from research import cross_model_rate as rate
+    missing = rate.notice(row)
+    expected=dict(task_id=entry['task_id'],deliverable=entry['file'])
+    if entry['kind']=='generated':
+        expected.update(profile='package',public_tests=entry['public_tests'])
+    elif entry['kind']=='finite':
+        expected['profile']='finite'
+    else:
+        require(entry['kind']=='activity' and entry['public_tests']==campaign.LIMITS['tests'],
+                'Unexpected activity profile')
     require(row['schema']=='public-simulation-interruption-v1' and row['reward'] is None
-            and row['submitted'] is False and row['category']==('provider_rate_limit' if 'refused' in row else row['trace'][-1]['observation']['category'])
+            and row['submitted'] is False and row['category']==(rate.service_status(missing) if missing else row['trace'][-1]['observation']['category'])
             and row['task']==expected
             and row['provider']==slot['provider'] and row['trial']==slot['trial']
             and set(row['initial'])=={'spec.md',entry['file']},'Foreign interruption')
@@ -149,10 +155,9 @@ def interrupted(row, slot, entry):
             path.write_bytes(row['initial'][name].encode())
             require(sha(path)==entry[k],'Wrong interrupted material')
             files[name]=path
-        if 'refused' in row:
-            from research import cross_model_rate as rate
-            require(row['refused']['index']==len(row['requests'])+1,'Unbound refusal')
-            candidate=rate.replay(row['task'],files,row['provider'],send,grade,row['trace'],row['refused'])
+        if missing:
+            require(missing['index']==len(row['requests'])+1,'Unbound service stop')
+            candidate=rate.replay(row['task'],files,row['provider'],send,grade,row['trace'],missing)
         else:
             candidate=interrupt.replay(row['task'],files,row['provider'],send,grade,row['trace'])
         require(candidate==row['candidate']
