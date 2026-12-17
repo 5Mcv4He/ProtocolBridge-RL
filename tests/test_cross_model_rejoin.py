@@ -76,3 +76,33 @@ class Resumption(TestCase):
         spec['industrial'][0]['checks'][0]['simulation_exit'] = 1
         with self.assertRaises(ValueError):
             report.gates(spec)
+
+    def test_rejoined_providers_include_every_prior_branch(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            extra = home/'read-phase'
+            extra.mkdir()
+            rejoin.save(extra/'scope.json',dict(policy='p'))
+            branches = ('validation','continuation','recovery')
+            for index,name in enumerate(branches,1):
+                branch = home/name
+                branch.mkdir()
+                rejoin.save(branch/'plan.json',dict(policy='p'))
+                for key in rejoin.MODELS:
+                    trial = branch/(key+'-1')
+                    trial.mkdir()
+                    usage = dict(prompt_tokens=index,completion_tokens=1,total_tokens=index+1)
+                    rejoin.save(trial/'api-01.json',dict(response=dict(usage=usage)))
+            freeze = resume.cost_anchor(extra)
+            for mode in (None,'deepseek','rejoin'):
+                used = resume.supplemental_usage(extra,dict(freeze,active_provider=mode),'p')
+                for key in rejoin.MODELS:
+                    counts = used[key]
+                    expected = 0 if mode=='deepseek' and key=='qwen' else 3
+                    self.assertEqual(counts['starts'],expected)
+                    self.assertEqual(counts['tokens'],3*expected)
+                    self.assertEqual(counts['prompt'],2*expected)
+                    self.assertEqual(counts['output'],expected)
+            del freeze['supplemental_files']['recovery']
+            with self.assertRaisesRegex(ValueError,'Incomplete supplemental'):
+                resume.supplemental_usage(extra,dict(freeze,active_provider='rejoin'),'p')

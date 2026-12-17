@@ -80,6 +80,47 @@ def cost_anchor(extra):
     return anchors
 
 
+def supplemental_usage(extra, freeze, h):
+    """Rejoin is a queue state. Both providers' earlier branches still count."""
+    active=freeze.get('active_provider')
+    require(active in (None,'deepseek','rejoin'),'Unknown service accounting mode')
+    additional={k:c.meter(extra,k) if extra else c.Counter() for k in MODELS}
+    if extra:
+        require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
+                ==freeze['additional_receipts'],'Changed secondary charges')
+        for name in freeze.get('supplemental_files',{}):
+            require(name in ('validation','continuation','recovery','checker-retest'),'Unknown branch')
+            branch=extra.parent/name
+            plan=read(branch/'plan.json')
+            require(plan['policy']==h,'Different branch policy')
+            if name=='checker-retest' and active:
+                for slot in read(extra.parent/'checker-amendment.json')['schedule']:
+                    require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed checker trial')
+            if name=='checker-retest' and active=='rejoin':
+                for slot in read(extra.parent/'checker-rejoin.json')['schedule']:
+                    require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed resumed checker')
+                additional['qwen'].update(rejoin.checker_meter(extra.parent))
+                additional['qwen'].update(rejoin.service(extra.parent,True))
+                additional['deepseek'].update(c.meter(branch,'deepseek'))
+                continue
+            for key in MODELS:
+                # An interrupted service is closed to all requests. Its unknown
+                # charges must be reconciled before enabling it on a future plan.
+                if active!='deepseek' or key==active:
+                    additional[key].update(c.meter(branch,key))
+    if 'availability' in freeze:
+        additional['qwen'].update(rate.probe_cost(extra.parent/'availability-01.json'))
+    if extra:
+        # Cross-check *all* start directories independently of branch dispatch.
+        for key in MODELS:
+            if active=='deepseek' and key!=active:
+                continue
+            recorded=sum(p.is_dir() for name in ('read-phase','validation','continuation','recovery','checker-retest')
+                         for p in (extra.parent/name).glob(key+'-*'))
+            require(recorded==additional[key]['starts'],'Incomplete supplemental start accounting')
+    return additional
+
+
 def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     cfg=read(policy)
     sibling=root.parent/'read-phase'
@@ -104,32 +145,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     accepted={v['task_id']:v for v in c.pool.catalog(compact=True)}
     checked=c.adapters.qualify(configs)
     with c.exclusive(root):
-        additional={k:c.meter(extra,k) if extra else c.Counter() for k in MODELS}
-        if extra:
-            require(read(extra/'scope.json')['policy']==h and cost_anchor(extra)['additional_receipts']
-                    ==freeze['additional_receipts'],'Changed secondary charges')
-            for name in freeze.get('supplemental_files',{}):
-                require(name in ('validation','continuation','recovery','checker-retest'),'Unknown branch')
-                branch=extra.parent/name
-                plan=read(branch/'plan.json')
-                require(plan['policy']==h,'Different branch policy')
-                if name=='checker-retest' and active:
-                    for slot in read(extra.parent/'checker-amendment.json')['schedule']:
-                        require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed checker trial')
-                if name=='checker-retest' and active=='rejoin':
-                    for slot in read(extra.parent/'checker-rejoin.json')['schedule']:
-                        require(hold.status(branch,slot,sha(branch/'plan.json'))=='sealed','Unsealed resumed checker')
-                    additional['qwen'].update(rejoin.checker_meter(extra.parent))
-                    additional['qwen'].update(rejoin.service(extra.parent,True))
-                    additional['deepseek'].update(c.meter(branch,'deepseek'))
-                    continue
-                for key in MODELS:
-                    # An interrupted service is closed to all requests. Its unknown
-                    # charges must be reconciled before enabling it on a future plan.
-                    if active is None or key==active:
-                        additional[key].update(c.meter(branch,key))
-        if 'availability' in freeze:
-            additional['qwen'].update(rate.probe_cost(extra.parent/'availability-01.json'))
+        additional=supplemental_usage(extra,freeze,h)
         refused={}
         reconciled={}
         for s in matrix:

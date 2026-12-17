@@ -1,0 +1,482 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-8d6607f081df26da337d-03",
+  "task": {
+    "task_id": "x2p_router_roundwordq_v1",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "a202a9c7259c73738badc1046610128818653348aaf62ff5f691bec4416a7cba",
+  "seal": null,
+  "initial": {
+    "spec.md": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordq_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x00020004–0x00021007 | AXI address minus 0x00020004 |\n| 1 | 0x0002100c–0x0002101b | AXI address minus 0x0002100c |\n| 2 | 0x00001004–0x00001043 | AXI address minus 0x00001004 |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "0262bcc203925baa3d674669e4ee0bab0c1c01ed02c1fe2bb7c29341bbd34aaf",
+      "started": 1797506099.478233,
+      "seconds": 1.3456089496612549,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506100,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_bbbda849396b4d72b16e421d",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_2bf04312075c4d2db18fd2c5",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "total_tokens": 615,
+          "completion_tokens": 50,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 565
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "005d0b34e7b5463346712458d497d6ff15577c0aa9457d7d006677d7964c2c3d"
+      }
+    },
+    {
+      "request": "d551e316a07fb60227f137b9f57fa23f1178f9f92237c29fba89be32939dc7bb",
+      "started": 1797506101.125101,
+      "seconds": 21.74541687965393,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506101,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_1527065b4226466282515dc8",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n  // Transaction state. Only one AXI transaction can be active at a time.\\n  typedef enum logic [2:0] {\\n    ST_IDLE,\\n    ST_WRITE_HALF,\\n    ST_SETUP,\\n    ST_ACCESS,\\n    ST_BRESP,\\n    ST_RRESP\\n  } state_t;\\n\\n  state_t state;\\n\\n  logic        aw_have;\\n  logic        w_have;\\n  logic        is_read;\\n  logic [31:0] addr_q;\\n  logic [31:0] data_q;\\n  logic [3:0]  strb_q;\\n  logic [2:0]  sel_q;\\n  logic        mapped_q;\\n\\n  logic [31:0] rdata_q;\\n  logic [1:0]  resp_q;\\n\\n  // Full-width, inclusive address decoding. The upper bounds are the last\\n  // supported aligned addresses (the ranges end at ...ffc).\\n  function automatic logic in_range0(input logic [31:0] a);\\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\\n  endfunction\\n\\n  function automatic logic in_range1(input logic [31:0] a);\\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\\n  endfunction\\n\\n  function automatic logic in_range2(input logic [31:0] a);\\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\\n  endfunction\\n\\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\\n    if (in_range0(a))      decode_sel = 3'b001;\\n    else if (in_range1(a)) decode_sel = 3'b010;\\n    else if (in_range2(a)) decode_sel = 3'b100;\\n    else                   decode_sel = 3'b000;\\n  endfunction\\n\\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\\n    if (in_range0(a))      local_addr = a - 32'h00020004;\\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\\n    else                   local_addr = 32'h00000000;\\n  endfunction\\n\\n  logic [2:0]  aw_sel;\\n  logic [2:0]  ar_sel;\\n  logic        aw_mapped;\\n  logic        ar_mapped;\\n  logic [31:0] aw_local;\\n  logic [31:0] ar_local;\\n\\n  assign aw_sel    = decode_sel(s_awaddr);\\n  assign ar_sel    = decode_sel(s_araddr);\\n  assign aw_mapped = |aw_sel;\\n  assign ar_mapped = |ar_sel;\\n  assign aw_local  = local_addr(s_awaddr);\\n  assign ar_local  = local_addr(s_araddr);\\n\\n  // READY is asserted only while idle and only for the channel that may be\\n  // accepted next. A write's two halves may arrive in either order. Once AR\\n  // has been accepted, AW/W remain unaccepted until the read response finishes.\\n  assign s_awready = rst_n && (state == ST_IDLE ||\\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\\n  assign s_wready  = rst_n && (state == ST_IDLE ||\\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\\n  assign s_arready = rst_n && (state == ST_IDLE);\\n\\n  wire aw_fire = s_awvalid && s_awready;\\n  wire w_fire  = s_wvalid  && s_wready;\\n  wire ar_fire = s_arvalid && s_arready;\\n\\n  wire apb_complete = (state == ST_ACCESS) && pready[sel_index];\\n  logic [1:0] sel_index;\\n  always_comb begin\\n    case (sel_q)\\n      3'b001:  sel_index = 2'd0;\\n      3'b010:  sel_index = 2'd1;\\n      3'b100:  sel_index = 2'd2;\\n      default: sel_index = 2'd0;\\n    endcase\\n  end\\n\\n  wire [31:0] selected_prdata =\\n      (sel_index == 2'd0) ? prdata[31:0] :\\n      (sel_index == 2'd1) ? prdata[63:32] :\\n                            prdata[95:64];\\n\\n  // Shared APB outputs. They are meaningful only with a nonzero PSEL.\\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\\n  assign penable = (state == ST_ACCESS);\\n  assign paddr   = addr_q;\\n  assign pwrite  = !is_read;\\n  assign pwdata  = data_q;\\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\\n  assign pprot   = 3'b000;\\n\\n  assign s_bvalid = rst_n && (state == ST_BRESP);\\n  assign s_bresp  = resp_q;\\n  assign s_rvalid = rst_n && (state == ST_RRESP);\\n  assign s_rresp  = resp_q;\\n  assign s_rdata  = rdata_q;\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      state     <= ST_IDLE;\\n      aw_have   <= 1'b0;\\n      w_have    <= 1'b0;\\n      is_read   <= 1'b0;\\n      addr_q    <= 32'h0;\\n      data_q    <= 32'h0;\\n      strb_q    <= 4'h0;\\n      sel_q     <= 3'b000;\\n      mapped_q  <= 1'b0;\\n      rdata_q   <= 32'h0;\\n      resp_q    <= 2'b00;\\n    end else begin\\n      case (state)\\n        ST_IDLE: begin\\n          // Read has priority only when both kinds are offered in the same\\n          // cycle; otherwise either write half can be accepted independently.\\n          if (ar_fire) begin\\n            is_read  <= 1'b1;\\n            aw_have  <= 1'b0;\\n            w_have   <= 1'b0;\\n            addr_q   <= ar_local;\\n            data_q   <= 32'h0;\\n            strb_q   <= 4'h0;\\n            sel_q    <= ar_sel;\\n            mapped_q <= ar_mapped;\\n            if (ar_mapped)\\n              state <= ST_SETUP;\\n            else begin\\n              resp_q <= 2'b11;\\n              rdata_q <= 32'h0;\\n              state <= ST_RRESP;\\n            end\\n          end else if (aw_fire || w_fire) begin\\n            is_read <= 1'b0;\\n            if (aw_fire) begin\\n              aw_have  <= 1'b1;\\n              addr_q   <= aw_local;\\n              sel_q    <= aw_sel;\\n              mapped_q <= aw_mapped;\\n            end\\n            if (w_fire) begin\\n              w_have <= 1'b1;\\n              data_q <= s_wdata;\\n              strb_q <= s_wstrb;\\n            end\\n            if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\\n              if (mapped_q || (aw_fire && aw_mapped))\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end else begin\\n              state <= ST_WRITE_HALF;\\n            end\\n          end\\n        end\\n\\n        ST_WRITE_HALF: begin\\n          if (aw_fire) begin\\n            aw_have  <= 1'b1;\\n            addr_q   <= aw_local;\\n            sel_q    <= aw_sel;\\n            mapped_q <= aw_mapped;\\n            if (w_have) begin\\n              if (aw_mapped)\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end\\n          end else if (w_fire) begin\\n            w_have <= 1'b1;\\n            data_q <= s_wdata;\\n            strb_q <= s_wstrb;\\n            if (aw_have) begin\\n              if (mapped_q)\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end\\n          end\\n        end\\n\\n        ST_SETUP: begin\\n          state <= ST_ACCESS;\\n        end\\n\\n        ST_ACCESS: begin\\n          if (pready[sel_index]) begin\\n            resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\\n            if (is_read) begin\\n              rdata_q <= selected_prdata;\\n              state <= ST_RRESP;\\n            end else begin\\n              state <= ST_BRESP;\\n            end\\n          end\\n        end\\n\\n        ST_BRESP: begin\\n          if (s_bready) begin\\n            state   <= ST_IDLE;\\n            aw_have <= 1'b0;\\n            w_have  <= 1'b0;\\n            sel_q   <= 3'b000;\\n          end\\n        end\\n\\n        ST_RRESP: begin\\n          if (s_rready) begin\\n            state   <= ST_IDLE;\\n            aw_have <= 1'b0;\\n            w_have  <= 1'b0;\\n            sel_q   <= 3'b000;\\n          end\\n        end\\n\\n        default: state <= ST_IDLE;\\n      endcase\\n    end\\n  end\\n\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2469,
+          "total_tokens": 5056,
+          "completion_tokens": 2587,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 2469
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "151b8e7d36c74a89686c963e729ff451a0f2fdc1a17df7ddf17a7c9dd5f88d98"
+      }
+    },
+    {
+      "request": "50cc9e09f51075b6a7d5b9d85422bd21966d10a46c028b34e1306075a6115018",
+      "started": 1797506124.062324,
+      "seconds": 1.2472329139709473,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506124,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_03b34fa29deb4047b4f4bd11",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5132,
+          "total_tokens": 5145,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 2304,
+            "text_tokens": 5132
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "1ea4438dfc780c4ebd17a792ad017ae64a1637982b3bea1dc208ba2398b28b73"
+      }
+    },
+    {
+      "request": "89f70149643949fb3a2453e815aa327920165cc0f51e1eae8dd89d6c191e99f6",
+      "started": 1797506136.135433,
+      "seconds": 18.37642002105713,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506136,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_09759b18ace840a7b6df7292",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n  // Transaction state. Only one AXI transaction can be active at a time.\\n  typedef enum logic [2:0] {\\n    ST_IDLE,\\n    ST_WRITE_HALF,\\n    ST_SETUP,\\n    ST_ACCESS,\\n    ST_BRESP,\\n    ST_RRESP\\n  } state_t;\\n\\n  state_t state;\\n\\n  logic        aw_have;\\n  logic        w_have;\\n  logic        is_read;\\n  logic [31:0] addr_q;\\n  logic [31:0] data_q;\\n  logic [3:0]  strb_q;\\n  logic [2:0]  sel_q;\\n  logic        mapped_q;\\n\\n  logic [31:0] rdata_q;\\n  logic [1:0]  resp_q;\\n  logic [1:0]  sel_index;\\n\\n  // Full-width, inclusive address decoding. The upper bounds are the last\\n  // supported aligned addresses (the ranges end at ...ffc).\\n  function automatic logic in_range0(input logic [31:0] a);\\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\\n  endfunction\\n\\n  function automatic logic in_range1(input logic [31:0] a);\\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\\n  endfunction\\n\\n  function automatic logic in_range2(input logic [31:0] a);\\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\\n  endfunction\\n\\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\\n    if (in_range0(a))      decode_sel = 3'b001;\\n    else if (in_range1(a)) decode_sel = 3'b010;\\n    else if (in_range2(a)) decode_sel = 3'b100;\\n    else                   decode_sel = 3'b000;\\n  endfunction\\n\\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\\n    if (in_range0(a))      local_addr = a - 32'h00020004;\\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\\n    else                   local_addr = 32'h00000000;\\n  endfunction\\n\\n  logic [2:0]  aw_sel;\\n  logic [2:0]  ar_sel;\\n  logic        aw_mapped;\\n  logic        ar_mapped;\\n  logic [31:0] aw_local;\\n  logic [31:0] ar_local;\\n\\n  assign aw_sel    = decode_sel(s_awaddr);\\n  assign ar_sel    = decode_sel(s_araddr);\\n  assign aw_mapped = |aw_sel;\\n  assign ar_mapped = |ar_sel;\\n  assign aw_local  = local_addr(s_awaddr);\\n  assign ar_local  = local_addr(s_araddr);\\n\\n  // READY is asserted only while idle and only for the channel that may be\\n  // accepted next. A write's two halves may arrive in either order. Once AR\\n  // has been accepted, AW/W remain unaccepted until the read response finishes.\\n  assign s_awready = rst_n && (state == ST_IDLE ||\\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\\n  assign s_wready  = rst_n && (state == ST_IDLE ||\\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\\n  assign s_arready = rst_n && (state == ST_IDLE);\\n\\n  wire aw_fire = s_awvalid && s_awready;\\n  wire w_fire  = s_wvalid  && s_wready;\\n  wire ar_fire = s_arvalid && s_arready;\\n\\n  always_comb begin\\n    case (sel_q)\\n      3'b001:  sel_index = 2'd0;\\n      3'b010:  sel_index = 2'd1;\\n      3'b100:  sel_index = 2'd2;\\n      default: sel_index = 2'd0;\\n    endcase\\n  end\\n\\n  wire apb_complete = (state == ST_ACCESS) && pready[sel_index];\\n\\n  wire [31:0] selected_prdata =\\n      (sel_index == 2'd0) ? prdata[31:0] :\\n      (sel_index == 2'd1) ? prdata[63:32] :\\n                            prdata[95:64];\\n\\n  // Shared APB outputs. They are meaningful only with a nonzero PSEL.\\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\\n  assign penable = (state == ST_ACCESS);\\n  assign paddr   = addr_q;\\n  assign pwrite  = !is_read;\\n  assign pwdata  = data_q;\\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\\n  assign pprot   = 3'b000;\\n\\n  assign s_bvalid = rst_n && (state == ST_BRESP);\\n  assign s_bresp  = resp_q;\\n  assign s_rvalid = rst_n && (state == ST_RRESP);\\n  assign s_rresp  = resp_q;\\n  assign s_rdata  = rdata_q;\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      state     <= ST_IDLE;\\n      aw_have   <= 1'b0;\\n      w_have    <= 1'b0;\\n      is_read   <= 1'b0;\\n      addr_q    <= 32'h0;\\n      data_q    <= 32'h0;\\n      strb_q    <= 4'h0;\\n      sel_q     <= 3'b000;\\n      mapped_q  <= 1'b0;\\n      rdata_q   <= 32'h0;\\n      resp_q    <= 2'b00;\\n    end else begin\\n      case (state)\\n        ST_IDLE: begin\\n          // Read has priority only when both kinds are offered in the same\\n          // cycle; otherwise either write half can be accepted independently.\\n          if (ar_fire) begin\\n            is_read  <= 1'b1;\\n            aw_have  <= 1'b0;\\n            w_have   <= 1'b0;\\n            addr_q   <= ar_local;\\n            data_q   <= 32'h0;\\n            strb_q   <= 4'h0;\\n            sel_q    <= ar_sel;\\n            mapped_q <= ar_mapped;\\n            if (ar_mapped)\\n              state <= ST_SETUP;\\n            else begin\\n              resp_q <= 2'b11;\\n              rdata_q <= 32'h0;\\n              state <= ST_RRESP;\\n            end\\n          end else if (aw_fire || w_fire) begin\\n            is_read <= 1'b0;\\n            if (aw_fire) begin\\n              aw_have  <= 1'b1;\\n              addr_q   <= aw_local;\\n              sel_q    <= aw_sel;\\n              mapped_q <= aw_mapped;\\n            end\\n            if (w_fire) begin\\n              w_have <= 1'b1;\\n              data_q <= s_wdata;\\n              strb_q <= s_wstrb;\\n            end\\n            if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\\n              if (mapped_q || (aw_fire && aw_mapped))\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end else begin\\n              state <= ST_WRITE_HALF;\\n            end\\n          end\\n        end\\n\\n        ST_WRITE_HALF: begin\\n          if (aw_fire) begin\\n            aw_have  <= 1'b1;\\n            addr_q   <= aw_local;\\n            sel_q    <= aw_sel;\\n            mapped_q <= aw_mapped;\\n            if (w_have) begin\\n              if (aw_mapped)\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end\\n          end else if (w_fire) begin\\n            w_have <= 1'b1;\\n            data_q <= s_wdata;\\n            strb_q <= s_wstrb;\\n            if (aw_have) begin\\n              if (mapped_q)\\n                state <= ST_SETUP;\\n              else begin\\n                resp_q <= 2'b11;\\n                state <= ST_BRESP;\\n              end\\n            end\\n          end\\n        end\\n\\n        ST_SETUP: begin\\n          state <= ST_ACCESS;\\n        end\\n\\n        ST_ACCESS: begin\\n          if (pready[sel_index]) begin\\n            resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\\n            if (is_read) begin\\n              rdata_q <= selected_prdata;\\n              state <= ST_RRESP;\\n            end else begin\\n              state <= ST_BRESP;\\n            end\\n          end\\n        end\\n\\n        ST_BRESP: begin\\n          if (s_bready) begin\\n            state   <= ST_IDLE;\\n            aw_have <= 1'b0;\\n            w_have  <= 1'b0;\\n            sel_q   <= 3'b000;\\n          end\\n        end\\n\\n        ST_RRESP: begin\\n          if (s_rready) begin\\n            state   <= ST_IDLE;\\n            aw_have <= 1'b0;\\n            w_have  <= 1'b0;\\n            sel_q   <= 3'b000;\\n          end\\n        end\\n\\n        default: state <= ST_IDLE;\\n      endcase\\n    end\\n  end\\n\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5231,
+          "total_tokens": 7819,
+          "completion_tokens": 2588,
+          "prompt_tokens_details": {
+            "cached_tokens": 5120,
+            "text_tokens": 5231
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "c6d6f9aa7e1fbd727a0385b274f5ea872b469f83261dc1d4c96d77d9be9d96f9"
+      }
+    },
+    {
+      "request": "f8927d1bedbea0b9c279a605ca442129f4b368fad6ec18ef656c92a3317e5be0",
+      "started": 1797506155.133752,
+      "seconds": 1.1279308795928955,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506155,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_f42038dd0849445ebb049333",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7900,
+          "total_tokens": 7913,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 5120,
+            "text_tokens": 7900
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "431c1509835788e53356a852857e20015bf5c233d2bb7ef6c76b681b19f456ec"
+      }
+    },
+    {
+      "request": "a5bb0b53ce11be00aadbabbfe25a8667a7a87f42b09eee12b051c95a5ea453e8",
+      "started": 1797506249.038701,
+      "seconds": 18.680636882781982,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506249,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_2d6168041a6b44278ed99ad3",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n  typedef enum logic [2:0] {\\n    ST_IDLE,\\n    ST_WRITE_HALF,\\n    ST_SETUP,\\n    ST_ACCESS,\\n    ST_BRESP,\\n    ST_RRESP\\n  } state_t;\\n\\n  state_t state;\\n\\n  logic        aw_have;\\n  logic        w_have;\\n  logic        is_read;\\n  logic [31:0] addr_q;\\n  logic [31:0] data_q;\\n  logic [3:0]  strb_q;\\n  logic [2:0]  sel_q;\\n  logic        mapped_q;\\n  logic [31:0] rdata_q;\\n  logic [1:0]  resp_q;\\n  logic [1:0]  sel_index;\\n\\n  function automatic logic in_range0(input logic [31:0] a);\\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\\n  endfunction\\n\\n  function automatic logic in_range1(input logic [31:0] a);\\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\\n  endfunction\\n\\n  function automatic logic in_range2(input logic [31:0] a);\\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\\n  endfunction\\n\\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\\n    if (in_range0(a))      decode_sel = 3'b001;\\n    else if (in_range1(a)) decode_sel = 3'b010;\\n    else if (in_range2(a)) decode_sel = 3'b100;\\n    else                   decode_sel = 3'b000;\\n  endfunction\\n\\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\\n    if (in_range0(a))      local_addr = a - 32'h00020004;\\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\\n    else                   local_addr = 32'h00000000;\\n  endfunction\\n\\n  logic [2:0]  aw_sel;\\n  logic [2:0]  ar_sel;\\n  logic        aw_mapped;\\n  logic        ar_mapped;\\n  logic [31:0] aw_local;\\n  logic [31:0] ar_local;\\n\\n  assign aw_sel    = decode_sel(s_awaddr);\\n  assign ar_sel    = decode_sel(s_araddr);\\n  assign aw_mapped = |aw_sel;\\n  assign ar_mapped = |ar_sel;\\n  assign aw_local  = local_addr(s_awaddr);\\n  assign ar_local  = local_addr(s_araddr);\\n\\n  // A response may be consumed in the same cycle that it is first presented.\\n  // In that case the corresponding request channel can accept the next request\\n  // immediately; otherwise READY is low until the response has been consumed.\\n  wire b_consumed = (state == ST_BRESP) && s_bready;\\n  wire r_consumed = (state == ST_RRESP) && s_rready;\\n  wire idle_accept = (state == ST_IDLE) || b_consumed || r_consumed;\\n\\n  assign s_awready = rst_n && (idle_accept ||\\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\\n  assign s_wready  = rst_n && (idle_accept ||\\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\\n  assign s_arready = rst_n && idle_accept;\\n\\n  wire aw_fire = s_awvalid && s_awready;\\n  wire w_fire  = s_wvalid  && s_wready;\\n  wire ar_fire = s_arvalid && s_arready;\\n\\n  always_comb begin\\n    case (sel_q)\\n      3'b001:  sel_index = 2'd0;\\n      3'b010:  sel_index = 2'd1;\\n      3'b100:  sel_index = 2'd2;\\n      default: sel_index = 2'd0;\\n    endcase\\n  end\\n\\n  wire [31:0] selected_prdata =\\n      (sel_index == 2'd0) ? prdata[31:0] :\\n      (sel_index == 2'd1) ? prdata[63:32] :\\n                            prdata[95:64];\\n\\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\\n  assign penable = (state == ST_ACCESS);\\n  assign paddr   = addr_q;\\n  assign pwrite  = !is_read;\\n  assign pwdata  = data_q;\\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\\n  assign pprot   = 3'b000;\\n\\n  assign s_bvalid = rst_n && (state == ST_BRESP);\\n  assign s_bresp  = resp_q;\\n  assign s_rvalid = rst_n && (state == ST_RRESP);\\n  assign s_rresp  = resp_q;\\n  assign s_rdata  = rdata_q;\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      state     <= ST_IDLE;\\n      aw_have   <= 1'b0;\\n      w_have    <= 1'b0;\\n      is_read   <= 1'b0;\\n      addr_q    <= 32'h0;\\n      data_q    <= 32'h0;\\n      strb_q    <= 4'h0;\\n      sel_q     <= 3'b000;\\n      mapped_q  <= 1'b0;\\n      rdata_q   <= 32'h0;\\n      resp_q    <= 2'b00;\\n    end else begin\\n      // Default: consume a pending response and return to idle. A new request\\n      // accepted on this same edge overrides these defaults below.\\n      if (b_consumed || r_consumed) begin\\n        state   <= ST_IDLE;\\n        aw_have <= 1'b0;\\n        w_have  <= 1'b0;\\n        sel_q   <= 3'b000;\\n      end\\n\\n      if (ar_fire) begin\\n        is_read  <= 1'b1;\\n        aw_have  <= 1'b0;\\n        w_have   <= 1'b0;\\n        addr_q   <= ar_local;\\n        data_q   <= 32'h0;\\n        strb_q   <= 4'h0;\\n        sel_q    <= ar_sel;\\n        mapped_q <= ar_mapped;\\n        if (ar_mapped) begin\\n          state <= ST_SETUP;\\n        end else begin\\n          resp_q  <= 2'b11;\\n          rdata_q <= 32'h0;\\n          state   <= ST_RRESP;\\n        end\\n      end else if (aw_fire || w_fire) begin\\n        is_read <= 1'b0;\\n        if (aw_fire) begin\\n          aw_have  <= 1'b1;\\n          addr_q   <= aw_local;\\n          sel_q    <= aw_sel;\\n          mapped_q <= aw_mapped;\\n        end\\n        if (w_fire) begin\\n          w_have <= 1'b1;\\n          data_q <= s_wdata;\\n          strb_q <= s_wstrb;\\n        end\\n\\n        // Both halves are available after this edge when they arrive together,\\n        // or when the newly arriving half completes an earlier buffered half.\\n        if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\\n          if ((aw_fire && aw_mapped) || (!aw_fire && mapped_q)) begin\\n            state <= ST_SETUP;\\n          end else begin\\n            resp_q <= 2'b11;\\n            state  <= ST_BRESP;\\n          end\\n        end else begin\\n          state <= ST_WRITE_HALF;\\n        end\\n      end else begin\\n        case (state)\\n          ST_SETUP: begin\\n            state <= ST_ACCESS;\\n          end\\n\\n          ST_ACCESS: begin\\n            if (pready[sel_index]) begin\\n              resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\\n              if (is_read) begin\\n                rdata_q <= selected_prdata;\\n                state   <= ST_RRESP;\\n              end else begin\\n                state <= ST_BRESP;\\n              end\\n            end\\n          end\\n\\n          default: begin\\n            // Idle, partial-write wait, and response backpressure retain their\\n            // state unless a handshake above changes it.\\n          end\\n        endcase\\n      end\\n    end\\n  end\\n\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 8005,
+          "total_tokens": 10348,
+          "completion_tokens": 2343,
+          "prompt_tokens_details": {
+            "cached_tokens": 7680,
+            "text_tokens": 8005
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "fc57015ee4971b499d02ea1e742023ad03f9a6a63277c435d859edb884df5b00"
+      }
+    },
+    {
+      "request": "7f68ec42bae7ce3d5dff8ce447999080ad109637f1f0bf47943be3c25d969e06",
+      "started": 1797506268.43522,
+      "seconds": 1.4800209999084473,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797506269,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_4ccc516ff9374620986be6f9",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10432,
+          "total_tokens": 10446,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 7936,
+            "text_tokens": 10432
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "e51ea1205bd4755e85a114f6052decdd0bb24da81b4d569239a2fac9f8af08f7"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordq_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x00020004–0x00021007 | AXI address minus 0x00020004 |\n| 1 | 0x0002100c–0x0002101b | AXI address minus 0x0002100c |\n| 2 | 0x00001004–0x00001043 | AXI address minus 0x00001004 |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  // Transaction state. Only one AXI transaction can be active at a time.\n  typedef enum logic [2:0] {\n    ST_IDLE,\n    ST_WRITE_HALF,\n    ST_SETUP,\n    ST_ACCESS,\n    ST_BRESP,\n    ST_RRESP\n  } state_t;\n\n  state_t state;\n\n  logic        aw_have;\n  logic        w_have;\n  logic        is_read;\n  logic [31:0] addr_q;\n  logic [31:0] data_q;\n  logic [3:0]  strb_q;\n  logic [2:0]  sel_q;\n  logic        mapped_q;\n\n  logic [31:0] rdata_q;\n  logic [1:0]  resp_q;\n\n  // Full-width, inclusive address decoding. The upper bounds are the last\n  // supported aligned addresses (the ranges end at ...ffc).\n  function automatic logic in_range0(input logic [31:0] a);\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\n  endfunction\n\n  function automatic logic in_range1(input logic [31:0] a);\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\n  endfunction\n\n  function automatic logic in_range2(input logic [31:0] a);\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\n  endfunction\n\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\n    if (in_range0(a))      decode_sel = 3'b001;\n    else if (in_range1(a)) decode_sel = 3'b010;\n    else if (in_range2(a)) decode_sel = 3'b100;\n    else                   decode_sel = 3'b000;\n  endfunction\n\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\n    if (in_range0(a))      local_addr = a - 32'h00020004;\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\n    else                   local_addr = 32'h00000000;\n  endfunction\n\n  logic [2:0]  aw_sel;\n  logic [2:0]  ar_sel;\n  logic        aw_mapped;\n  logic        ar_mapped;\n  logic [31:0] aw_local;\n  logic [31:0] ar_local;\n\n  assign aw_sel    = decode_sel(s_awaddr);\n  assign ar_sel    = decode_sel(s_araddr);\n  assign aw_mapped = |aw_sel;\n  assign ar_mapped = |ar_sel;\n  assign aw_local  = local_addr(s_awaddr);\n  assign ar_local  = local_addr(s_araddr);\n\n  // READY is asserted only while idle and only for the channel that may be\n  // accepted next. A write's two halves may arrive in either order. Once AR\n  // has been accepted, AW/W remain unaccepted until the read response finishes.\n  assign s_awready = rst_n && (state == ST_IDLE ||\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\n  assign s_wready  = rst_n && (state == ST_IDLE ||\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\n  assign s_arready = rst_n && (state == ST_IDLE);\n\n  wire aw_fire = s_awvalid && s_awready;\n  wire w_fire  = s_wvalid  && s_wready;\n  wire ar_fire = s_arvalid && s_arready;\n\n  wire apb_complete = (state == ST_ACCESS) && pready[sel_index];\n  logic [1:0] sel_index;\n  always_comb begin\n    case (sel_q)\n      3'b001:  sel_index = 2'd0;\n      3'b010:  sel_index = 2'd1;\n      3'b100:  sel_index = 2'd2;\n      default: sel_index = 2'd0;\n    endcase\n  end\n\n  wire [31:0] selected_prdata =\n      (sel_index == 2'd0) ? prdata[31:0] :\n      (sel_index == 2'd1) ? prdata[63:32] :\n                            prdata[95:64];\n\n  // Shared APB outputs. They are meaningful only with a nonzero PSEL.\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\n  assign penable = (state == ST_ACCESS);\n  assign paddr   = addr_q;\n  assign pwrite  = !is_read;\n  assign pwdata  = data_q;\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\n  assign pprot   = 3'b000;\n\n  assign s_bvalid = rst_n && (state == ST_BRESP);\n  assign s_bresp  = resp_q;\n  assign s_rvalid = rst_n && (state == ST_RRESP);\n  assign s_rresp  = resp_q;\n  assign s_rdata  = rdata_q;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state     <= ST_IDLE;\n      aw_have   <= 1'b0;\n      w_have    <= 1'b0;\n      is_read   <= 1'b0;\n      addr_q    <= 32'h0;\n      data_q    <= 32'h0;\n      strb_q    <= 4'h0;\n      sel_q     <= 3'b000;\n      mapped_q  <= 1'b0;\n      rdata_q   <= 32'h0;\n      resp_q    <= 2'b00;\n    end else begin\n      case (state)\n        ST_IDLE: begin\n          // Read has priority only when both kinds are offered in the same\n          // cycle; otherwise either write half can be accepted independently.\n          if (ar_fire) begin\n            is_read  <= 1'b1;\n            aw_have  <= 1'b0;\n            w_have   <= 1'b0;\n            addr_q   <= ar_local;\n            data_q   <= 32'h0;\n            strb_q   <= 4'h0;\n            sel_q    <= ar_sel;\n            mapped_q <= ar_mapped;\n            if (ar_mapped)\n              state <= ST_SETUP;\n            else begin\n              resp_q <= 2'b11;\n              rdata_q <= 32'h0;\n              state <= ST_RRESP;\n            end\n          end else if (aw_fire || w_fire) begin\n            is_read <= 1'b0;\n            if (aw_fire) begin\n              aw_have  <= 1'b1;\n              addr_q   <= aw_local;\n              sel_q    <= aw_sel;\n              mapped_q <= aw_mapped;\n            end\n            if (w_fire) begin\n              w_have <= 1'b1;\n              data_q <= s_wdata;\n              strb_q <= s_wstrb;\n            end\n            if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\n              if (mapped_q || (aw_fire && aw_mapped))\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end else begin\n              state <= ST_WRITE_HALF;\n            end\n          end\n        end\n\n        ST_WRITE_HALF: begin\n          if (aw_fire) begin\n            aw_have  <= 1'b1;\n            addr_q   <= aw_local;\n            sel_q    <= aw_sel;\n            mapped_q <= aw_mapped;\n            if (w_have) begin\n              if (aw_mapped)\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end\n          end else if (w_fire) begin\n            w_have <= 1'b1;\n            data_q <= s_wdata;\n            strb_q <= s_wstrb;\n            if (aw_have) begin\n              if (mapped_q)\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_ACCESS;\n        end\n\n        ST_ACCESS: begin\n          if (pready[sel_index]) begin\n            resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\n            if (is_read) begin\n              rdata_q <= selected_prdata;\n              state <= ST_RRESP;\n            end else begin\n              state <= ST_BRESP;\n            end\n          end\n        end\n\n        ST_BRESP: begin\n          if (s_bready) begin\n            state   <= ST_IDLE;\n            aw_have <= 1'b0;\n            w_have  <= 1'b0;\n            sel_q   <= 3'b000;\n          end\n        end\n\n        ST_RRESP: begin\n          if (s_rready) begin\n            state   <= ST_IDLE;\n            aw_have <= 1'b0;\n            w_have  <= 1'b0;\n            sel_q   <= 3'b000;\n          end\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "d909b532fd98a21129101a655de73535b5feddbc569e14f2f4bdced0dfabb8eb"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "compile_error",
+        "source_sha256": "d909b532fd98a21129101a655de73535b5feddbc569e14f2f4bdced0dfabb8eb",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  // Transaction state. Only one AXI transaction can be active at a time.\n  typedef enum logic [2:0] {\n    ST_IDLE,\n    ST_WRITE_HALF,\n    ST_SETUP,\n    ST_ACCESS,\n    ST_BRESP,\n    ST_RRESP\n  } state_t;\n\n  state_t state;\n\n  logic        aw_have;\n  logic        w_have;\n  logic        is_read;\n  logic [31:0] addr_q;\n  logic [31:0] data_q;\n  logic [3:0]  strb_q;\n  logic [2:0]  sel_q;\n  logic        mapped_q;\n\n  logic [31:0] rdata_q;\n  logic [1:0]  resp_q;\n  logic [1:0]  sel_index;\n\n  // Full-width, inclusive address decoding. The upper bounds are the last\n  // supported aligned addresses (the ranges end at ...ffc).\n  function automatic logic in_range0(input logic [31:0] a);\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\n  endfunction\n\n  function automatic logic in_range1(input logic [31:0] a);\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\n  endfunction\n\n  function automatic logic in_range2(input logic [31:0] a);\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\n  endfunction\n\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\n    if (in_range0(a))      decode_sel = 3'b001;\n    else if (in_range1(a)) decode_sel = 3'b010;\n    else if (in_range2(a)) decode_sel = 3'b100;\n    else                   decode_sel = 3'b000;\n  endfunction\n\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\n    if (in_range0(a))      local_addr = a - 32'h00020004;\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\n    else                   local_addr = 32'h00000000;\n  endfunction\n\n  logic [2:0]  aw_sel;\n  logic [2:0]  ar_sel;\n  logic        aw_mapped;\n  logic        ar_mapped;\n  logic [31:0] aw_local;\n  logic [31:0] ar_local;\n\n  assign aw_sel    = decode_sel(s_awaddr);\n  assign ar_sel    = decode_sel(s_araddr);\n  assign aw_mapped = |aw_sel;\n  assign ar_mapped = |ar_sel;\n  assign aw_local  = local_addr(s_awaddr);\n  assign ar_local  = local_addr(s_araddr);\n\n  // READY is asserted only while idle and only for the channel that may be\n  // accepted next. A write's two halves may arrive in either order. Once AR\n  // has been accepted, AW/W remain unaccepted until the read response finishes.\n  assign s_awready = rst_n && (state == ST_IDLE ||\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\n  assign s_wready  = rst_n && (state == ST_IDLE ||\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\n  assign s_arready = rst_n && (state == ST_IDLE);\n\n  wire aw_fire = s_awvalid && s_awready;\n  wire w_fire  = s_wvalid  && s_wready;\n  wire ar_fire = s_arvalid && s_arready;\n\n  always_comb begin\n    case (sel_q)\n      3'b001:  sel_index = 2'd0;\n      3'b010:  sel_index = 2'd1;\n      3'b100:  sel_index = 2'd2;\n      default: sel_index = 2'd0;\n    endcase\n  end\n\n  wire apb_complete = (state == ST_ACCESS) && pready[sel_index];\n\n  wire [31:0] selected_prdata =\n      (sel_index == 2'd0) ? prdata[31:0] :\n      (sel_index == 2'd1) ? prdata[63:32] :\n                            prdata[95:64];\n\n  // Shared APB outputs. They are meaningful only with a nonzero PSEL.\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\n  assign penable = (state == ST_ACCESS);\n  assign paddr   = addr_q;\n  assign pwrite  = !is_read;\n  assign pwdata  = data_q;\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\n  assign pprot   = 3'b000;\n\n  assign s_bvalid = rst_n && (state == ST_BRESP);\n  assign s_bresp  = resp_q;\n  assign s_rvalid = rst_n && (state == ST_RRESP);\n  assign s_rresp  = resp_q;\n  assign s_rdata  = rdata_q;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state     <= ST_IDLE;\n      aw_have   <= 1'b0;\n      w_have    <= 1'b0;\n      is_read   <= 1'b0;\n      addr_q    <= 32'h0;\n      data_q    <= 32'h0;\n      strb_q    <= 4'h0;\n      sel_q     <= 3'b000;\n      mapped_q  <= 1'b0;\n      rdata_q   <= 32'h0;\n      resp_q    <= 2'b00;\n    end else begin\n      case (state)\n        ST_IDLE: begin\n          // Read has priority only when both kinds are offered in the same\n          // cycle; otherwise either write half can be accepted independently.\n          if (ar_fire) begin\n            is_read  <= 1'b1;\n            aw_have  <= 1'b0;\n            w_have   <= 1'b0;\n            addr_q   <= ar_local;\n            data_q   <= 32'h0;\n            strb_q   <= 4'h0;\n            sel_q    <= ar_sel;\n            mapped_q <= ar_mapped;\n            if (ar_mapped)\n              state <= ST_SETUP;\n            else begin\n              resp_q <= 2'b11;\n              rdata_q <= 32'h0;\n              state <= ST_RRESP;\n            end\n          end else if (aw_fire || w_fire) begin\n            is_read <= 1'b0;\n            if (aw_fire) begin\n              aw_have  <= 1'b1;\n              addr_q   <= aw_local;\n              sel_q    <= aw_sel;\n              mapped_q <= aw_mapped;\n            end\n            if (w_fire) begin\n              w_have <= 1'b1;\n              data_q <= s_wdata;\n              strb_q <= s_wstrb;\n            end\n            if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\n              if (mapped_q || (aw_fire && aw_mapped))\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end else begin\n              state <= ST_WRITE_HALF;\n            end\n          end\n        end\n\n        ST_WRITE_HALF: begin\n          if (aw_fire) begin\n            aw_have  <= 1'b1;\n            addr_q   <= aw_local;\n            sel_q    <= aw_sel;\n            mapped_q <= aw_mapped;\n            if (w_have) begin\n              if (aw_mapped)\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end\n          end else if (w_fire) begin\n            w_have <= 1'b1;\n            data_q <= s_wdata;\n            strb_q <= s_wstrb;\n            if (aw_have) begin\n              if (mapped_q)\n                state <= ST_SETUP;\n              else begin\n                resp_q <= 2'b11;\n                state <= ST_BRESP;\n              end\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_ACCESS;\n        end\n\n        ST_ACCESS: begin\n          if (pready[sel_index]) begin\n            resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\n            if (is_read) begin\n              rdata_q <= selected_prdata;\n              state <= ST_RRESP;\n            end else begin\n              state <= ST_BRESP;\n            end\n          end\n        end\n\n        ST_BRESP: begin\n          if (s_bready) begin\n            state   <= ST_IDLE;\n            aw_have <= 1'b0;\n            w_have  <= 1'b0;\n            sel_q   <= 3'b000;\n          end\n        end\n\n        ST_RRESP: begin\n          if (s_rready) begin\n            state   <= ST_IDLE;\n            aw_have <= 1'b0;\n            w_have  <= 1'b0;\n            sel_q   <= 3'b000;\n          end\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "3fdcd05f31a75421c3494edab6216763e81f740002879e79b9c81bcfb4c55fef"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 6,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "protocol_timing_error",
+        "source_sha256": "3fdcd05f31a75421c3494edab6216763e81f740002879e79b9c81bcfb4c55fef",
+        "remaining_test_calls": 0
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 7,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  typedef enum logic [2:0] {\n    ST_IDLE,\n    ST_WRITE_HALF,\n    ST_SETUP,\n    ST_ACCESS,\n    ST_BRESP,\n    ST_RRESP\n  } state_t;\n\n  state_t state;\n\n  logic        aw_have;\n  logic        w_have;\n  logic        is_read;\n  logic [31:0] addr_q;\n  logic [31:0] data_q;\n  logic [3:0]  strb_q;\n  logic [2:0]  sel_q;\n  logic        mapped_q;\n  logic [31:0] rdata_q;\n  logic [1:0]  resp_q;\n  logic [1:0]  sel_index;\n\n  function automatic logic in_range0(input logic [31:0] a);\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\n  endfunction\n\n  function automatic logic in_range1(input logic [31:0] a);\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\n  endfunction\n\n  function automatic logic in_range2(input logic [31:0] a);\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\n  endfunction\n\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\n    if (in_range0(a))      decode_sel = 3'b001;\n    else if (in_range1(a)) decode_sel = 3'b010;\n    else if (in_range2(a)) decode_sel = 3'b100;\n    else                   decode_sel = 3'b000;\n  endfunction\n\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\n    if (in_range0(a))      local_addr = a - 32'h00020004;\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\n    else                   local_addr = 32'h00000000;\n  endfunction\n\n  logic [2:0]  aw_sel;\n  logic [2:0]  ar_sel;\n  logic        aw_mapped;\n  logic        ar_mapped;\n  logic [31:0] aw_local;\n  logic [31:0] ar_local;\n\n  assign aw_sel    = decode_sel(s_awaddr);\n  assign ar_sel    = decode_sel(s_araddr);\n  assign aw_mapped = |aw_sel;\n  assign ar_mapped = |ar_sel;\n  assign aw_local  = local_addr(s_awaddr);\n  assign ar_local  = local_addr(s_araddr);\n\n  // A response may be consumed in the same cycle that it is first presented.\n  // In that case the corresponding request channel can accept the next request\n  // immediately; otherwise READY is low until the response has been consumed.\n  wire b_consumed = (state == ST_BRESP) && s_bready;\n  wire r_consumed = (state == ST_RRESP) && s_rready;\n  wire idle_accept = (state == ST_IDLE) || b_consumed || r_consumed;\n\n  assign s_awready = rst_n && (idle_accept ||\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\n  assign s_wready  = rst_n && (idle_accept ||\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\n  assign s_arready = rst_n && idle_accept;\n\n  wire aw_fire = s_awvalid && s_awready;\n  wire w_fire  = s_wvalid  && s_wready;\n  wire ar_fire = s_arvalid && s_arready;\n\n  always_comb begin\n    case (sel_q)\n      3'b001:  sel_index = 2'd0;\n      3'b010:  sel_index = 2'd1;\n      3'b100:  sel_index = 2'd2;\n      default: sel_index = 2'd0;\n    endcase\n  end\n\n  wire [31:0] selected_prdata =\n      (sel_index == 2'd0) ? prdata[31:0] :\n      (sel_index == 2'd1) ? prdata[63:32] :\n                            prdata[95:64];\n\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\n  assign penable = (state == ST_ACCESS);\n  assign paddr   = addr_q;\n  assign pwrite  = !is_read;\n  assign pwdata  = data_q;\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\n  assign pprot   = 3'b000;\n\n  assign s_bvalid = rst_n && (state == ST_BRESP);\n  assign s_bresp  = resp_q;\n  assign s_rvalid = rst_n && (state == ST_RRESP);\n  assign s_rresp  = resp_q;\n  assign s_rdata  = rdata_q;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state     <= ST_IDLE;\n      aw_have   <= 1'b0;\n      w_have    <= 1'b0;\n      is_read   <= 1'b0;\n      addr_q    <= 32'h0;\n      data_q    <= 32'h0;\n      strb_q    <= 4'h0;\n      sel_q     <= 3'b000;\n      mapped_q  <= 1'b0;\n      rdata_q   <= 32'h0;\n      resp_q    <= 2'b00;\n    end else begin\n      // Default: consume a pending response and return to idle. A new request\n      // accepted on this same edge overrides these defaults below.\n      if (b_consumed || r_consumed) begin\n        state   <= ST_IDLE;\n        aw_have <= 1'b0;\n        w_have  <= 1'b0;\n        sel_q   <= 3'b000;\n      end\n\n      if (ar_fire) begin\n        is_read  <= 1'b1;\n        aw_have  <= 1'b0;\n        w_have   <= 1'b0;\n        addr_q   <= ar_local;\n        data_q   <= 32'h0;\n        strb_q   <= 4'h0;\n        sel_q    <= ar_sel;\n        mapped_q <= ar_mapped;\n        if (ar_mapped) begin\n          state <= ST_SETUP;\n        end else begin\n          resp_q  <= 2'b11;\n          rdata_q <= 32'h0;\n          state   <= ST_RRESP;\n        end\n      end else if (aw_fire || w_fire) begin\n        is_read <= 1'b0;\n        if (aw_fire) begin\n          aw_have  <= 1'b1;\n          addr_q   <= aw_local;\n          sel_q    <= aw_sel;\n          mapped_q <= aw_mapped;\n        end\n        if (w_fire) begin\n          w_have <= 1'b1;\n          data_q <= s_wdata;\n          strb_q <= s_wstrb;\n        end\n\n        // Both halves are available after this edge when they arrive together,\n        // or when the newly arriving half completes an earlier buffered half.\n        if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\n          if ((aw_fire && aw_mapped) || (!aw_fire && mapped_q)) begin\n            state <= ST_SETUP;\n          end else begin\n            resp_q <= 2'b11;\n            state  <= ST_BRESP;\n          end\n        end else begin\n          state <= ST_WRITE_HALF;\n        end\n      end else begin\n        case (state)\n          ST_SETUP: begin\n            state <= ST_ACCESS;\n          end\n\n          ST_ACCESS: begin\n            if (pready[sel_index]) begin\n              resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\n              if (is_read) begin\n                rdata_q <= selected_prdata;\n                state   <= ST_RRESP;\n              end else begin\n                state <= ST_BRESP;\n              end\n            end\n          end\n\n          default: begin\n            // Idle, partial-write wait, and response backpressure retain their\n            // state unless a handshake above changes it.\n          end\n        endcase\n      end\n    end\n  end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "59b62375e90bca5ae3703498561672e14b849d9cb16b506232eb2e0061b9aae3"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 8,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "59b62375e90bca5ae3703498561672e14b849d9cb16b506232eb2e0061b9aae3"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "d909b532fd98a21129101a655de73535b5feddbc569e14f2f4bdced0dfabb8eb",
+      "category": "compile_error",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 255
+    },
+    "public-06": {
+      "source_sha256": "3fdcd05f31a75421c3494edab6216763e81f740002879e79b9c81bcfb4c55fef",
+      "category": "protocol_timing_error",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 0
+    }
+  },
+  "terminal": {
+    "source_sha256": "59b62375e90bca5ae3703498561672e14b849d9cb16b506232eb2e0061b9aae3",
+    "category": "protocol_timing_error",
+    "reward": 0.0,
+    "verification_complete": false,
+    "evaluation_role": "terminal",
+    "compile_exit": 0
+  },
+  "audit": {
+    "requests": 7,
+    "actions": 8,
+    "submitted": true,
+    "tests": 2,
+    "reported_tokens": 47342,
+    "reward": 0.0,
+    "category": "protocol_timing_error",
+    "source": "59b62375e90bca5ae3703498561672e14b849d9cb16b506232eb2e0061b9aae3",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 350.86577770812437,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  typedef enum logic [2:0] {\n    ST_IDLE,\n    ST_WRITE_HALF,\n    ST_SETUP,\n    ST_ACCESS,\n    ST_BRESP,\n    ST_RRESP\n  } state_t;\n\n  state_t state;\n\n  logic        aw_have;\n  logic        w_have;\n  logic        is_read;\n  logic [31:0] addr_q;\n  logic [31:0] data_q;\n  logic [3:0]  strb_q;\n  logic [2:0]  sel_q;\n  logic        mapped_q;\n  logic [31:0] rdata_q;\n  logic [1:0]  resp_q;\n  logic [1:0]  sel_index;\n\n  function automatic logic in_range0(input logic [31:0] a);\n    in_range0 = (a >= 32'h00020004) && (a <= 32'h00020ffc);\n  endfunction\n\n  function automatic logic in_range1(input logic [31:0] a);\n    in_range1 = (a >= 32'h0002100c) && (a <= 32'h00021018);\n  endfunction\n\n  function automatic logic in_range2(input logic [31:0] a);\n    in_range2 = (a >= 32'h00001004) && (a <= 32'h00001040);\n  endfunction\n\n  function automatic logic [2:0] decode_sel(input logic [31:0] a);\n    if (in_range0(a))      decode_sel = 3'b001;\n    else if (in_range1(a)) decode_sel = 3'b010;\n    else if (in_range2(a)) decode_sel = 3'b100;\n    else                   decode_sel = 3'b000;\n  endfunction\n\n  function automatic logic [31:0] local_addr(input logic [31:0] a);\n    if (in_range0(a))      local_addr = a - 32'h00020004;\n    else if (in_range1(a)) local_addr = a - 32'h0002100c;\n    else if (in_range2(a)) local_addr = a - 32'h00001004;\n    else                   local_addr = 32'h00000000;\n  endfunction\n\n  logic [2:0]  aw_sel;\n  logic [2:0]  ar_sel;\n  logic        aw_mapped;\n  logic        ar_mapped;\n  logic [31:0] aw_local;\n  logic [31:0] ar_local;\n\n  assign aw_sel    = decode_sel(s_awaddr);\n  assign ar_sel    = decode_sel(s_araddr);\n  assign aw_mapped = |aw_sel;\n  assign ar_mapped = |ar_sel;\n  assign aw_local  = local_addr(s_awaddr);\n  assign ar_local  = local_addr(s_araddr);\n\n  // A response may be consumed in the same cycle that it is first presented.\n  // In that case the corresponding request channel can accept the next request\n  // immediately; otherwise READY is low until the response has been consumed.\n  wire b_consumed = (state == ST_BRESP) && s_bready;\n  wire r_consumed = (state == ST_RRESP) && s_rready;\n  wire idle_accept = (state == ST_IDLE) || b_consumed || r_consumed;\n\n  assign s_awready = rst_n && (idle_accept ||\n                              (state == ST_WRITE_HALF && !is_read && !aw_have));\n  assign s_wready  = rst_n && (idle_accept ||\n                              (state == ST_WRITE_HALF && !is_read && !w_have));\n  assign s_arready = rst_n && idle_accept;\n\n  wire aw_fire = s_awvalid && s_awready;\n  wire w_fire  = s_wvalid  && s_wready;\n  wire ar_fire = s_arvalid && s_arready;\n\n  always_comb begin\n    case (sel_q)\n      3'b001:  sel_index = 2'd0;\n      3'b010:  sel_index = 2'd1;\n      3'b100:  sel_index = 2'd2;\n      default: sel_index = 2'd0;\n    endcase\n  end\n\n  wire [31:0] selected_prdata =\n      (sel_index == 2'd0) ? prdata[31:0] :\n      (sel_index == 2'd1) ? prdata[63:32] :\n                            prdata[95:64];\n\n  assign psel    = ((state == ST_SETUP) || (state == ST_ACCESS)) ? sel_q : 3'b000;\n  assign penable = (state == ST_ACCESS);\n  assign paddr   = addr_q;\n  assign pwrite  = !is_read;\n  assign pwdata  = data_q;\n  assign pstrb   = is_read ? 4'b0000 : strb_q;\n  assign pprot   = 3'b000;\n\n  assign s_bvalid = rst_n && (state == ST_BRESP);\n  assign s_bresp  = resp_q;\n  assign s_rvalid = rst_n && (state == ST_RRESP);\n  assign s_rresp  = resp_q;\n  assign s_rdata  = rdata_q;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state     <= ST_IDLE;\n      aw_have   <= 1'b0;\n      w_have    <= 1'b0;\n      is_read   <= 1'b0;\n      addr_q    <= 32'h0;\n      data_q    <= 32'h0;\n      strb_q    <= 4'h0;\n      sel_q     <= 3'b000;\n      mapped_q  <= 1'b0;\n      rdata_q   <= 32'h0;\n      resp_q    <= 2'b00;\n    end else begin\n      // Default: consume a pending response and return to idle. A new request\n      // accepted on this same edge overrides these defaults below.\n      if (b_consumed || r_consumed) begin\n        state   <= ST_IDLE;\n        aw_have <= 1'b0;\n        w_have  <= 1'b0;\n        sel_q   <= 3'b000;\n      end\n\n      if (ar_fire) begin\n        is_read  <= 1'b1;\n        aw_have  <= 1'b0;\n        w_have   <= 1'b0;\n        addr_q   <= ar_local;\n        data_q   <= 32'h0;\n        strb_q   <= 4'h0;\n        sel_q    <= ar_sel;\n        mapped_q <= ar_mapped;\n        if (ar_mapped) begin\n          state <= ST_SETUP;\n        end else begin\n          resp_q  <= 2'b11;\n          rdata_q <= 32'h0;\n          state   <= ST_RRESP;\n        end\n      end else if (aw_fire || w_fire) begin\n        is_read <= 1'b0;\n        if (aw_fire) begin\n          aw_have  <= 1'b1;\n          addr_q   <= aw_local;\n          sel_q    <= aw_sel;\n          mapped_q <= aw_mapped;\n        end\n        if (w_fire) begin\n          w_have <= 1'b1;\n          data_q <= s_wdata;\n          strb_q <= s_wstrb;\n        end\n\n        // Both halves are available after this edge when they arrive together,\n        // or when the newly arriving half completes an earlier buffered half.\n        if ((aw_fire && w_fire) || (aw_fire && w_have) || (w_fire && aw_have)) begin\n          if ((aw_fire && aw_mapped) || (!aw_fire && mapped_q)) begin\n            state <= ST_SETUP;\n          end else begin\n            resp_q <= 2'b11;\n            state  <= ST_BRESP;\n          end\n        end else begin\n          state <= ST_WRITE_HALF;\n        end\n      end else begin\n        case (state)\n          ST_SETUP: begin\n            state <= ST_ACCESS;\n          end\n\n          ST_ACCESS: begin\n            if (pready[sel_index]) begin\n              resp_q <= pslverr[sel_index] ? 2'b10 : 2'b00;\n              if (is_read) begin\n                rdata_q <= selected_prdata;\n                state   <= ST_RRESP;\n              end else begin\n                state <= ST_BRESP;\n              end\n            end\n          end\n\n          default: begin\n            // Idle, partial-write wait, and response backpressure retain their\n            // state unless a handshake above changes it.\n          end\n        endcase\n      end\n    end\n  end\n\nendmodule\n"
+}

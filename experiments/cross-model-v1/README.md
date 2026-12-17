@@ -2,11 +2,11 @@
 
 先分清任务和求解条件。给定同一段 FIFO 事件，可以要求找出能检出错误的最短序列，也可以从一份顺序有误的提案开始修复。二者共享硬件和判据，模型看到的起点不同。把这两次求解当成同条件重复，会把起点的影响混进模型差异。
 
-DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。148 个条件均已在两侧各启动两次，其中 111 个条件取得四次可判定结果。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
+DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交和独立评分。148 个条件均已在两侧各启动两次，其中 111 个条件取得四次可判定结果。第三轮已启动 126 对，[启动计数偏差与剩余范围](#第三轮已覆盖哪些条件)单独说明。先导使用新的直接函数调用入口，沿用四动作控制器、固定文件权限与独立评分。它与历史 DSH 结果分组。
 
 ## 配对实验怎样读
 
-[分轮库存](paired-study/sweeps-0718.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 1,169 条研究记录、1,110 条完整轨迹。
+[分轮库存](paired-study/sweeps-0844.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 1,295 条研究记录、1,233 条完整轨迹。
 
 [主队列首轮 296 个位置](paired-study/inventory-0296.json)包含 148 对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0296.csv)保留首轮快照和别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
@@ -68,14 +68,34 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 
 ### 第三轮已覆盖哪些条件
 
-[主队列前 718 次启动](paired-study/inventory-0718.json)有 704 条完整轨迹，435 次成功、227 次失败、56 次空奖励，含 14 次中断。[逐条件覆盖表](paired-study/coverage-0718.csv)另列 170 个未计入的位置。[执行账目](paired-study/work-0718.json)和[交付用途](paired-study/yield-0718.json)记录了 23,343,369 个报告 Token 的去向。按未折扣单价估算约 158.87 元，不能代替实际账单。
+[主矩阵的 844 次启动](paired-study/inventory-0844.json)留下 827 条完整轨迹，516 次成功、263 次失败、65 次空奖励，含 17 次中断。[逐条件覆盖表](paired-study/coverage-0844.csv)保留所有计划位置。还有 44 个位置未启动。对应的 22 个条件已完成前两轮，第三轮仍缺两侧结果。该轮受共同启动额度和队列顺序限制。
 
 | 第三轮已运行部分 | 启动 | 完整轨迹 | 提交 | 成功 | 失败 | 空值 | 完整修复链 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| DeepSeek | 63 | 63 | 61 | 36 | 21 | 6 | 4 |
-| Qwen | 63 | 62 | 58 | 42 | 16 | 5 | 11 |
+| DeepSeek | 126 | 126 | 120 | 73 | 42 | 11 | 12 |
+| Qwen | 126 | 122 | 117 | 86 | 31 | 9 | 19 |
 
-[首轮与第三轮的配对](paired-study/repeats-1-3-0718.json)取决于队列顺序。尚未覆盖所有条件，不宜直接和前两轮的总数比较。
+第三轮有 122 对留下两条完整轨迹，106 对取得两个二值结果。[首轮与第三轮的配对](paired-study/repeats-1-3-0844.json)按相同条件比较，缺失与空奖励单列。[执行账目](paired-study/work-0844.json)和[交付用途](paired-study/yield-0844.json)覆盖主矩阵，共报告 27,668,922 Token。按未折扣单价估算约 185.70 元，实际账单还受缓存和套餐影响。
+
+主矩阵共 795 次提交、779 个二值奖励。516 次成功对应 427 份不同的交付文件，其中 98 次有失败反馈、修改、公开复验和终局通过的完整链条。另有 263 次提交的最终版本未公开测试，其中 30 次独立终局通过。执行记录包含 3,034 次编译与 5,867 次仿真，分别只有 2,829 和 2,864 次有计时，不能由此推算全部工具时长。
+
+**启动计数偏差。** 服务恢复时，调度器漏计三组派生实验，每侧各 11 次。合并主队列、派生和检查器试次后，两侧各有 444 次得到模型回复。Qwen 另有[一次首请求被拒](paired-study/checker-retest/continuation.json)，占用启动名额。因此[第 843 个位置](paired-study/training/qwen-d67b939fb7b7318fa95d-03.json)超出该侧冻结的启动上限一次。原始统计保留这次成功，后续能力对照与数据选择隔离该配对。[修正后的计量逻辑](../../research/cross_model_resume.py)在恢复时计入两侧所有分支，并用实际试次目录独立核对启动总数。[回归测试](../../tests/test_cross_model_rejoin.py)覆盖单侧运行、恢复双侧和遗漏分支。
+
+### 单轮差异能重复吗
+
+[三轮对照](paired-study/three-sweeps-0844.json)将 22 个未跑齐的条件、1 个需单列的条件和 39 个含空奖励的条件分开。余下 86 个条件都有六个二值结果。46 个条件双方三轮均成功，5 个双方始终失败，2 个仅 Qwen 三轮成功，1 个仅 DeepSeek 三轮成功。其他 32 个条件的配对结果发生过变化，其中 3 个条件出现过两边轮流成功。多个条件共享基础对象，这些次数只描述已测样本。
+
+例如在深度 2 的 FIFO 错误区分任务中，[首轮 DeepSeek](paired-study/training/deepseek-84ad04ee93f0efaec10e-01.json)在一次失败后改到通过，第二轮双方均失败，[第三轮 Qwen](paired-study/training/qwen-84ad04ee93f0efaec10e-03.json)先交了无效输入，随后两次测试失败，最后一次通过并提交。仅凭首轮无法判断哪一边能稳定区分四种错误。
+
+[四份失败终稿](paired-study/fifo-depth-two.json)可派生为[固定行数的修复任务](../../research/cross_model_fifo_transfer.py)。其中三份只需改一个字段。余下一份七行输入让“满时拒绝交换”和“用新编号代替队首编号”同时报错。穷举一至三个字段的修改均未解开冲突，四处修改可以。枚举利用了这五台状态机仅按相等关系比较编号的性质。局部仿真重放两份成功稿和四份修复方案的全部修改子集，共 24 次。改法来自离线研究，尚无新增工业准入或模型求解。下一步适合比较只需一处改动与需要重组多个事件的修复条件。
+
+### 写请求被接收后还需要保存什么
+
+[一份未提交的单目标桥](paired-study/interruptions/qwen-7bd8a82145a8ce69098b-03.json)在后续数据阶段仍查看输入引脚 HWRITE。若测试台一直保持原来的写方向，设计读错了时刻也可能写对数据。为隔离这个问题，[重放程序](../../research/cross_model_write_direction.py)先断开两处就绪信号的组合反馈，再分别改变整字写选通与访问方向的来源。四种修改都由研究者完成。
+
+[固定 270 笔访问的对照](paired-study/write-direction.json)中，修正就绪信号和写选通后，保持方向时 270 笔均通过。只在地址接收后的空闲周期翻转 HWRITE，135 笔写全部出现数据错误，135 笔读仍通过。改用接收时锁存的方向后，两种调度均通过，两份合法参考也都通过。这个差异支持在测试里主动改变后续空闲周期的方向，不能据此给原稿补发奖励。
+
+另一条[真实交互](paired-study/interruptions/qwen-bba900b00cf196f9480a-03.json)先收到功能失败反馈，第二版公开测试超时。[复位边界重放](../../research/cross_model_retirement_change.py)让下游写入完成，紧接着复位并重新读回。[三种等待长度](paired-study/retirement-change.json)都显示第一版在写入当拍尚未返回响应，第二版已经同拍返回。两版都只写入一次、读回一次。提前响应和重复写入的对照分别被识别。这组引脚实验不能替代完整桥接验证，两条中断均保留空奖励。
 
 ### 为什么只修空闲状态还不够
 
@@ -314,12 +334,20 @@ python3 -m research.cross_model_sweeps 296
 python3 -m research.cross_model_sweeps 592
 python3 -m research.cross_model_repeatability 592
 python3 -m research.cross_model_sensitivity 592
-python3 -m research.cross_model_sweeps 718
-python3 -m research.cross_model_repeatability 718 --later 3
+python3 -m research.cross_model_sweeps 844
+python3 -m research.cross_model_repeatability 844 --later 3
+python3 -m research.cross_model_three_sweeps 844
 python3 -m research.cross_model_first_transfer
 python3 -m research.cross_model_io_review
 # 以下引脚实验需要 Icarus Verilog 的 iverilog 与 vvp
 python3 -m research.cross_model_ready_sites
+python3 -m research.cross_model_write_direction
+python3 -m research.cross_model_retirement_change
+python3 -m research.cross_model_fifo_transfer
+# 生成一份独立起点。修改 tests.json 后可用最后一行做本地验证
+parent=qwen-84ad04ee93f0efaec10e-01
+python3 -m research.cross_model_fifo_transfer --parent "$parent" --out .local/fifo-two
+python3 -m research.cross_model_fifo_transfer --parent "$parent" --candidate .local/fifo-two/tests.json
 python3 -m research.cross_model_commit_reset
 python3 -m research.cross_model_first_transfer --simulate
 python3 -m research.cross_model_first_session
