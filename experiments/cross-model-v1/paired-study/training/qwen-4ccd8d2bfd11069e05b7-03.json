@@ -1,0 +1,311 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-4ccd8d2bfd11069e05b7-03",
+  "task": {
+    "task_id": "x2p_composed_shifted_v2",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "1cfd622262889fdaff71f4f7b42a73b0c540cd5924bbf1a31bbc8467ce264212",
+  "seal": null,
+  "initial": {
+    "spec.md": "# AXI4-Lite to APB4 with bounded request queues — x2p_composed_shifted_v2 revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There are three APB targets with address decoding and local address translation\ndefined below. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its mapped APB setup (or unmapped DECERR response) during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected mapped non-aborted request produces exactly one APB setup cycle with\n  exactly the selected PSEL bit high and PENABLE=0, then Access with PENABLE=1\n  until the selected PREADY bit is high.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- For mapped requests, only at APB completion sample selected PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n\n## Routed queue contract (normative additions)\n\nThree independent APB4 targets share PADDR/PWDATA/PWRITE/PSTRB/PPROT/PENABLE.\nPSEL is a 3-bit one-hot-or-zero vector. PREADY and PSLVERR are 3-bit input\nvectors; PRDATA is 96 bits, target i in [32*i +: 32]. Only the selected target\nmay complete the current transfer. Unselected input values have no meaning.\n\nAddress windows (byte addresses, inclusive):\n- target 0: 0x00010004..0x00020003.\n- target 1: 0x8004000c..0x8005000b.\n- target 2: 0x00050008..0x00060007.\nAPB PADDR is the AXI address minus the selected window base. The same local\naddress on different targets identifies different storage. All other addresses\nare unmapped. All accesses remain aligned 32-bit transactions with byte strobes.\n\nA mapped FIFO head follows the original registered selection/Setup/Access rules.\nDecode the scheduled buffered address, not live AXI pins. Retain target identity,\nlocal address and payload throughout Setup and all Access waits. Capture only\nthat target's response and retain it under AXI response backpressure.\n\nAn unmapped head occupies the same AW/W or AR capacity and participates in the\nsame round-robin selection as a mapped head. At its registered selection edge,\nproduce BVALID/BRESP=DECERR or RVALID/RRESP=DECERR/RDATA=0 immediately after the\nedge, with PSEL=0 and PENABLE=0. No APB operation occurs. Retain credits and the\nexecutor until the B/R response handshake, update arbitration preference on\nselection (including errors), and resume normal mapped work after retirement.\nReset cancels mapped and unmapped queued/executing/pending requests alike.\nAn unmapped request is not a bypass around older FIFO heads or arbitration.\n\nThese additions replace only the original single-target address/response mapping.\nOther queue, arbitration, response-retirement and reset rules remain normative.\nNo multiple APB executors, response decoupling, AXI IDs/bursts or arbitrary depths.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "0262bcc203925baa3d674669e4ee0bab0c1c01ed02c1fe2bb7c29341bbd34aaf",
+      "started": 1797491066.092844,
+      "seconds": 3.2213969230651855,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797491066,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_57e42b7d3b4d4a82a28fb9e6",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_25d95b61916242efab5279f7",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "total_tokens": 615,
+          "completion_tokens": 50,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 565
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "6e2ed7b6264f2ed7b0454bfc679bbf548c217cfa6d2e6778bd14b7f2f697bd20"
+      }
+    },
+    {
+      "request": "fb29a4a251320b2119129b05e06b6ed97640c6398ded1f6a964eff6956eb1264",
+      "started": 1797491069.617546,
+      "seconds": 21.80848789215088,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797491070,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_373425200d17454d867f7466",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\\n);\\n\\n  // Independent two-entry request queues. Counts include executing and pending responses.\\n  logic [31:0] aw_mem [0:1];\\n  logic [31:0] w_data_mem [0:1];\\n  logic [3:0]  w_strb_mem [0:1];\\n  logic [31:0] ar_mem [0:1];\\n  logic [1:0] aw_count, w_count, ar_count;\\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\\n\\n  wire aw_accept = s_awvalid && s_awready;\\n  wire w_accept  = s_wvalid  && s_wready;\\n  wire ar_accept = s_arvalid && s_arready;\\n  wire b_retire  = s_bvalid  && s_bready;\\n  wire r_retire  = s_rvalid  && s_rready;\\n\\n  assign s_awready = (aw_count != 2'd2);\\n  assign s_wready  = (w_count  != 2'd2);\\n  assign s_arready = (ar_count != 2'd2);\\n\\n  typedef enum logic [1:0] {IDLE, SETUP, ACCESS, RESPONSE} state_t;\\n  state_t state;\\n  logic prefer_read;\\n  logic exec_write;\\n  logic [2:0] exec_sel;\\n  logic [31:0] exec_addr, exec_wdata;\\n  logic [3:0] exec_wstrb;\\n\\n  wire write_eligible = (aw_count != 0) && (w_count != 0);\\n  wire read_eligible  = (ar_count != 0);\\n  wire choose_read = read_eligible && (!write_eligible || prefer_read);\\n  wire choose_write = write_eligible && !choose_read;\\n\\n  wire [31:0] selected_addr = choose_write ? aw_mem[aw_head] : ar_mem[ar_head];\\n  wire mapped0 = (selected_addr >= 32'h00010004) && (selected_addr <= 32'h00020003);\\n  wire mapped1 = (selected_addr >= 32'h8004000c) && (selected_addr <= 32'h8005000b);\\n  wire mapped2 = (selected_addr >= 32'h00050008) && (selected_addr <= 32'h00060007);\\n  wire [2:0] selected_sel = mapped0 ? 3'b001 : mapped1 ? 3'b010 : mapped2 ? 3'b100 : 3'b000;\\n  wire [31:0] selected_local = mapped0 ? selected_addr - 32'h00010004 :\\n                               mapped1 ? selected_addr - 32'h8004000c :\\n                                         selected_addr - 32'h00050008;\\n\\n  wire apb_done = (state == ACCESS) &&\\n                  (((exec_sel == 3'b001) && pready[0]) ||\\n                   ((exec_sel == 3'b010) && pready[1]) ||\\n                   ((exec_sel == 3'b100) && pready[2]));\\n  wire [31:0] completed_data = (exec_sel == 3'b001) ? prdata[31:0] :\\n                                (exec_sel == 3'b010) ? prdata[63:32] : prdata[95:64];\\n  wire completed_error = (exec_sel == 3'b001) ? pslverr[0] :\\n                         (exec_sel == 3'b010) ? pslverr[1] : pslverr[2];\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      aw_count <= 0; w_count <= 0; ar_count <= 0;\\n      aw_head <= 0; aw_tail <= 0;\\n      w_head <= 0; w_tail <= 0;\\n      ar_head <= 0; ar_tail <= 0;\\n      state <= IDLE;\\n      prefer_read <= 1'b1;\\n      exec_write <= 0;\\n      exec_sel <= 0;\\n      exec_addr <= 0;\\n      exec_wdata <= 0;\\n      exec_wstrb <= 0;\\n      s_bvalid <= 0; s_bresp <= 0;\\n      s_rvalid <= 0; s_rresp <= 0; s_rdata <= 0;\\n      psel <= 0; penable <= 0;\\n      paddr <= 0; pwdata <= 0; pstrb <= 0; pwrite <= 0;\\n    end else begin\\n      // Acceptance is independent of execution and response backpressure.\\n      if (aw_accept) begin\\n        aw_mem[aw_tail] <= s_awaddr;\\n        aw_tail <= ~aw_tail;\\n      end\\n      if (w_accept) begin\\n        w_data_mem[w_tail] <= s_wdata;\\n        w_strb_mem[w_tail] <= s_wstrb;\\n        w_tail <= ~w_tail;\\n      end\\n      if (ar_accept) begin\\n        ar_mem[ar_tail] <= s_araddr;\\n        ar_tail <= ~ar_tail;\\n      end\\n\\n      case (state)\\n        IDLE: begin\\n          psel <= 0;\\n          penable <= 0;\\n          // Only requests buffered before this edge participate in selection.\\n          if (choose_read || choose_write) begin\\n            prefer_read <= !choose_read;\\n            exec_write <= choose_write;\\n            exec_sel <= selected_sel;\\n            exec_addr <= selected_local;\\n            exec_wdata <= w_data_mem[w_head];\\n            exec_wstrb <= w_strb_mem[w_head];\\n            if (selected_sel == 0) begin\\n              // Unmapped heads use the same executor/response retirement path.\\n              state <= RESPONSE;\\n              if (choose_write) begin\\n                s_bresp <= 2'b11;\\n                s_bvalid <= 1'b1;\\n              end else begin\\n                s_rdata <= 0;\\n                s_rresp <= 2'b11;\\n                s_rvalid <= 1'b1;\\n              end\\n            end else begin\\n              state <= SETUP;\\n              psel <= selected_sel;\\n              penable <= 1'b0;\\n              paddr <= selected_local;\\n              pwrite <= choose_write;\\n              pwdata <= w_data_mem[w_head];\\n              pstrb <= choose_write ? w_strb_mem[w_head] : 4'b0000;\\n            end\\n          end\\n        end\\n        SETUP: begin\\n          state <= ACCESS;\\n          penable <= 1'b1;\\n        end\\n        ACCESS: begin\\n          if (apb_done) begin\\n            state <= RESPONSE;\\n            psel <= 0;\\n            penable <= 0;\\n            if (exec_write) begin\\n              s_bresp <= completed_error ? 2'b10 : 2'b00;\\n              s_bvalid <= 1'b1;\\n            end else begin\\n              s_rdata <= completed_data;\\n              s_rresp <= completed_error ? 2'b10 : 2'b00;\\n              s_rvalid <= 1'b1;\\n            end\\n          end\\n        end\\n        RESPONSE: begin\\n          if (exec_write) begin\\n            if (b_retire) begin\\n              s_bvalid <= 1'b0;\\n              aw_head <= ~aw_head;\\n              w_head <= ~w_head;\\n              state <= IDLE;\\n            end\\n          end else begin\\n            if (r_retire) begin\\n              s_rvalid <= 1'b0;\\n              ar_head <= ~ar_head;\\n              state <= IDLE;\\n            end\\n          end\\n        end\\n      endcase\\n\\n      // Credits are retired only by AXI response consumption. Simultaneous\\n      // enqueue/dequeue at a full queue leaves its count unchanged.\\n      case ({aw_accept, b_retire})\\n        2'b10: aw_count <= aw_count + 2'd1;\\n        2'b01: aw_count <= aw_count - 2'd1;\\n        default: ;\\n      endcase\\n      case ({w_accept, b_retire})\\n        2'b10: w_count <= w_count + 2'd1;\\n        2'b01: w_count <= w_count - 2'd1;\\n        default: ;\\n      endcase\\n      case ({ar_accept, r_retire})\\n        2'b10: ar_count <= ar_count + 2'd1;\\n        2'b01: ar_count <= ar_count - 2'd1;\\n        default: ;\\n      endcase\\n    end\\n  end\\n\\n  assign pprot = 3'b000;\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2920,
+          "total_tokens": 5216,
+          "completion_tokens": 2296,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 2920
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "e995a63997818c2db7edab6066c4baf8d27b36f22bd963fd35c0aaec98aba33c"
+      }
+    },
+    {
+      "request": "451c3395e27df7e2100929c5e46e963a08bf77e8682a4112655de86e69ca521d",
+      "started": 1797491091.723658,
+      "seconds": 4.000724792480469,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797491092,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_8f222d0d06c8485c92eae048",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5294,
+          "total_tokens": 5307,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 2816,
+            "text_tokens": 5294
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "5af93656776a5864cea0136a883c591fe581cb9c962063b4b079e3007aa355d4"
+      }
+    },
+    {
+      "request": "b45464d68a6b08df690290b732107161d0e6babca946831068d3b6aa82f0c732",
+      "started": 1797491476.7759109,
+      "seconds": 2.6975131034851074,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797491477,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_3f59192399e7461ebe965180",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5394,
+          "total_tokens": 5408,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 5120,
+            "text_tokens": 5394
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "cae1af81b40a73c73bbb023b7adae1253f3ce3c46a188a5ec70ab25bde698e7b"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# AXI4-Lite to APB4 with bounded request queues — x2p_composed_shifted_v2 revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There are three APB targets with address decoding and local address translation\ndefined below. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its mapped APB setup (or unmapped DECERR response) during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected mapped non-aborted request produces exactly one APB setup cycle with\n  exactly the selected PSEL bit high and PENABLE=0, then Access with PENABLE=1\n  until the selected PREADY bit is high.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- For mapped requests, only at APB completion sample selected PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n\n## Routed queue contract (normative additions)\n\nThree independent APB4 targets share PADDR/PWDATA/PWRITE/PSTRB/PPROT/PENABLE.\nPSEL is a 3-bit one-hot-or-zero vector. PREADY and PSLVERR are 3-bit input\nvectors; PRDATA is 96 bits, target i in [32*i +: 32]. Only the selected target\nmay complete the current transfer. Unselected input values have no meaning.\n\nAddress windows (byte addresses, inclusive):\n- target 0: 0x00010004..0x00020003.\n- target 1: 0x8004000c..0x8005000b.\n- target 2: 0x00050008..0x00060007.\nAPB PADDR is the AXI address minus the selected window base. The same local\naddress on different targets identifies different storage. All other addresses\nare unmapped. All accesses remain aligned 32-bit transactions with byte strobes.\n\nA mapped FIFO head follows the original registered selection/Setup/Access rules.\nDecode the scheduled buffered address, not live AXI pins. Retain target identity,\nlocal address and payload throughout Setup and all Access waits. Capture only\nthat target's response and retain it under AXI response backpressure.\n\nAn unmapped head occupies the same AW/W or AR capacity and participates in the\nsame round-robin selection as a mapped head. At its registered selection edge,\nproduce BVALID/BRESP=DECERR or RVALID/RRESP=DECERR/RDATA=0 immediately after the\nedge, with PSEL=0 and PENABLE=0. No APB operation occurs. Retain credits and the\nexecutor until the B/R response handshake, update arbitration preference on\nselection (including errors), and resume normal mapped work after retirement.\nReset cancels mapped and unmapped queued/executing/pending requests alike.\nAn unmapped request is not a bypass around older FIFO heads or arbitration.\n\nThese additions replace only the original single-target address/response mapping.\nOther queue, arbitration, response-retirement and reset rules remain normative.\nNo multiple APB executors, response decoupling, AXI IDs/bursts or arbitrary depths.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n\n  // Independent two-entry request queues. Counts include executing and pending responses.\n  logic [31:0] aw_mem [0:1];\n  logic [31:0] w_data_mem [0:1];\n  logic [3:0]  w_strb_mem [0:1];\n  logic [31:0] ar_mem [0:1];\n  logic [1:0] aw_count, w_count, ar_count;\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\n\n  wire aw_accept = s_awvalid && s_awready;\n  wire w_accept  = s_wvalid  && s_wready;\n  wire ar_accept = s_arvalid && s_arready;\n  wire b_retire  = s_bvalid  && s_bready;\n  wire r_retire  = s_rvalid  && s_rready;\n\n  assign s_awready = (aw_count != 2'd2);\n  assign s_wready  = (w_count  != 2'd2);\n  assign s_arready = (ar_count != 2'd2);\n\n  typedef enum logic [1:0] {IDLE, SETUP, ACCESS, RESPONSE} state_t;\n  state_t state;\n  logic prefer_read;\n  logic exec_write;\n  logic [2:0] exec_sel;\n  logic [31:0] exec_addr, exec_wdata;\n  logic [3:0] exec_wstrb;\n\n  wire write_eligible = (aw_count != 0) && (w_count != 0);\n  wire read_eligible  = (ar_count != 0);\n  wire choose_read = read_eligible && (!write_eligible || prefer_read);\n  wire choose_write = write_eligible && !choose_read;\n\n  wire [31:0] selected_addr = choose_write ? aw_mem[aw_head] : ar_mem[ar_head];\n  wire mapped0 = (selected_addr >= 32'h00010004) && (selected_addr <= 32'h00020003);\n  wire mapped1 = (selected_addr >= 32'h8004000c) && (selected_addr <= 32'h8005000b);\n  wire mapped2 = (selected_addr >= 32'h00050008) && (selected_addr <= 32'h00060007);\n  wire [2:0] selected_sel = mapped0 ? 3'b001 : mapped1 ? 3'b010 : mapped2 ? 3'b100 : 3'b000;\n  wire [31:0] selected_local = mapped0 ? selected_addr - 32'h00010004 :\n                               mapped1 ? selected_addr - 32'h8004000c :\n                                         selected_addr - 32'h00050008;\n\n  wire apb_done = (state == ACCESS) &&\n                  (((exec_sel == 3'b001) && pready[0]) ||\n                   ((exec_sel == 3'b010) && pready[1]) ||\n                   ((exec_sel == 3'b100) && pready[2]));\n  wire [31:0] completed_data = (exec_sel == 3'b001) ? prdata[31:0] :\n                                (exec_sel == 3'b010) ? prdata[63:32] : prdata[95:64];\n  wire completed_error = (exec_sel == 3'b001) ? pslverr[0] :\n                         (exec_sel == 3'b010) ? pslverr[1] : pslverr[2];\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      aw_count <= 0; w_count <= 0; ar_count <= 0;\n      aw_head <= 0; aw_tail <= 0;\n      w_head <= 0; w_tail <= 0;\n      ar_head <= 0; ar_tail <= 0;\n      state <= IDLE;\n      prefer_read <= 1'b1;\n      exec_write <= 0;\n      exec_sel <= 0;\n      exec_addr <= 0;\n      exec_wdata <= 0;\n      exec_wstrb <= 0;\n      s_bvalid <= 0; s_bresp <= 0;\n      s_rvalid <= 0; s_rresp <= 0; s_rdata <= 0;\n      psel <= 0; penable <= 0;\n      paddr <= 0; pwdata <= 0; pstrb <= 0; pwrite <= 0;\n    end else begin\n      // Acceptance is independent of execution and response backpressure.\n      if (aw_accept) begin\n        aw_mem[aw_tail] <= s_awaddr;\n        aw_tail <= ~aw_tail;\n      end\n      if (w_accept) begin\n        w_data_mem[w_tail] <= s_wdata;\n        w_strb_mem[w_tail] <= s_wstrb;\n        w_tail <= ~w_tail;\n      end\n      if (ar_accept) begin\n        ar_mem[ar_tail] <= s_araddr;\n        ar_tail <= ~ar_tail;\n      end\n\n      case (state)\n        IDLE: begin\n          psel <= 0;\n          penable <= 0;\n          // Only requests buffered before this edge participate in selection.\n          if (choose_read || choose_write) begin\n            prefer_read <= !choose_read;\n            exec_write <= choose_write;\n            exec_sel <= selected_sel;\n            exec_addr <= selected_local;\n            exec_wdata <= w_data_mem[w_head];\n            exec_wstrb <= w_strb_mem[w_head];\n            if (selected_sel == 0) begin\n              // Unmapped heads use the same executor/response retirement path.\n              state <= RESPONSE;\n              if (choose_write) begin\n                s_bresp <= 2'b11;\n                s_bvalid <= 1'b1;\n              end else begin\n                s_rdata <= 0;\n                s_rresp <= 2'b11;\n                s_rvalid <= 1'b1;\n              end\n            end else begin\n              state <= SETUP;\n              psel <= selected_sel;\n              penable <= 1'b0;\n              paddr <= selected_local;\n              pwrite <= choose_write;\n              pwdata <= w_data_mem[w_head];\n              pstrb <= choose_write ? w_strb_mem[w_head] : 4'b0000;\n            end\n          end\n        end\n        SETUP: begin\n          state <= ACCESS;\n          penable <= 1'b1;\n        end\n        ACCESS: begin\n          if (apb_done) begin\n            state <= RESPONSE;\n            psel <= 0;\n            penable <= 0;\n            if (exec_write) begin\n              s_bresp <= completed_error ? 2'b10 : 2'b00;\n              s_bvalid <= 1'b1;\n            end else begin\n              s_rdata <= completed_data;\n              s_rresp <= completed_error ? 2'b10 : 2'b00;\n              s_rvalid <= 1'b1;\n            end\n          end\n        end\n        RESPONSE: begin\n          if (exec_write) begin\n            if (b_retire) begin\n              s_bvalid <= 1'b0;\n              aw_head <= ~aw_head;\n              w_head <= ~w_head;\n              state <= IDLE;\n            end\n          end else begin\n            if (r_retire) begin\n              s_rvalid <= 1'b0;\n              ar_head <= ~ar_head;\n              state <= IDLE;\n            end\n          end\n        end\n      endcase\n\n      // Credits are retired only by AXI response consumption. Simultaneous\n      // enqueue/dequeue at a full queue leaves its count unchanged.\n      case ({aw_accept, b_retire})\n        2'b10: aw_count <= aw_count + 2'd1;\n        2'b01: aw_count <= aw_count - 2'd1;\n        default: ;\n      endcase\n      case ({w_accept, b_retire})\n        2'b10: w_count <= w_count + 2'd1;\n        2'b01: w_count <= w_count - 2'd1;\n        default: ;\n      endcase\n      case ({ar_accept, r_retire})\n        2'b10: ar_count <= ar_count + 2'd1;\n        2'b01: ar_count <= ar_count - 2'd1;\n        default: ;\n      endcase\n    end\n  end\n\n  assign pprot = 3'b000;\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "checked": 460,
+      "compile_exit": 0
+    }
+  },
+  "terminal": {
+    "source_sha256": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "evaluation_role": "terminal",
+    "checked": 756,
+    "compile_exit": 0
+  },
+  "audit": {
+    "requests": 4,
+    "actions": 5,
+    "submitted": true,
+    "tests": 1,
+    "reported_tokens": 16546,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "de4feed5e3a451bd1cf187cb27687285aa9e0894c61092fd222cde04748eeb4e",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 1244.743624499999,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n\n  // Independent two-entry request queues. Counts include executing and pending responses.\n  logic [31:0] aw_mem [0:1];\n  logic [31:0] w_data_mem [0:1];\n  logic [3:0]  w_strb_mem [0:1];\n  logic [31:0] ar_mem [0:1];\n  logic [1:0] aw_count, w_count, ar_count;\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\n\n  wire aw_accept = s_awvalid && s_awready;\n  wire w_accept  = s_wvalid  && s_wready;\n  wire ar_accept = s_arvalid && s_arready;\n  wire b_retire  = s_bvalid  && s_bready;\n  wire r_retire  = s_rvalid  && s_rready;\n\n  assign s_awready = (aw_count != 2'd2);\n  assign s_wready  = (w_count  != 2'd2);\n  assign s_arready = (ar_count != 2'd2);\n\n  typedef enum logic [1:0] {IDLE, SETUP, ACCESS, RESPONSE} state_t;\n  state_t state;\n  logic prefer_read;\n  logic exec_write;\n  logic [2:0] exec_sel;\n  logic [31:0] exec_addr, exec_wdata;\n  logic [3:0] exec_wstrb;\n\n  wire write_eligible = (aw_count != 0) && (w_count != 0);\n  wire read_eligible  = (ar_count != 0);\n  wire choose_read = read_eligible && (!write_eligible || prefer_read);\n  wire choose_write = write_eligible && !choose_read;\n\n  wire [31:0] selected_addr = choose_write ? aw_mem[aw_head] : ar_mem[ar_head];\n  wire mapped0 = (selected_addr >= 32'h00010004) && (selected_addr <= 32'h00020003);\n  wire mapped1 = (selected_addr >= 32'h8004000c) && (selected_addr <= 32'h8005000b);\n  wire mapped2 = (selected_addr >= 32'h00050008) && (selected_addr <= 32'h00060007);\n  wire [2:0] selected_sel = mapped0 ? 3'b001 : mapped1 ? 3'b010 : mapped2 ? 3'b100 : 3'b000;\n  wire [31:0] selected_local = mapped0 ? selected_addr - 32'h00010004 :\n                               mapped1 ? selected_addr - 32'h8004000c :\n                                         selected_addr - 32'h00050008;\n\n  wire apb_done = (state == ACCESS) &&\n                  (((exec_sel == 3'b001) && pready[0]) ||\n                   ((exec_sel == 3'b010) && pready[1]) ||\n                   ((exec_sel == 3'b100) && pready[2]));\n  wire [31:0] completed_data = (exec_sel == 3'b001) ? prdata[31:0] :\n                                (exec_sel == 3'b010) ? prdata[63:32] : prdata[95:64];\n  wire completed_error = (exec_sel == 3'b001) ? pslverr[0] :\n                         (exec_sel == 3'b010) ? pslverr[1] : pslverr[2];\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      aw_count <= 0; w_count <= 0; ar_count <= 0;\n      aw_head <= 0; aw_tail <= 0;\n      w_head <= 0; w_tail <= 0;\n      ar_head <= 0; ar_tail <= 0;\n      state <= IDLE;\n      prefer_read <= 1'b1;\n      exec_write <= 0;\n      exec_sel <= 0;\n      exec_addr <= 0;\n      exec_wdata <= 0;\n      exec_wstrb <= 0;\n      s_bvalid <= 0; s_bresp <= 0;\n      s_rvalid <= 0; s_rresp <= 0; s_rdata <= 0;\n      psel <= 0; penable <= 0;\n      paddr <= 0; pwdata <= 0; pstrb <= 0; pwrite <= 0;\n    end else begin\n      // Acceptance is independent of execution and response backpressure.\n      if (aw_accept) begin\n        aw_mem[aw_tail] <= s_awaddr;\n        aw_tail <= ~aw_tail;\n      end\n      if (w_accept) begin\n        w_data_mem[w_tail] <= s_wdata;\n        w_strb_mem[w_tail] <= s_wstrb;\n        w_tail <= ~w_tail;\n      end\n      if (ar_accept) begin\n        ar_mem[ar_tail] <= s_araddr;\n        ar_tail <= ~ar_tail;\n      end\n\n      case (state)\n        IDLE: begin\n          psel <= 0;\n          penable <= 0;\n          // Only requests buffered before this edge participate in selection.\n          if (choose_read || choose_write) begin\n            prefer_read <= !choose_read;\n            exec_write <= choose_write;\n            exec_sel <= selected_sel;\n            exec_addr <= selected_local;\n            exec_wdata <= w_data_mem[w_head];\n            exec_wstrb <= w_strb_mem[w_head];\n            if (selected_sel == 0) begin\n              // Unmapped heads use the same executor/response retirement path.\n              state <= RESPONSE;\n              if (choose_write) begin\n                s_bresp <= 2'b11;\n                s_bvalid <= 1'b1;\n              end else begin\n                s_rdata <= 0;\n                s_rresp <= 2'b11;\n                s_rvalid <= 1'b1;\n              end\n            end else begin\n              state <= SETUP;\n              psel <= selected_sel;\n              penable <= 1'b0;\n              paddr <= selected_local;\n              pwrite <= choose_write;\n              pwdata <= w_data_mem[w_head];\n              pstrb <= choose_write ? w_strb_mem[w_head] : 4'b0000;\n            end\n          end\n        end\n        SETUP: begin\n          state <= ACCESS;\n          penable <= 1'b1;\n        end\n        ACCESS: begin\n          if (apb_done) begin\n            state <= RESPONSE;\n            psel <= 0;\n            penable <= 0;\n            if (exec_write) begin\n              s_bresp <= completed_error ? 2'b10 : 2'b00;\n              s_bvalid <= 1'b1;\n            end else begin\n              s_rdata <= completed_data;\n              s_rresp <= completed_error ? 2'b10 : 2'b00;\n              s_rvalid <= 1'b1;\n            end\n          end\n        end\n        RESPONSE: begin\n          if (exec_write) begin\n            if (b_retire) begin\n              s_bvalid <= 1'b0;\n              aw_head <= ~aw_head;\n              w_head <= ~w_head;\n              state <= IDLE;\n            end\n          end else begin\n            if (r_retire) begin\n              s_rvalid <= 1'b0;\n              ar_head <= ~ar_head;\n              state <= IDLE;\n            end\n          end\n        end\n      endcase\n\n      // Credits are retired only by AXI response consumption. Simultaneous\n      // enqueue/dequeue at a full queue leaves its count unchanged.\n      case ({aw_accept, b_retire})\n        2'b10: aw_count <= aw_count + 2'd1;\n        2'b01: aw_count <= aw_count - 2'd1;\n        default: ;\n      endcase\n      case ({w_accept, b_retire})\n        2'b10: w_count <= w_count + 2'd1;\n        2'b01: w_count <= w_count - 2'd1;\n        default: ;\n      endcase\n      case ({ar_accept, r_retire})\n        2'b10: ar_count <= ar_count + 2'd1;\n        2'b01: ar_count <= ar_count - 2'd1;\n        default: ;\n      endcase\n    end\n  end\n\n  assign pprot = 3'b000;\nendmodule\n"
+}

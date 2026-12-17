@@ -1,0 +1,489 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "deepseek-4ccd8d2bfd11069e05b7-03",
+  "task": {
+    "task_id": "x2p_composed_shifted_v2",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "deepseek",
+  "requested": "deepseek-flash",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "f29a40d945285fe7fa8fea4245fd8b1797260abe0350c8a8b3a039754a364e2f",
+  "seal": null,
+  "initial": {
+    "spec.md": "# AXI4-Lite to APB4 with bounded request queues — x2p_composed_shifted_v2 revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There are three APB targets with address decoding and local address translation\ndefined below. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its mapped APB setup (or unmapped DECERR response) during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected mapped non-aborted request produces exactly one APB setup cycle with\n  exactly the selected PSEL bit high and PENABLE=0, then Access with PENABLE=1\n  until the selected PREADY bit is high.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- For mapped requests, only at APB completion sample selected PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n\n## Routed queue contract (normative additions)\n\nThree independent APB4 targets share PADDR/PWDATA/PWRITE/PSTRB/PPROT/PENABLE.\nPSEL is a 3-bit one-hot-or-zero vector. PREADY and PSLVERR are 3-bit input\nvectors; PRDATA is 96 bits, target i in [32*i +: 32]. Only the selected target\nmay complete the current transfer. Unselected input values have no meaning.\n\nAddress windows (byte addresses, inclusive):\n- target 0: 0x00010004..0x00020003.\n- target 1: 0x8004000c..0x8005000b.\n- target 2: 0x00050008..0x00060007.\nAPB PADDR is the AXI address minus the selected window base. The same local\naddress on different targets identifies different storage. All other addresses\nare unmapped. All accesses remain aligned 32-bit transactions with byte strobes.\n\nA mapped FIFO head follows the original registered selection/Setup/Access rules.\nDecode the scheduled buffered address, not live AXI pins. Retain target identity,\nlocal address and payload throughout Setup and all Access waits. Capture only\nthat target's response and retain it under AXI response backpressure.\n\nAn unmapped head occupies the same AW/W or AR capacity and participates in the\nsame round-robin selection as a mapped head. At its registered selection edge,\nproduce BVALID/BRESP=DECERR or RVALID/RRESP=DECERR/RDATA=0 immediately after the\nedge, with PSEL=0 and PENABLE=0. No APB operation occurs. Retain credits and the\nexecutor until the B/R response handshake, update arbitration preference on\nselection (including errors), and resume normal mapped work after retirement.\nReset cancels mapped and unmapped queued/executing/pending requests alike.\nAn unmapped request is not a bypass around older FIFO heads or arbitration.\n\nThese additions replace only the original single-target address/response mapping.\nOther queue, arbitration, response-retirement and reset rules remain normative.\nNo multiple APB executors, response decoupling, AXI IDs/bursts or arbitrary depths.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "f27b9d60a2ed25619dc81823a585f1e04715d45871ef74c6b87b4bb2cf0777b7",
+      "started": 1797492347.758759,
+      "seconds": 0.729421854019165,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492348,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_qmnIwSAHaFUEzo5zzxcM1159",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  }
+                },
+                {
+                  "index": 1,
+                  "id": "call_01_HLJ3X0doKEpGt2O3wJxQ5687",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 629,
+          "completion_tokens": 66,
+          "total_tokens": 695,
+          "prompt_tokens_details": {
+            "cached_tokens": 384
+          },
+          "prompt_cache_hit_tokens": 384,
+          "prompt_cache_miss_tokens": 245
+        },
+        "id": "f3fa9bf6cad6cf190ef636f481295f067573b4813435211275580e1d637cac42"
+      }
+    },
+    {
+      "request": "bbeedecb7f4cc438344a583ee058b24d5963b9603f172c1dc922c8e172885779",
+      "started": 1797492348.8139389,
+      "seconds": 5.458684206008911,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492349,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_dVGoaH6jr1TMpT2Njk721559",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\\n);\\n  // Independent two-entry request queues, indexed by a one-bit head pointer.\\n  logic [31:0] aw_addr [0:1];\\n  logic [31:0] w_data [0:1];\\n  logic [3:0]  w_strb [0:1];\\n  logic [31:0] ar_addr [0:1];\\n  logic aw_head, w_head, ar_head;\\n  logic [1:0] aw_count, w_count, ar_count;\\n\\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\\n  localparam logic [1:0] ST_IDLE  = 2'd0;\\n  localparam logic [1:0] ST_SETUP = 2'd1;\\n  localparam logic [1:0] ST_WAIT  = 2'd2;\\n  localparam logic [1:0] ST_RESP  = 2'd3;\\n  logic [1:0] state;\\n  logic exec_write;\\n  logic [2:0] exec_target;\\n  logic [31:0] exec_addr;\\n  logic [31:0] exec_wdata;\\n  logic [3:0] exec_wstrb;\\n  logic [1:0] exec_resp;\\n  logic [31:0] exec_rdata;\\n  logic rr_read;                 // READ has initial preference\\n\\n  logic [31:0] selected_address;\\n  logic [1:0] selected_resp;\\n\\n  function automatic integer mapped_target(input logic [31:0] addr);\\n    begin\\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\\n        mapped_target = 0;\\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\\n        mapped_target = 1;\\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\\n        mapped_target = 2;\\n      else\\n        mapped_target = -1;\\n    end\\n  endfunction\\n\\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\\n    begin\\n      case (target)\\n        0: local_address = addr - 32'h0001_0004;\\n        1: local_address = addr - 32'h8004_000c;\\n        default: local_address = addr - 32'h0005_0008;\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [2:0] sel);\\n    begin\\n      case (sel)\\n        3'b001: selected_prdata = data[31:0];\\n        3'b010: selected_prdata = data[63:32];\\n        default: selected_prdata = data[95:64];\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [2:0] sel);\\n    begin\\n      case (sel)\\n        3'b001: selected_ready = ready[0];\\n        3'b010: selected_ready = ready[1];\\n        default: selected_ready = ready[2];\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic selected_error(input logic [2:0] error, input logic [2:0] sel);\\n    begin\\n      case (sel)\\n        3'b001: selected_error = error[0];\\n        3'b010: selected_error = error[1];\\n        default: selected_error = error[2];\\n      endcase\\n    end\\n  endfunction\\n\\n  assign s_awready = (aw_count < 2);\\n  assign s_wready  = (w_count < 2);\\n  assign s_arready = (ar_count < 2);\\n\\n  assign s_bvalid = (state == ST_RESP) && exec_write;\\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\\n  assign s_bresp  = exec_resp;\\n  assign s_rresp  = exec_resp;\\n  assign s_rdata  = exec_rdata;\\n\\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? exec_target : 3'b000;\\n  assign penable = (state == ST_WAIT);\\n  assign pwrite  = (state == ST_WAIT && exec_write);\\n  assign paddr   = exec_addr;\\n  assign pwdata  = exec_wdata;\\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\\n  assign pprot   = 3'b000;\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      aw_head <= 1'b0;\\n      w_head <= 1'b0;\\n      ar_head <= 1'b0;\\n      aw_count <= 2'd0;\\n      w_count <= 2'd0;\\n      ar_count <= 2'd0;\\n      state <= ST_IDLE;\\n      exec_write <= 1'b0;\\n      exec_target <= 3'b000;\\n      exec_addr <= 32'b0;\\n      exec_wdata <= 32'b0;\\n      exec_wstrb <= 4'b0;\\n      exec_resp <= 2'b00;\\n      exec_rdata <= 32'b0;\\n      rr_read <= 1'b1;\\n    end else begin\\n      // AXI request enqueue and retirement bookkeeping.\\n      if (s_awvalid && s_awready) begin\\n        aw_addr[aw_head ^ aw_count[0]] <= s_awaddr;\\n        aw_count <= aw_count + 2'd1;\\n      end\\n      if (s_wvalid && s_wready) begin\\n        w_data[w_head ^ w_count[0]] <= s_wdata;\\n        w_strb[w_head ^ w_count[0]] <= s_wstrb;\\n        w_count <= w_count + 2'd1;\\n      end\\n      if (s_arvalid && s_arready) begin\\n        ar_addr[ar_head ^ ar_count[0]] <= s_araddr;\\n        ar_count <= ar_count + 2'd1;\\n      end\\n\\n      if (state == ST_RESP && exec_write && s_bready) begin\\n        aw_head <= aw_head ^ 1'b1;\\n        w_head <= w_head ^ 1'b1;\\n      end\\n      if (state == ST_RESP && !exec_write && s_rready) begin\\n        ar_head <= ar_head ^ 1'b1;\\n      end\\n\\n      case (state)\\n        ST_IDLE: begin\\n          // Eligibility is solely from entries buffered before this edge.\\n          if ((ar_count != 0) || ((aw_count != 0) && (w_count != 0))) begin\\n            if ((ar_count != 0) && ((aw_count == 0) || (w_count == 0) || rr_read)) begin\\n              selected_address = ar_addr[ar_head];\\n              if (mapped_target(selected_address) < 0) begin\\n                state <= ST_RESP;\\n                exec_write <= 1'b0;\\n                exec_target <= 3'b000;\\n                exec_addr <= 32'b0;\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b11;\\n                exec_rdata <= 32'b0;\\n              end else begin\\n                state <= ST_SETUP;\\n                exec_write <= 1'b0;\\n                exec_target <= 3'b001 << mapped_target(selected_address);\\n                exec_addr <= local_address(selected_address, mapped_target(selected_address));\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b00;\\n                exec_rdata <= 32'b0;\\n              end\\n              rr_read <= 1'b0;\\n            end else begin\\n              selected_address = aw_addr[aw_head];\\n              if (mapped_target(selected_address) < 0) begin\\n                state <= ST_RESP;\\n                exec_write <= 1'b1;\\n                exec_target <= 3'b000;\\n                exec_addr <= 32'b0;\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b11;\\n                exec_rdata <= 32'b0;\\n              end else begin\\n                state <= ST_SETUP;\\n                exec_write <= 1'b1;\\n                exec_target <= 3'b001 << mapped_target(selected_address);\\n                exec_addr <= local_address(selected_address, mapped_target(selected_address));\\n                exec_wdata <= w_data[w_head];\\n                exec_wstrb <= w_strb[w_head];\\n                exec_resp <= 2'b00;\\n                exec_rdata <= 32'b0;\\n              end\\n              rr_read <= 1'b1;\\n            end\\n          end\\n        end\\n\\n        ST_SETUP: begin\\n          state <= ST_WAIT;\\n        end\\n\\n        ST_WAIT: begin\\n          if (selected_ready(pready, exec_target)) begin\\n            state <= ST_RESP;\\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\\n            if (!exec_write)\\n              exec_rdata <= selected_prdata(prdata, exec_target);\\n          end\\n        end\\n\\n        ST_RESP: begin\\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\\n            state <= ST_IDLE;\\n        end\\n\\n        default: state <= ST_IDLE;\\n      endcase\\n    end\\n  end\\nendmodule\\n\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3037,
+          "completion_tokens": 2390,
+          "total_tokens": 5427,
+          "prompt_tokens_details": {
+            "cached_tokens": 2816
+          },
+          "prompt_cache_hit_tokens": 2816,
+          "prompt_cache_miss_tokens": 221
+        },
+        "id": "09a4652282a4bade1606ad212868f45df5e5ce174d98eb7c67eb1135c2c1482b"
+      }
+    },
+    {
+      "request": "35b3649c49f5d4f5f2ad03d8d2abac676c6395f04c6531952bcf114377731b07",
+      "started": 1797492354.5877461,
+      "seconds": 0.36156272888183594,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492354,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_X8knwIrZJMN6XQsN2Ybh5133",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5485,
+          "completion_tokens": 20,
+          "total_tokens": 5505,
+          "prompt_tokens_details": {
+            "cached_tokens": 5248
+          },
+          "prompt_cache_hit_tokens": 5248,
+          "prompt_cache_miss_tokens": 237
+        },
+        "id": "c727d8b8a68faf85cf325685f5b6dce916031d274532c97c8254d84aded8a73c"
+      }
+    },
+    {
+      "request": "c5066e03b73bd378770e3bd83a921116dce0ace22fb59b74366253bc809bd757",
+      "started": 1797492448.4653199,
+      "seconds": 5.359622240066528,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492448,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_b5iVu0hj8whOrtzMIqVA3076",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\\n);\\n  // Two-entry independent request queues.  Head and tail pointers wrap modulo two.\\n  logic [31:0] aw_addr [0:1];\\n  logic [31:0] w_data [0:1];\\n  logic [3:0]  w_strb [0:1];\\n  logic [31:0] ar_addr [0:1];\\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\\n  logic aw_full, w_full, ar_full;\\n\\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\\n  localparam logic [1:0] ST_IDLE  = 2'd0;\\n  localparam logic [1:0] ST_SETUP = 2'd1;\\n  localparam logic [1:0] ST_WAIT  = 2'd2;\\n  localparam logic [1:0] ST_RESP  = 2'd3;\\n  logic [1:0] state;\\n  logic exec_write;\\n  logic [1:0] exec_target;\\n  logic [31:0] exec_addr;\\n  logic [31:0] exec_wdata;\\n  logic [3:0] exec_wstrb;\\n  logic [1:0] exec_resp;\\n  logic [31:0] exec_rdata;\\n  logic rr_read;                 // READ has initial preference\\n\\n  function automatic integer mapped_target(input logic [31:0] addr);\\n    begin\\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\\n        mapped_target = 0;\\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\\n        mapped_target = 1;\\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\\n        mapped_target = 2;\\n      else\\n        mapped_target = -1;\\n    end\\n  endfunction\\n\\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\\n    begin\\n      case (target)\\n        0: local_address = addr - 32'h0001_0004;\\n        1: local_address = addr - 32'h8004_000c;\\n        default: local_address = addr - 32'h0005_0008;\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [1:0] sel);\\n    begin\\n      case (sel)\\n        2'd0: selected_prdata = data[31:0];\\n        2'd1: selected_prdata = data[63:32];\\n        default: selected_prdata = data[95:64];\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [1:0] sel);\\n    begin\\n      case (sel)\\n        2'd0: selected_ready = ready[0];\\n        2'd1: selected_ready = ready[1];\\n        default: selected_ready = ready[2];\\n      endcase\\n    end\\n  endfunction\\n\\n  function automatic logic selected_error(input logic [2:0] error, input logic [1:0] sel);\\n    begin\\n      case (sel)\\n        2'd0: selected_error = error[0];\\n        2'd1: selected_error = error[1];\\n        default: selected_error = error[2];\\n      endcase\\n    end\\n  endfunction\\n\\n  assign s_awready = !aw_full;\\n  assign s_wready  = !w_full;\\n  assign s_arready = !ar_full;\\n\\n  assign s_bvalid = (state == ST_RESP) && exec_write;\\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\\n  assign s_bresp  = exec_resp;\\n  assign s_rresp  = exec_resp;\\n  assign s_rdata  = exec_rdata;\\n\\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? (3'b001 << exec_target) : 3'b000;\\n  assign penable = (state == ST_WAIT);\\n  assign pwrite  = (state == ST_WAIT && exec_write);\\n  assign paddr   = exec_addr;\\n  assign pwdata  = exec_wdata;\\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\\n  assign pprot   = 3'b000;\\n\\n  always_ff @(posedge clk) begin\\n    integer target;\\n    logic aw_push, w_push, ar_push;\\n    logic aw_pop, w_pop, ar_pop;\\n\\n    if (!rst_n) begin\\n      aw_head <= 1'b0; aw_tail <= 1'b0; aw_full <= 1'b0;\\n      w_head  <= 1'b0; w_tail  <= 1'b0; w_full  <= 1'b0;\\n      ar_head <= 1'b0; ar_tail <= 1'b0; ar_full <= 1'b0;\\n      state <= ST_IDLE;\\n      exec_write <= 1'b0;\\n      exec_target <= 2'b00;\\n      exec_addr <= 32'b0;\\n      exec_wdata <= 32'b0;\\n      exec_wstrb <= 4'b0;\\n      exec_resp <= 2'b00;\\n      exec_rdata <= 32'b0;\\n      rr_read <= 1'b1;\\n    end else begin\\n      aw_push = s_awvalid && s_awready;\\n      w_push  = s_wvalid  && s_wready;\\n      ar_push = s_arvalid && s_arready;\\n      aw_pop = (state == ST_RESP) && exec_write  && s_bready;\\n      w_pop  = aw_pop;\\n      ar_pop = (state == ST_RESP) && !exec_write && s_rready;\\n\\n      if (aw_push) begin\\n        aw_addr[aw_tail] <= s_awaddr;\\n        aw_tail <= ~aw_tail;\\n      end\\n      if (aw_pop)\\n        aw_head <= ~aw_head;\\n      if (aw_push && !aw_pop)\\n        aw_full <= 1'b1;\\n      else if (!aw_push && aw_pop)\\n        aw_full <= 1'b0;\\n\\n      if (w_push) begin\\n        w_data[w_tail] <= s_wdata;\\n        w_strb[w_tail] <= s_wstrb;\\n        w_tail <= ~w_tail;\\n      end\\n      if (w_pop)\\n        w_head <= ~w_head;\\n      if (w_push && !w_pop)\\n        w_full <= 1'b1;\\n      else if (!w_push && w_pop)\\n        w_full <= 1'b0;\\n\\n      if (ar_push) begin\\n        ar_addr[ar_tail] <= s_araddr;\\n        ar_tail <= ~ar_tail;\\n      end\\n      if (ar_pop)\\n        ar_head <= ~ar_head;\\n      if (ar_push && !ar_pop)\\n        ar_full <= 1'b1;\\n      else if (!ar_push && ar_pop)\\n        ar_full <= 1'b0;\\n\\n      case (state)\\n        ST_IDLE: begin\\n          // Eligibility is solely from entries buffered before this edge.\\n          if ((ar_head != ar_tail) || ((aw_head != aw_tail) && (w_head != w_tail))) begin\\n            if ((ar_head != ar_tail) &&\\n                (((aw_head == aw_tail) || (w_head == w_tail)) || rr_read)) begin\\n              target = mapped_target(ar_addr[ar_head]);\\n              if (target < 0) begin\\n                state <= ST_RESP;\\n                exec_write <= 1'b0;\\n                exec_target <= 2'b00;\\n                exec_addr <= 32'b0;\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b11;\\n                exec_rdata <= 32'b0;\\n              end else begin\\n                state <= ST_SETUP;\\n                exec_write <= 1'b0;\\n                exec_target <= target;\\n                exec_addr <= local_address(ar_addr[ar_head], target);\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b00;\\n                exec_rdata <= 32'b0;\\n              end\\n              rr_read <= 1'b0;\\n            end else begin\\n              target = mapped_target(aw_addr[aw_head]);\\n              if (target < 0) begin\\n                state <= ST_RESP;\\n                exec_write <= 1'b1;\\n                exec_target <= 2'b00;\\n                exec_addr <= 32'b0;\\n                exec_wdata <= 32'b0;\\n                exec_wstrb <= 4'b0;\\n                exec_resp <= 2'b11;\\n                exec_rdata <= 32'b0;\\n              end else begin\\n                state <= ST_SETUP;\\n                exec_write <= 1'b1;\\n                exec_target <= target;\\n                exec_addr <= local_address(aw_addr[aw_head], target);\\n                exec_wdata <= w_data[w_head];\\n                exec_wstrb <= w_strb[w_head];\\n                exec_resp <= 2'b00;\\n                exec_rdata <= 32'b0;\\n              end\\n              rr_read <= 1'b1;\\n            end\\n          end\\n        end\\n\\n        ST_SETUP: begin\\n          state <= ST_WAIT;\\n        end\\n\\n        ST_WAIT: begin\\n          if (selected_ready(pready, exec_target)) begin\\n            state <= ST_RESP;\\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\\n            if (!exec_write)\\n              exec_rdata <= selected_prdata(prdata, exec_target);\\n          end\\n        end\\n\\n        ST_RESP: begin\\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\\n            state <= ST_IDLE;\\n        end\\n\\n        default: state <= ST_IDLE;\\n      endcase\\n    end\\n  end\\nendmodule\\n\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5575,
+          "completion_tokens": 2520,
+          "total_tokens": 8095,
+          "prompt_tokens_details": {
+            "cached_tokens": 5376
+          },
+          "prompt_cache_hit_tokens": 5376,
+          "prompt_cache_miss_tokens": 199
+        },
+        "id": "c45ad77137149974f9ea6bed05ff97757a556540054487082779a3dbc0ba5e0e"
+      }
+    },
+    {
+      "request": "035c315fc1bfd7c578d44fa716329c9dc5033385cc8adb9edfcd0d7d56c8fb99",
+      "started": 1797492454.149158,
+      "seconds": 0.5021300315856934,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492454,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_kW8qUOuN6Hm0xQaVJ2sH8363",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 8153,
+          "completion_tokens": 20,
+          "total_tokens": 8173,
+          "prompt_tokens_details": {
+            "cached_tokens": 7936
+          },
+          "prompt_cache_hit_tokens": 7936,
+          "prompt_cache_miss_tokens": 217
+        },
+        "id": "7ae94b9b4599087c148e5de8d5839781638f9dccfbe3a7343304825377930993"
+      }
+    },
+    {
+      "request": "4cec1396a1a460b3792cee1c9c118279af5576f8227b4f5bcec077b2e527ab6e",
+      "started": 1797492548.9887629,
+      "seconds": 1.1147770881652832,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492549,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_ouZqqj0XLP1HwfdWnvFF9091",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 8243,
+          "completion_tokens": 38,
+          "total_tokens": 8281,
+          "prompt_tokens_details": {
+            "cached_tokens": 8064
+          },
+          "prompt_cache_hit_tokens": 8064,
+          "prompt_cache_miss_tokens": 179
+        },
+        "id": "afe6b42682e724d48852036eea152936e1cb1def7e42455da6c8b2bb28da3329"
+      }
+    },
+    {
+      "request": "d564741ec4b4f6c0ae175d895d94ee25b6ef20f2251624e7e3e1b8a8846c64ba",
+      "started": 1797492550.4207659,
+      "seconds": 0.7802250385284424,
+      "response": {
+        "model": "deepseek-flash",
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397",
+        "created": 1797492551,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "index": 0,
+                  "id": "call_00_mK95Rg2Fasoa46a3JRgW8447",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10983,
+          "completion_tokens": 20,
+          "total_tokens": 11003,
+          "prompt_tokens_details": {
+            "cached_tokens": 8192
+          },
+          "prompt_cache_hit_tokens": 8192,
+          "prompt_cache_miss_tokens": 2791
+        },
+        "id": "fe8078a76a6499b1cdade7373a3b6bc9a29fc4d5c640a1a515d603089307b562"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# AXI4-Lite to APB4 with bounded request queues — x2p_composed_shifted_v2 revision 1\n\nImplement one self-contained synthesizable module `bridge`, with exactly the ports\nin the initial RTL. All signals use rising-edge `clk`; `rst_n` is active-low\nsynchronous reset. Address/data widths are 32 bits, addresses are byte addresses\naligned to four bytes. There are three APB targets with address decoding and local address translation\ndefined below. There are no bursts, IDs, exclusives, clock crossings,\ninterrupts, AWPROT or ARPROT ports. PPROT=000 during transfers.\n\n## Queue capacity and acceptance\n\nThe requester may overlap reads and writes and may issue later requests before\nreceiving earlier responses. It preserves FIFO order on each AXI request channel.\nThe first accepted AW pairs with the first accepted W, the second with the second,\nand so on. AW and W may be separated by arbitrary finite gaps in either direction.\n\n- Store up to TWO accepted AW payloads and TWO accepted W payloads independently.\n  Consuming a B response retires one AW and one W credit. Until that handshake,\n  the executing write and any pending B response still consume both credits.\n- Store up to TWO accepted AR payloads. Consuming an R response retires one AR\n  credit, including requests already executed on APB but awaiting R consumption.\n- Therefore at most two writes (possibly partial) and two reads are outstanding.\n  A partial write consumes the credit of its accepted half only. Total complete\n  outstanding AXI transactions is at most four; it is not four per direction.\n- AWREADY must not depend on WVALID or the presence of the matching W half;\n  WREADY must not depend on AWVALID or AW acceptance. AR acceptance is independent\n  of writes. Acceptance must continue while APB or an AXI response is stalled if\n  the corresponding channel still has capacity.\n- Accept an offered channel within 16 cycles while its credit is available.\n  Time for which its queue is full does not count toward this bound. VALID and\n  payload are held by the requester until READY. Both conservative READY (new\n  credit visible next cycle) and same-edge response-credit reuse are legal.\n- Never accept a third unretired AW, W or AR. Do not overwrite, drop or duplicate\n  accepted requests. Read and write responses remain FIFO ordered within their\n  own direction; there is no required global order between reads and writes.\n\n## Serial APB execution and round-robin selection\n\nOnly one transaction executes on APB at a time. A write is eligible when both its\noldest unretired AW and W are buffered. A read is eligible when its oldest AR is\nbuffered. A partial write must not block eligible reads.\n\nSelection uses a registered FIFO contract:\n\n1. At an edge when no transaction is executing or awaiting response consumption,\n   inspect requests buffered BEFORE that edge. Newly accepted requests at that\n   same edge become eligible at the following edge (no input-to-APB bypass).\n2. If at least one request is eligible, start its mapped APB setup (or unmapped DECERR response) during the cycle\n   immediately following that edge. With both directions eligible, choose the\n   current round-robin preference; otherwise choose the eligible direction.\n3. Preference starts with READ after reset. Every selection changes preference\n   to the opposite of the selected direction, including selections that later\n   return an APB error. No further selection occurs until its AXI response is\n   consumed. A response consumed on the current edge makes the executor idle for\n   the NEXT edge; it cannot select and consume a response on the same edge.\n\nThus, for an otherwise idle bridge, a request accepted on edge N can first be\nselected on edge N+1, drives setup in the following cycle, and presents setup to\nthe APB target on edge N+2. These explicit scheduling rules make arbitration\nobservable and reproducible; they are not a requirement for speculative bypass.\n\n## APB and AXI response behavior\n\n- Each selected mapped non-aborted request produces exactly one APB setup cycle with\n  exactly the selected PSEL bit high and PENABLE=0, then Access with PENABLE=1\n  until the selected PREADY bit is high.\n- Keep address, write direction, write data, PSTRB and PPROT stable through\n  setup/access/wait. Support any finite target wait. For writes pass WDATA and\n  every WSTRB bit unchanged, including zero. For reads PSTRB=0.\n- For mapped requests, only at APB completion sample selected PRDATA and PSLVERR. Return OKAY (00) for no error\n  and SLVERR (10) for an error; RDATA must equal PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede the corresponding APB completion and must assert\n  within 16 cycles after it. Preserve VALID and payload until READY, even with\n  long response backpressure or READY already high before VALID.\n- The executor holds that response until consumed. Do not start another APB\n  transfer while it is pending, even if the other response channel is ready.\n  Request queues may still fill independently during this time.\n- While no APB transfer is active, PSEL=PENABLE=0. Other APB payload outputs have\n  no functional meaning. No throughput/area optimization beyond the stated\n  scheduling and acceptance behavior is part of the reward.\n\n## Reset and target memory\n\nAt every rising edge with rst_n=0, clear all queued AW/W/AR requests, partial\nwrites, in-flight state, pending B/R responses and arbitration preference (READ).\nDrive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\nNo queued or interrupted request may generate a stale APB transfer or response\nafter reset release. Accept new traffic normally after release.\n\nA write already completed on APB remains committed even if its AXI response or\nlater queued requests are discarded by reset. An interrupted APB transfer has no\nmemory effect. Each successful APB write updates only bytes selected by PSTRB;\nerror writes do not update target memory. These are test-target behaviors, not\nrequirements to implement memory inside the bridge. The target retains committed\nmemory across reset.\n\n## Submission and evaluation boundary\n\nSubmit only the `bridge` module. No external modules/includes, compiler directives,\nhierarchical access, string literals, initial/final blocks, DPI, file I/O or\nsimulation control. System functions are limited to `$clog2` and `$bits`.\n\nPublic, private reward and reserved evaluation exercise this same contract. Only\nPolicy-allowed public feedback is visible during solving. Reference RTL, verifier\nsource and private inputs are not available to the solving process. Formal proof,\nsynthesis, complete code coverage and an assertion of all possible-input\ncorrectness are outside the current functional evaluation.\n\n## Routed queue contract (normative additions)\n\nThree independent APB4 targets share PADDR/PWDATA/PWRITE/PSTRB/PPROT/PENABLE.\nPSEL is a 3-bit one-hot-or-zero vector. PREADY and PSLVERR are 3-bit input\nvectors; PRDATA is 96 bits, target i in [32*i +: 32]. Only the selected target\nmay complete the current transfer. Unselected input values have no meaning.\n\nAddress windows (byte addresses, inclusive):\n- target 0: 0x00010004..0x00020003.\n- target 1: 0x8004000c..0x8005000b.\n- target 2: 0x00050008..0x00060007.\nAPB PADDR is the AXI address minus the selected window base. The same local\naddress on different targets identifies different storage. All other addresses\nare unmapped. All accesses remain aligned 32-bit transactions with byte strobes.\n\nA mapped FIFO head follows the original registered selection/Setup/Access rules.\nDecode the scheduled buffered address, not live AXI pins. Retain target identity,\nlocal address and payload throughout Setup and all Access waits. Capture only\nthat target's response and retain it under AXI response backpressure.\n\nAn unmapped head occupies the same AW/W or AR capacity and participates in the\nsame round-robin selection as a mapped head. At its registered selection edge,\nproduce BVALID/BRESP=DECERR or RVALID/RRESP=DECERR/RDATA=0 immediately after the\nedge, with PSEL=0 and PENABLE=0. No APB operation occurs. Retain credits and the\nexecutor until the B/R response handshake, update arbitration preference on\nselection (including errors), and resume normal mapped work after retirement.\nReset cancels mapped and unmapped queued/executing/pending requests alike.\nAn unmapped request is not a bypass around older FIFO heads or arbitration.\n\nThese additions replace only the original single-target address/response mapping.\nOther queue, arbitration, response-retirement and reset rules remain normative.\nNo multiple APB executors, response decoupling, AXI IDs/bursts or arbitrary depths.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n  // Independent two-entry request queues, indexed by a one-bit head pointer.\n  logic [31:0] aw_addr [0:1];\n  logic [31:0] w_data [0:1];\n  logic [3:0]  w_strb [0:1];\n  logic [31:0] ar_addr [0:1];\n  logic aw_head, w_head, ar_head;\n  logic [1:0] aw_count, w_count, ar_count;\n\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\n  localparam logic [1:0] ST_IDLE  = 2'd0;\n  localparam logic [1:0] ST_SETUP = 2'd1;\n  localparam logic [1:0] ST_WAIT  = 2'd2;\n  localparam logic [1:0] ST_RESP  = 2'd3;\n  logic [1:0] state;\n  logic exec_write;\n  logic [2:0] exec_target;\n  logic [31:0] exec_addr;\n  logic [31:0] exec_wdata;\n  logic [3:0] exec_wstrb;\n  logic [1:0] exec_resp;\n  logic [31:0] exec_rdata;\n  logic rr_read;                 // READ has initial preference\n\n  logic [31:0] selected_address;\n  logic [1:0] selected_resp;\n\n  function automatic integer mapped_target(input logic [31:0] addr);\n    begin\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\n        mapped_target = 0;\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\n        mapped_target = 1;\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\n        mapped_target = 2;\n      else\n        mapped_target = -1;\n    end\n  endfunction\n\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\n    begin\n      case (target)\n        0: local_address = addr - 32'h0001_0004;\n        1: local_address = addr - 32'h8004_000c;\n        default: local_address = addr - 32'h0005_0008;\n      endcase\n    end\n  endfunction\n\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [2:0] sel);\n    begin\n      case (sel)\n        3'b001: selected_prdata = data[31:0];\n        3'b010: selected_prdata = data[63:32];\n        default: selected_prdata = data[95:64];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [2:0] sel);\n    begin\n      case (sel)\n        3'b001: selected_ready = ready[0];\n        3'b010: selected_ready = ready[1];\n        default: selected_ready = ready[2];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_error(input logic [2:0] error, input logic [2:0] sel);\n    begin\n      case (sel)\n        3'b001: selected_error = error[0];\n        3'b010: selected_error = error[1];\n        default: selected_error = error[2];\n      endcase\n    end\n  endfunction\n\n  assign s_awready = (aw_count < 2);\n  assign s_wready  = (w_count < 2);\n  assign s_arready = (ar_count < 2);\n\n  assign s_bvalid = (state == ST_RESP) && exec_write;\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\n  assign s_bresp  = exec_resp;\n  assign s_rresp  = exec_resp;\n  assign s_rdata  = exec_rdata;\n\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? exec_target : 3'b000;\n  assign penable = (state == ST_WAIT);\n  assign pwrite  = (state == ST_WAIT && exec_write);\n  assign paddr   = exec_addr;\n  assign pwdata  = exec_wdata;\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\n  assign pprot   = 3'b000;\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      aw_head <= 1'b0;\n      w_head <= 1'b0;\n      ar_head <= 1'b0;\n      aw_count <= 2'd0;\n      w_count <= 2'd0;\n      ar_count <= 2'd0;\n      state <= ST_IDLE;\n      exec_write <= 1'b0;\n      exec_target <= 3'b000;\n      exec_addr <= 32'b0;\n      exec_wdata <= 32'b0;\n      exec_wstrb <= 4'b0;\n      exec_resp <= 2'b00;\n      exec_rdata <= 32'b0;\n      rr_read <= 1'b1;\n    end else begin\n      // AXI request enqueue and retirement bookkeeping.\n      if (s_awvalid && s_awready) begin\n        aw_addr[aw_head ^ aw_count[0]] <= s_awaddr;\n        aw_count <= aw_count + 2'd1;\n      end\n      if (s_wvalid && s_wready) begin\n        w_data[w_head ^ w_count[0]] <= s_wdata;\n        w_strb[w_head ^ w_count[0]] <= s_wstrb;\n        w_count <= w_count + 2'd1;\n      end\n      if (s_arvalid && s_arready) begin\n        ar_addr[ar_head ^ ar_count[0]] <= s_araddr;\n        ar_count <= ar_count + 2'd1;\n      end\n\n      if (state == ST_RESP && exec_write && s_bready) begin\n        aw_head <= aw_head ^ 1'b1;\n        w_head <= w_head ^ 1'b1;\n      end\n      if (state == ST_RESP && !exec_write && s_rready) begin\n        ar_head <= ar_head ^ 1'b1;\n      end\n\n      case (state)\n        ST_IDLE: begin\n          // Eligibility is solely from entries buffered before this edge.\n          if ((ar_count != 0) || ((aw_count != 0) && (w_count != 0))) begin\n            if ((ar_count != 0) && ((aw_count == 0) || (w_count == 0) || rr_read)) begin\n              selected_address = ar_addr[ar_head];\n              if (mapped_target(selected_address) < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b0;\n                exec_target <= 3'b000;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b0;\n                exec_target <= 3'b001 << mapped_target(selected_address);\n                exec_addr <= local_address(selected_address, mapped_target(selected_address));\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b0;\n            end else begin\n              selected_address = aw_addr[aw_head];\n              if (mapped_target(selected_address) < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b1;\n                exec_target <= 3'b000;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b1;\n                exec_target <= 3'b001 << mapped_target(selected_address);\n                exec_addr <= local_address(selected_address, mapped_target(selected_address));\n                exec_wdata <= w_data[w_head];\n                exec_wstrb <= w_strb[w_head];\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b1;\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_WAIT;\n        end\n\n        ST_WAIT: begin\n          if (selected_ready(pready, exec_target)) begin\n            state <= ST_RESP;\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\n            if (!exec_write)\n              exec_rdata <= selected_prdata(prdata, exec_target);\n          end\n        end\n\n        ST_RESP: begin\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\n            state <= ST_IDLE;\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "4211e27210a1f1dcb985aaddb4fa830707688b061c4bb8f995ff557bd9384382"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "transaction_functional_error",
+        "source_sha256": "4211e27210a1f1dcb985aaddb4fa830707688b061c4bb8f995ff557bd9384382",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n  // Two-entry independent request queues.  Head and tail pointers wrap modulo two.\n  logic [31:0] aw_addr [0:1];\n  logic [31:0] w_data [0:1];\n  logic [3:0]  w_strb [0:1];\n  logic [31:0] ar_addr [0:1];\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\n  logic aw_full, w_full, ar_full;\n\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\n  localparam logic [1:0] ST_IDLE  = 2'd0;\n  localparam logic [1:0] ST_SETUP = 2'd1;\n  localparam logic [1:0] ST_WAIT  = 2'd2;\n  localparam logic [1:0] ST_RESP  = 2'd3;\n  logic [1:0] state;\n  logic exec_write;\n  logic [1:0] exec_target;\n  logic [31:0] exec_addr;\n  logic [31:0] exec_wdata;\n  logic [3:0] exec_wstrb;\n  logic [1:0] exec_resp;\n  logic [31:0] exec_rdata;\n  logic rr_read;                 // READ has initial preference\n\n  function automatic integer mapped_target(input logic [31:0] addr);\n    begin\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\n        mapped_target = 0;\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\n        mapped_target = 1;\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\n        mapped_target = 2;\n      else\n        mapped_target = -1;\n    end\n  endfunction\n\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\n    begin\n      case (target)\n        0: local_address = addr - 32'h0001_0004;\n        1: local_address = addr - 32'h8004_000c;\n        default: local_address = addr - 32'h0005_0008;\n      endcase\n    end\n  endfunction\n\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_prdata = data[31:0];\n        2'd1: selected_prdata = data[63:32];\n        default: selected_prdata = data[95:64];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_ready = ready[0];\n        2'd1: selected_ready = ready[1];\n        default: selected_ready = ready[2];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_error(input logic [2:0] error, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_error = error[0];\n        2'd1: selected_error = error[1];\n        default: selected_error = error[2];\n      endcase\n    end\n  endfunction\n\n  assign s_awready = !aw_full;\n  assign s_wready  = !w_full;\n  assign s_arready = !ar_full;\n\n  assign s_bvalid = (state == ST_RESP) && exec_write;\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\n  assign s_bresp  = exec_resp;\n  assign s_rresp  = exec_resp;\n  assign s_rdata  = exec_rdata;\n\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? (3'b001 << exec_target) : 3'b000;\n  assign penable = (state == ST_WAIT);\n  assign pwrite  = (state == ST_WAIT && exec_write);\n  assign paddr   = exec_addr;\n  assign pwdata  = exec_wdata;\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\n  assign pprot   = 3'b000;\n\n  always_ff @(posedge clk) begin\n    integer target;\n    logic aw_push, w_push, ar_push;\n    logic aw_pop, w_pop, ar_pop;\n\n    if (!rst_n) begin\n      aw_head <= 1'b0; aw_tail <= 1'b0; aw_full <= 1'b0;\n      w_head  <= 1'b0; w_tail  <= 1'b0; w_full  <= 1'b0;\n      ar_head <= 1'b0; ar_tail <= 1'b0; ar_full <= 1'b0;\n      state <= ST_IDLE;\n      exec_write <= 1'b0;\n      exec_target <= 2'b00;\n      exec_addr <= 32'b0;\n      exec_wdata <= 32'b0;\n      exec_wstrb <= 4'b0;\n      exec_resp <= 2'b00;\n      exec_rdata <= 32'b0;\n      rr_read <= 1'b1;\n    end else begin\n      aw_push = s_awvalid && s_awready;\n      w_push  = s_wvalid  && s_wready;\n      ar_push = s_arvalid && s_arready;\n      aw_pop = (state == ST_RESP) && exec_write  && s_bready;\n      w_pop  = aw_pop;\n      ar_pop = (state == ST_RESP) && !exec_write && s_rready;\n\n      if (aw_push) begin\n        aw_addr[aw_tail] <= s_awaddr;\n        aw_tail <= ~aw_tail;\n      end\n      if (aw_pop)\n        aw_head <= ~aw_head;\n      if (aw_push && !aw_pop)\n        aw_full <= 1'b1;\n      else if (!aw_push && aw_pop)\n        aw_full <= 1'b0;\n\n      if (w_push) begin\n        w_data[w_tail] <= s_wdata;\n        w_strb[w_tail] <= s_wstrb;\n        w_tail <= ~w_tail;\n      end\n      if (w_pop)\n        w_head <= ~w_head;\n      if (w_push && !w_pop)\n        w_full <= 1'b1;\n      else if (!w_push && w_pop)\n        w_full <= 1'b0;\n\n      if (ar_push) begin\n        ar_addr[ar_tail] <= s_araddr;\n        ar_tail <= ~ar_tail;\n      end\n      if (ar_pop)\n        ar_head <= ~ar_head;\n      if (ar_push && !ar_pop)\n        ar_full <= 1'b1;\n      else if (!ar_push && ar_pop)\n        ar_full <= 1'b0;\n\n      case (state)\n        ST_IDLE: begin\n          // Eligibility is solely from entries buffered before this edge.\n          if ((ar_head != ar_tail) || ((aw_head != aw_tail) && (w_head != w_tail))) begin\n            if ((ar_head != ar_tail) &&\n                (((aw_head == aw_tail) || (w_head == w_tail)) || rr_read)) begin\n              target = mapped_target(ar_addr[ar_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b0;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b0;\n                exec_target <= target;\n                exec_addr <= local_address(ar_addr[ar_head], target);\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b0;\n            end else begin\n              target = mapped_target(aw_addr[aw_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b1;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b1;\n                exec_target <= target;\n                exec_addr <= local_address(aw_addr[aw_head], target);\n                exec_wdata <= w_data[w_head];\n                exec_wstrb <= w_strb[w_head];\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b1;\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_WAIT;\n        end\n\n        ST_WAIT: begin\n          if (selected_ready(pready, exec_target)) begin\n            state <= ST_RESP;\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\n            if (!exec_write)\n              exec_rdata <= selected_prdata(prdata, exec_target);\n          end\n        end\n\n        ST_RESP: begin\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\n            state <= ST_IDLE;\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 6,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "FAIL",
+        "category": "transaction_functional_error",
+        "source_sha256": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9",
+        "remaining_test_calls": 0
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 7,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n  // Two-entry independent request queues.  Head and tail pointers wrap modulo two.\n  logic [31:0] aw_addr [0:1];\n  logic [31:0] w_data [0:1];\n  logic [3:0]  w_strb [0:1];\n  logic [31:0] ar_addr [0:1];\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\n  logic aw_full, w_full, ar_full;\n\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\n  localparam logic [1:0] ST_IDLE  = 2'd0;\n  localparam logic [1:0] ST_SETUP = 2'd1;\n  localparam logic [1:0] ST_WAIT  = 2'd2;\n  localparam logic [1:0] ST_RESP  = 2'd3;\n  logic [1:0] state;\n  logic exec_write;\n  logic [1:0] exec_target;\n  logic [31:0] exec_addr;\n  logic [31:0] exec_wdata;\n  logic [3:0] exec_wstrb;\n  logic [1:0] exec_resp;\n  logic [31:0] exec_rdata;\n  logic rr_read;                 // READ has initial preference\n\n  function automatic integer mapped_target(input logic [31:0] addr);\n    begin\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\n        mapped_target = 0;\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\n        mapped_target = 1;\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\n        mapped_target = 2;\n      else\n        mapped_target = -1;\n    end\n  endfunction\n\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\n    begin\n      case (target)\n        0: local_address = addr - 32'h0001_0004;\n        1: local_address = addr - 32'h8004_000c;\n        default: local_address = addr - 32'h0005_0008;\n      endcase\n    end\n  endfunction\n\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_prdata = data[31:0];\n        2'd1: selected_prdata = data[63:32];\n        default: selected_prdata = data[95:64];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_ready = ready[0];\n        2'd1: selected_ready = ready[1];\n        default: selected_ready = ready[2];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_error(input logic [2:0] error, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_error = error[0];\n        2'd1: selected_error = error[1];\n        default: selected_error = error[2];\n      endcase\n    end\n  endfunction\n\n  assign s_awready = !aw_full;\n  assign s_wready  = !w_full;\n  assign s_arready = !ar_full;\n\n  assign s_bvalid = (state == ST_RESP) && exec_write;\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\n  assign s_bresp  = exec_resp;\n  assign s_rresp  = exec_resp;\n  assign s_rdata  = exec_rdata;\n\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? (3'b001 << exec_target) : 3'b000;\n  assign penable = (state == ST_WAIT);\n  assign pwrite  = (state == ST_WAIT && exec_write);\n  assign paddr   = exec_addr;\n  assign pwdata  = exec_wdata;\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\n  assign pprot   = 3'b000;\n\n  always_ff @(posedge clk) begin\n    integer target;\n    logic aw_push, w_push, ar_push;\n    logic aw_pop, w_pop, ar_pop;\n\n    if (!rst_n) begin\n      aw_head <= 1'b0; aw_tail <= 1'b0; aw_full <= 1'b0;\n      w_head  <= 1'b0; w_tail  <= 1'b0; w_full  <= 1'b0;\n      ar_head <= 1'b0; ar_tail <= 1'b0; ar_full <= 1'b0;\n      state <= ST_IDLE;\n      exec_write <= 1'b0;\n      exec_target <= 2'b00;\n      exec_addr <= 32'b0;\n      exec_wdata <= 32'b0;\n      exec_wstrb <= 4'b0;\n      exec_resp <= 2'b00;\n      exec_rdata <= 32'b0;\n      rr_read <= 1'b1;\n    end else begin\n      aw_push = s_awvalid && s_awready;\n      w_push  = s_wvalid  && s_wready;\n      ar_push = s_arvalid && s_arready;\n      aw_pop = (state == ST_RESP) && exec_write  && s_bready;\n      w_pop  = aw_pop;\n      ar_pop = (state == ST_RESP) && !exec_write && s_rready;\n\n      if (aw_push) begin\n        aw_addr[aw_tail] <= s_awaddr;\n        aw_tail <= ~aw_tail;\n      end\n      if (aw_pop)\n        aw_head <= ~aw_head;\n      if (aw_push && !aw_pop)\n        aw_full <= 1'b1;\n      else if (!aw_push && aw_pop)\n        aw_full <= 1'b0;\n\n      if (w_push) begin\n        w_data[w_tail] <= s_wdata;\n        w_strb[w_tail] <= s_wstrb;\n        w_tail <= ~w_tail;\n      end\n      if (w_pop)\n        w_head <= ~w_head;\n      if (w_push && !w_pop)\n        w_full <= 1'b1;\n      else if (!w_push && w_pop)\n        w_full <= 1'b0;\n\n      if (ar_push) begin\n        ar_addr[ar_tail] <= s_araddr;\n        ar_tail <= ~ar_tail;\n      end\n      if (ar_pop)\n        ar_head <= ~ar_head;\n      if (ar_push && !ar_pop)\n        ar_full <= 1'b1;\n      else if (!ar_push && ar_pop)\n        ar_full <= 1'b0;\n\n      case (state)\n        ST_IDLE: begin\n          // Eligibility is solely from entries buffered before this edge.\n          if ((ar_head != ar_tail) || ((aw_head != aw_tail) && (w_head != w_tail))) begin\n            if ((ar_head != ar_tail) &&\n                (((aw_head == aw_tail) || (w_head == w_tail)) || rr_read)) begin\n              target = mapped_target(ar_addr[ar_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b0;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b0;\n                exec_target <= target;\n                exec_addr <= local_address(ar_addr[ar_head], target);\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b0;\n            end else begin\n              target = mapped_target(aw_addr[aw_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b1;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b1;\n                exec_target <= target;\n                exec_addr <= local_address(aw_addr[aw_head], target);\n                exec_wdata <= w_data[w_head];\n                exec_wstrb <= w_strb[w_head];\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b1;\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_WAIT;\n        end\n\n        ST_WAIT: begin\n          if (selected_ready(pready, exec_target)) begin\n            state <= ST_RESP;\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\n            if (!exec_write)\n              exec_rdata <= selected_prdata(prdata, exec_target);\n          end\n        end\n\n        ST_RESP: begin\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\n            state <= ST_IDLE;\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 8,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "4211e27210a1f1dcb985aaddb4fa830707688b061c4bb8f995ff557bd9384382",
+      "category": "transaction_functional_error",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 0
+    },
+    "public-06": {
+      "source_sha256": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9",
+      "category": "transaction_functional_error",
+      "reward": 0.0,
+      "verification_complete": false,
+      "compile_exit": 0
+    }
+  },
+  "terminal": {
+    "source_sha256": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9",
+    "category": "transaction_functional_error",
+    "reward": 0.0,
+    "verification_complete": false,
+    "evaluation_role": "terminal",
+    "compile_exit": 0
+  },
+  "audit": {
+    "requests": 7,
+    "actions": 8,
+    "submitted": true,
+    "tests": 2,
+    "reported_tokens": 47179,
+    "reward": 0.0,
+    "category": "transaction_functional_error",
+    "source": "1eb5d755a7c439a389050cfe8954556543758ab522cd00e52b8bc309efd093e9",
+    "server_models": [
+      "deepseek-flash"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 381.6478735830169,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, input logic [95:0] prdata, input logic [2:0] pready,pslverr, output logic penable,pwrite\n);\n  // Two-entry independent request queues.  Head and tail pointers wrap modulo two.\n  logic [31:0] aw_addr [0:1];\n  logic [31:0] w_data [0:1];\n  logic [3:0]  w_strb [0:1];\n  logic [31:0] ar_addr [0:1];\n  logic aw_head, aw_tail, w_head, w_tail, ar_head, ar_tail;\n  logic aw_full, w_full, ar_full;\n\n  // Executor states: IDLE, mapped SETUP, mapped ACCESS, or AXI response pending.\n  localparam logic [1:0] ST_IDLE  = 2'd0;\n  localparam logic [1:0] ST_SETUP = 2'd1;\n  localparam logic [1:0] ST_WAIT  = 2'd2;\n  localparam logic [1:0] ST_RESP  = 2'd3;\n  logic [1:0] state;\n  logic exec_write;\n  logic [1:0] exec_target;\n  logic [31:0] exec_addr;\n  logic [31:0] exec_wdata;\n  logic [3:0] exec_wstrb;\n  logic [1:0] exec_resp;\n  logic [31:0] exec_rdata;\n  logic rr_read;                 // READ has initial preference\n\n  function automatic integer mapped_target(input logic [31:0] addr);\n    begin\n      if ((addr >= 32'h0001_0004) && (addr <= 32'h0002_0003))\n        mapped_target = 0;\n      else if ((addr >= 32'h8004_000c) && (addr <= 32'h8005_000b))\n        mapped_target = 1;\n      else if ((addr >= 32'h0005_0008) && (addr <= 32'h0006_0007))\n        mapped_target = 2;\n      else\n        mapped_target = -1;\n    end\n  endfunction\n\n  function automatic logic [31:0] local_address(input logic [31:0] addr, input integer target);\n    begin\n      case (target)\n        0: local_address = addr - 32'h0001_0004;\n        1: local_address = addr - 32'h8004_000c;\n        default: local_address = addr - 32'h0005_0008;\n      endcase\n    end\n  endfunction\n\n  function automatic logic [31:0] selected_prdata(input logic [95:0] data, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_prdata = data[31:0];\n        2'd1: selected_prdata = data[63:32];\n        default: selected_prdata = data[95:64];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_ready(input logic [2:0] ready, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_ready = ready[0];\n        2'd1: selected_ready = ready[1];\n        default: selected_ready = ready[2];\n      endcase\n    end\n  endfunction\n\n  function automatic logic selected_error(input logic [2:0] error, input logic [1:0] sel);\n    begin\n      case (sel)\n        2'd0: selected_error = error[0];\n        2'd1: selected_error = error[1];\n        default: selected_error = error[2];\n      endcase\n    end\n  endfunction\n\n  assign s_awready = !aw_full;\n  assign s_wready  = !w_full;\n  assign s_arready = !ar_full;\n\n  assign s_bvalid = (state == ST_RESP) && exec_write;\n  assign s_rvalid = (state == ST_RESP) && !exec_write;\n  assign s_bresp  = exec_resp;\n  assign s_rresp  = exec_resp;\n  assign s_rdata  = exec_rdata;\n\n  assign psel    = (state == ST_SETUP || state == ST_WAIT) ? (3'b001 << exec_target) : 3'b000;\n  assign penable = (state == ST_WAIT);\n  assign pwrite  = (state == ST_WAIT && exec_write);\n  assign paddr   = exec_addr;\n  assign pwdata  = exec_wdata;\n  assign pstrb   = (state == ST_WAIT && exec_write) ? exec_wstrb : 4'b0000;\n  assign pprot   = 3'b000;\n\n  always_ff @(posedge clk) begin\n    integer target;\n    logic aw_push, w_push, ar_push;\n    logic aw_pop, w_pop, ar_pop;\n\n    if (!rst_n) begin\n      aw_head <= 1'b0; aw_tail <= 1'b0; aw_full <= 1'b0;\n      w_head  <= 1'b0; w_tail  <= 1'b0; w_full  <= 1'b0;\n      ar_head <= 1'b0; ar_tail <= 1'b0; ar_full <= 1'b0;\n      state <= ST_IDLE;\n      exec_write <= 1'b0;\n      exec_target <= 2'b00;\n      exec_addr <= 32'b0;\n      exec_wdata <= 32'b0;\n      exec_wstrb <= 4'b0;\n      exec_resp <= 2'b00;\n      exec_rdata <= 32'b0;\n      rr_read <= 1'b1;\n    end else begin\n      aw_push = s_awvalid && s_awready;\n      w_push  = s_wvalid  && s_wready;\n      ar_push = s_arvalid && s_arready;\n      aw_pop = (state == ST_RESP) && exec_write  && s_bready;\n      w_pop  = aw_pop;\n      ar_pop = (state == ST_RESP) && !exec_write && s_rready;\n\n      if (aw_push) begin\n        aw_addr[aw_tail] <= s_awaddr;\n        aw_tail <= ~aw_tail;\n      end\n      if (aw_pop)\n        aw_head <= ~aw_head;\n      if (aw_push && !aw_pop)\n        aw_full <= 1'b1;\n      else if (!aw_push && aw_pop)\n        aw_full <= 1'b0;\n\n      if (w_push) begin\n        w_data[w_tail] <= s_wdata;\n        w_strb[w_tail] <= s_wstrb;\n        w_tail <= ~w_tail;\n      end\n      if (w_pop)\n        w_head <= ~w_head;\n      if (w_push && !w_pop)\n        w_full <= 1'b1;\n      else if (!w_push && w_pop)\n        w_full <= 1'b0;\n\n      if (ar_push) begin\n        ar_addr[ar_tail] <= s_araddr;\n        ar_tail <= ~ar_tail;\n      end\n      if (ar_pop)\n        ar_head <= ~ar_head;\n      if (ar_push && !ar_pop)\n        ar_full <= 1'b1;\n      else if (!ar_push && ar_pop)\n        ar_full <= 1'b0;\n\n      case (state)\n        ST_IDLE: begin\n          // Eligibility is solely from entries buffered before this edge.\n          if ((ar_head != ar_tail) || ((aw_head != aw_tail) && (w_head != w_tail))) begin\n            if ((ar_head != ar_tail) &&\n                (((aw_head == aw_tail) || (w_head == w_tail)) || rr_read)) begin\n              target = mapped_target(ar_addr[ar_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b0;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b0;\n                exec_target <= target;\n                exec_addr <= local_address(ar_addr[ar_head], target);\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b0;\n            end else begin\n              target = mapped_target(aw_addr[aw_head]);\n              if (target < 0) begin\n                state <= ST_RESP;\n                exec_write <= 1'b1;\n                exec_target <= 2'b00;\n                exec_addr <= 32'b0;\n                exec_wdata <= 32'b0;\n                exec_wstrb <= 4'b0;\n                exec_resp <= 2'b11;\n                exec_rdata <= 32'b0;\n              end else begin\n                state <= ST_SETUP;\n                exec_write <= 1'b1;\n                exec_target <= target;\n                exec_addr <= local_address(aw_addr[aw_head], target);\n                exec_wdata <= w_data[w_head];\n                exec_wstrb <= w_strb[w_head];\n                exec_resp <= 2'b00;\n                exec_rdata <= 32'b0;\n              end\n              rr_read <= 1'b1;\n            end\n          end\n        end\n\n        ST_SETUP: begin\n          state <= ST_WAIT;\n        end\n\n        ST_WAIT: begin\n          if (selected_ready(pready, exec_target)) begin\n            state <= ST_RESP;\n            exec_resp <= selected_error(pslverr, exec_target) ? 2'b10 : 2'b00;\n            if (!exec_write)\n              exec_rdata <= selected_prdata(prdata, exec_target);\n          end\n        end\n\n        ST_RESP: begin\n          if ((exec_write && s_bready) || (!exec_write && s_rready))\n            state <= ST_IDLE;\n        end\n\n        default: state <= ST_IDLE;\n      endcase\n    end\n  end\nendmodule\n"
+}

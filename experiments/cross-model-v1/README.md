@@ -6,7 +6,7 @@ DeepSeek 与 Qwen 均在 SWD 换向断言任务上走通了读、改、测、交
 
 ## 配对实验怎样读
 
-[分轮库存](paired-study/sweeps-0592.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 1,043 条研究记录、985 条完整轨迹。
+[分轮库存](paired-study/sweeps-0718.json)将同一条件、同一重复序号下的两次求解配成一对。首轮 148 个条件都在两侧启动，141 对有两条完整轨迹，127 对取得两个可信二值终局。其余 21 对都留在覆盖表中。先导、派生试验和检查器复测单独记账。连同历史记录，累计 1,169 条研究记录、1,110 条完整轨迹。
 
 [主队列首轮 296 个位置](paired-study/inventory-0296.json)包含 148 对启动，下表列出其中十一对。[逐条件覆盖表](paired-study/coverage-0296.csv)保留首轮快照和别名。每对使用同一规格、起始文件和工具权限。只有两侧都有可信二值终局才可直接比较。一次中断仍占用计划位置，服务返回的 Token 也计入消耗。
 
@@ -65,6 +65,25 @@ AHB 请求进入 APB 时，首周期应选中从设备并保持使能为低。De
 [独立保留评估](paired-study/evaluation/comparison-0592.json)单独存放。重复求解检查的是相同条件的可重复性，不能用来证明遇到新硬件或新缺陷时的迁移能力。
 
 有些中断甚至没有拿到判定所需的回执。[路由任务](paired-study/interruptions/qwen-8d6607f081df26da337d-02.json)在公开测试中拿到了前 14 个场景的通过记录，第 15 个场景缺少退出状态，不能据此认证整套测试。[寄存器激励缩减](paired-study/interruptions/qwen-96929b8043b7f02a55a8-02.json)收到七次模型响应后，第八次请求没有返回响应头。最后一次编辑已落盘，反馈送达无法确认。该请求的用量保持未知，预算预留不计入实测 Token。两次都没有提交。
+
+### 第三轮已覆盖哪些条件
+
+[主队列前 718 次启动](paired-study/inventory-0718.json)有 704 条完整轨迹，435 次成功、227 次失败、56 次空奖励，含 14 次中断。[逐条件覆盖表](paired-study/coverage-0718.csv)另列 170 个未计入的位置。[执行账目](paired-study/work-0718.json)和[交付用途](paired-study/yield-0718.json)记录了 23,343,369 个报告 Token 的去向。按未折扣单价估算约 158.87 元，不能代替实际账单。
+
+| 第三轮已运行部分 | 启动 | 完整轨迹 | 提交 | 成功 | 失败 | 空值 | 完整修复链 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepSeek | 63 | 63 | 61 | 36 | 21 | 6 | 4 |
+| Qwen | 63 | 62 | 58 | 42 | 16 | 5 | 11 |
+
+[首轮与第三轮的配对](paired-study/repeats-1-3-0718.json)取决于队列顺序。尚未覆盖所有条件，不宜直接和前两轮的总数比较。
+
+### 为什么只修空闲状态还不够
+
+[这份未提交的 AHB 原稿](paired-study/interruptions/qwen-6b4e409d818d125280bd-03.json)编译成功，首场公开仿真超时。它用就绪信号判断是否接收请求，接收时又拉低就绪信号。空闲、正常完成和错误完成三个分支都写了这段逻辑。在后两个分支，上一笔响应结束时下一笔地址可能已经到达。
+
+[局部修复任务](../../research/cross_model_ready_sites.py)只允许改变这三处赋值。[探针](../../research/cross_model_ready_sites.sv)在指定状态下把接收条件分别固定为 0 和 1，测量返回的就绪值。若分别返回 1 和 0，在有效请求下两种假设都不自洽。这个检查隔离各个分支，不能证明原稿通过正常传输到达了每个状态。
+
+[八种改法的实测](paired-study/ready-sites.json)中，只改空闲状态仍有另外两个状态各四个地址不稳定。三处都改后，再从复位开始，仅驱动外部引脚，正常读、从设备报错、窗口外访问后紧接下一笔读的 14 组测试均通过。四动作脚本另测越界编辑、提交冻结和独立重跑。所有场景公开，换等待长度只检查稳健性。这里没有新增模型调用、工业准入或完整协议桥判定，原稿仍为空奖励。
 
 ### 复位后为什么接不到第一笔请求
 
@@ -295,9 +314,12 @@ python3 -m research.cross_model_sweeps 296
 python3 -m research.cross_model_sweeps 592
 python3 -m research.cross_model_repeatability 592
 python3 -m research.cross_model_sensitivity 592
+python3 -m research.cross_model_sweeps 718
+python3 -m research.cross_model_repeatability 718 --later 3
 python3 -m research.cross_model_first_transfer
 python3 -m research.cross_model_io_review
-# 下行需要 Icarus Verilog 的 iverilog 与 vvp
+# 以下引脚实验需要 Icarus Verilog 的 iverilog 与 vvp
+python3 -m research.cross_model_ready_sites
 python3 -m research.cross_model_commit_reset
 python3 -m research.cross_model_first_transfer --simulate
 python3 -m research.cross_model_first_session
