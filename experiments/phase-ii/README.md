@@ -68,6 +68,29 @@ python3 -m research.phase_ii.rffe
 
 **派生删除任务之前先检查可达性。** 27 份超长交付中，26 份只需删行即可达到原目标的全局最短长度。[一份 12 行交付](../cross-model-v1/paired-study/training/qwen-f1164efc9df56a7ba16f-03.json)已经区分全部设备，但保留约定前缀后，56 种合法七行子序列都失去区分能力。若以此为起点，必须允许修改后缀或独立求出仅删行约束下的新最短长度。运行 `python3 -m research.phase_ii.probes` 可逐份查看最短长度、合法位置组合数和满足目标的组合数。研究者搜索不计为模型操作。
 
+## 哪些逻辑可以直接检查全部二态输入？
+
+| 交付 | 复核手段 | 实际范围和发现 |
+| --- | --- | --- |
+| 位计数、累加器、状态寄存器 | [Yosys 逻辑检查](logic.jsonl) | 42 次成功均在检查范围内通过，7 个负例均有反例。位计数用完整 256 项表，时序对象从一次复位起检查 5 步，后续允许同时更新及再次复位 |
+| SPMI 读回记分板 | [组合逻辑检查](endpoints.jsonl) | 6 次成功的赋值表达式均通过。忽略偏移、设备或未知状态的 3 个负例均失败。限定合法的单字节观察，未验证跨帧存储 |
+| SPMI、UART、SWD 断言 | [相邻采样枚举](../../research/phase_ii/rules.py) | 42 次提交含 40 份符合触发和报错要求的断言。另两份分别存在错拍和误判 |
+| UART 接收激励 | [事件变换](../../research/phase_ii/endpoints.py) | 6 次提交均能暴露四类事件差异，并满足连续三帧约束。重复高位字节后发生高位下降，仍可能因首尾位相同而漏掉位交换 |
+
+例如[一条奇校验断言](../cross-model-v1/paired-study/training/deepseek-19fc3741ead01834bfb0-03.json)因多一层括号被旧入口拒绝。仅按其表达式原意计算，即使接受这种格式，它仍会把数据异或值和校验位同时为 1 的情况判成合法。在本次 18 种违规采样对中漏报 9 种。它的历史奖励仍为空。[另一条偶校验断言](../cross-model-v1/paired-study/training/qwen-394f7a81a99174f85ba0-02.json)把同拍校验写成下一拍校验，漏掉 18 种违规并增加 16 种误报。
+
+这里的 96 次提交与前文各组不重叠。总计覆盖 712/835 次提交，其中 465 次原成功。逻辑检查先单独求解溢出、同时置位与清除或最高槽位等事件的可达性，再独立检查不匹配，不将这些事件作为限制其他输入的假设。两组 Yosys 检查耗时约 49.8 秒和 7.84 秒。位计数的功能通过不意味着综合结构达标。断言只解释冻结交付使用的受限语法。八位数据仅通过异或值可见，复位取消未完成检查，SWD 标记之后只考察规定的间隙。
+
+前三条命令从公开记录复核，后两条调用 Yosys 重新求解。
+
+```sh
+python3 -m research.phase_ii.logic
+python3 -m research.phase_ii.endpoints
+python3 -m research.phase_ii.rules
+python3 -m research.phase_ii.logic --out logical-check.jsonl
+python3 -m research.phase_ii.endpoints --out slots.jsonl
+```
+
 ## 为什么先挑战检查器
 
 [同源码前后差异](revisions.json)保留了新判据自身的失误。各轮比较固定源码，修改观察时点或激励。案例用 case 连接[最终回执](challenges.jsonl)，模型提交还可按同名文件对照[原始工具轨迹](../cross-model-v1/paired-study/training)。
