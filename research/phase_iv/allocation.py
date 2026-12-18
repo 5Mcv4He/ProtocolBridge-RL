@@ -7,7 +7,7 @@ from collections import defaultdict
 from functools import lru_cache
 from random import Random
 
-from . import budget,diagnosis
+from . import budget,diagnosis,boundary
 from .audio_suite import require,v
 
 SEEDS = dict(stereo=78147,scan=78158,pixel=78160)
@@ -57,6 +57,8 @@ def allocation(label):
     rng = Random(SEEDS[label]+1)
     rng.shuffle(chosen)
     for i,z in enumerate(chosen):
+        if label=='pixel':
+            z = dict(z,start=boundary.revised(z['start']))
         for arm in rng.sample(list(ARMS),3):
             yield dict(z['start'],arm=arm,trial=f'{label}-local-{i:03d}-{arm}',
                        feedback=ARMS[arm],policies=z['policies'],

@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import (budget, audio_gate, scan_gate, pixel_gate, page_gate, atpg_gate, burst_gate,
-               rework, episode, bench, instruments)
+               rework, episode, bench, boundary)
 from .audio_suite import require,v
 from research.phase_iii import observe
 
@@ -20,7 +20,8 @@ GATES = {'stereo':(audio_gate,'stereo'),'scan':(scan_gate,'shadow'),
          'pin':(atpg_gate,'atpg'),'burst':(burst_gate,'burst')}
 PROFILES = tuple(k+'-budget' for k in GATES if k!='burst')+tuple(
     k+'-repair' for k in ('stereo','scan','pixel','page'))+('pin-scope','burst-scope')
-EXTENSIONS = ('stereo-local','scan-local','pixel-local')
+ARCHIVE = ('pixel-budget','pixel-repair')
+EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised')
 CAPABILITIES = {
     'stereo':('I2S receive','word boundary, mailbox and clear priority','policy.sv'),
     'scan':('JTAG scan','state transitions, serial order and host update conflicts','target.sv'),
@@ -52,8 +53,11 @@ def admission(label):
 def index(profile):
     label = family(profile)
     admission(label)
+    if profile in ('pixel-local','pixel-revised'):
+        from . import boundary_audit
+        boundary_audit.audit(v.read(budget.ROOT/'display-review.json'))
     slots = {}
-    for s in budget.order(profile):
+    for s in boundary.allocation() if profile=='pixel-revised' else budget.order(profile):
         require(s['trial'] not in slots,'Duplicate configuration')
         slots[s['trial']] = s
     return slots
@@ -69,6 +73,7 @@ def catalog(profiles=PROFILES):
                             verifier=s['verifier'],limits=s['limits'],feedback=s['feedback'])
             key = v.api.digest(identity)
             entry = groups.setdefault(key,dict(identity,key=key,source=label,role=role,
+                      historical_only=profile in ARCHIVE,
                       capability=ability,origin=s['origin'],parent=s.get('parent_trial'),slots=[]))
             entry['slots'].append(dict(profile=profile,trial=trial))
     return groups
@@ -85,13 +90,16 @@ def materialize(profile,trial,destination,prefix=None):
     label = family(profile)
     slot = index(profile)[trial]
     suite = budget.STUDIES[label+'-budget'][0]
+    if profile in ('pixel-local','pixel-revised'):
+        suite = boundary
     make = rework.materialize if profile.endswith('-repair') else suite.materialize
     require(not destination.exists(),'Use a fresh destination')
     return make(slot,destination,prefix)
 
 
-def evaluate(profile,trial,src,out,prefix=None):
+def evaluate(profile,trial,src,out,prefix=None,*,historical=False):
     """Fresh terminal and held-out evaluations. Only the first is the reward."""
+    require(profile not in ARCHIVE or historical,'Display v1 archived. Use pixel-revised')
     require(not out.exists(),'Output already present')
     with TemporaryDirectory() as tmp:
         meta,_,grader,review = materialize(profile,trial,Path(tmp)/'input',prefix)
@@ -110,12 +118,13 @@ def evaluate(profile,trial,src,out,prefix=None):
         return records
 
 
-def run(profile,trial,out,send,prefix=None):
+def run(profile,trial,out,send,prefix=None,*,historical=False):
     """send(index, public_request, timeout_seconds) returns a native model reply.
     The caller controls provider authorization, metering and request durability.
     A failed call leaves its request in a non-reusable output directory.
     """
     import time
+    require(profile not in ARCHIVE or historical,'Display v1 archived. Use pixel-revised')
     require(not out.exists(),'Refusing to reuse session')
     slot = index(profile)[trial]
     out.mkdir()
@@ -155,6 +164,7 @@ def main():
     cli.add_argument('action',choices=['summary','list','start','grade'])
     cli.add_argument('--profile',choices=PROFILES+EXTENSIONS)
     cli.add_argument('--trial')
+    cli.add_argument('--historical',action='store_true',help='Explicit replay of superseded grading')
     cli.add_argument('--src',type=Path)
     cli.add_argument('--out',type=Path)
     cli.add_argument('--prefix',type=Path)
@@ -173,7 +183,7 @@ def main():
         print(json.dumps(dict(task=meta['task_id'],visible=list(files))))
     else:
         require(args.src and args.src.is_file(),'Artifact required')
-        print(json.dumps(evaluate(args.profile,args.trial,args.src,args.out,args.prefix)))
+        print(json.dumps(evaluate(args.profile,args.trial,args.src,args.out,args.prefix,historical=args.historical)))
 
 
 if __name__=='__main__':

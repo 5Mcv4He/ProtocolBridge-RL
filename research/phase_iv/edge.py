@@ -11,7 +11,7 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from . import budget, scan_suite, pixel_suite, page_suite, preserve
+from . import boundary, budget, scan_suite, pixel_suite, page_suite, preserve
 from .audio_suite import require, fingerprint
 
 PROFILES = {
@@ -19,6 +19,7 @@ PROFILES = {
                     'rst abort valid first ack din'),
     'scan_shadow':(scan_suite,'valid,serial,a,b',34,
                    'rst compact phase op pin choose mask host_we host_sel host_data'),
+    'display_boundary':(boundary,'bad,fresh',4,'rst ce wide sv sh se src known dv dh de dst'),
     'display_monitor':(pixel_suite,'bad,fresh',4,'rst ce wide sv sh se src known dv dh de dst'),
 }
 

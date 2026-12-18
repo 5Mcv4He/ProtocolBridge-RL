@@ -16,9 +16,14 @@ def configuration(slot,file):
 
 
 def observations(cohorts):
+    from . import boundary_audit
+    contrary = set(boundary_audit.audit(budget.v.read(budget.ROOT/'display-review.json')).values())
     for cohort in cohorts:
         for row,d in budget.records(cohort):
             slot = d['slot']
+            if row['source'] in contrary:
+                row = dict(row,candidate=False,exclude=row['exclude']+['line_width_counterexample'],
+                           usage=['interaction','historical_score_rejected'])
             yield dict(row,parent=slot.get('parent_trial'),config=configuration(slot,row['file'])),d
 
 
@@ -46,7 +51,8 @@ def build(dest,base,previous,cohorts):
     raw = ''.join(data).encode()
     (dest/'study.jsonl').write_bytes(raw)
     summary = reader.legacy.summary(rows)
-    manifest = dict(schema='engineering-observations-4',summary=summary,table=digest(raw),
+    manifest = dict(review=budget.v.sha(budget.ROOT/'display-review.json'),
+                    challenges=budget.v.sha(budget.ROOT/'alternate-edges.json'),schema='engineering-observations-4',summary=summary,table=digest(raw),
                     cohorts=Counter(r['cohort'] for r in rows),prior=[lineage.PRIOR,sources.PIN],
                     lineage={k:origins[k] for k in ('sessions','groups_before','groups_after','largest')},
                     evidence={c:budget.v.sha(budget.ROOT/(c+'.json')) for c in cohorts})

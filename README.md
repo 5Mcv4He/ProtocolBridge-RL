@@ -2,7 +2,7 @@
 
 **将成熟工业验证资源与芯片工程知识转化为可持续生产、可交互、具有可信奖励的 Agent 学习任务。**
 
-[取回真实错误稿、接入求解器并独立评分](docs/phase-iv-consumption.md) · [查看芯片接口实测与模型修复证据](experiments/phase-iv/README.md)
+[显示监测两份误通过与现行资格](experiments/phase-iv/README.md#行切换时应当比较哪一个像素) · [取回真实错误稿、接入求解器并独立评分](docs/phase-iv-consumption.md) · [查看芯片接口实测与模型修复证据](experiments/phase-iv/README.md)
 
 [直接读取任务、解和轨迹](docs/evaluation-dataset.md) · [按工程能力选题](docs/capability-study.md) · [复核判据](experiments/phase-ii/README.md) · [串口与队列组合验证](docs/uart-spool.md)
 

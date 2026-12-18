@@ -13,7 +13,7 @@ python3 -m research.phase_iv.suite start --profile scan-repair \
   --trial scan-retry-0-000-A --out problem
 ~~~
 
-[目录](../research/phase_iv/suite.py)重建六个工程来源、52 份契约、447 种规格与初稿及判据组合。334 个字节不同的初稿包括空模板、可触发的缺陷和历史模型错误。按任务、规格、交付物、验证器、初稿、预算和反馈合并，1,396 个分组位置对应 1,364 个运行配置。门级测试的两次分组共用 32 个配置。这是可构建清单，包含尚未执行的条件。实际求解以批次记录为准。
+[目录](../research/phase_iv/suite.py)重建六个工程来源、52 份契约、447 种规格与初稿及判据组合。334 个字节不同的初稿包括空模板、可触发的缺陷和历史模型错误。按任务、规格、交付物、验证器、初稿、预算和反馈合并，1,396 个分组位置对应 1,364 个运行配置。门级测试的两次分组共用 32 个配置。这是冻结的可构建清单，包含尚未执行的条件。实际求解以批次记录为准。
 
 |来源|需要判断的工程行为|交付物|
 |---|---|---|
@@ -25,6 +25,8 @@ python3 -m research.phase_iv.suite start --profile scan-repair \
 |burst|存储器突发、掩码、快照与并发|数据一致性检查模块|
 
 `-budget` 比较公开测试次数，`-repair` 从真实的错误提交开始，`-scope` 比较公开测试的测量方式。请向模型只提供生成的两个文件和控制器允许的反馈。完整仓库含其他会话的解答与验证逻辑，不能当成模型工作区。已公开的评测也不能视作未曝光的盲测。
+
+**显示监测的版本选择**。基础清单中显示来源的 264 个配置仅限历史研究，其中两批的运行与评分须显式选择 `historical=True` 或 `grade --historical`。新工作请用 `--profile pixel-revised`。它重新绑定原始 56 个起点的 112 个配置，继承全部旧检查并增加两行交接时的位宽检查。真实失败起点的旧修复分组不能自动取得新资格。三个定位研究扩展配置单列，`pixel-local` 用修订后的判据。
 
 ## 核查提交与接入自己的 Agent
 
@@ -46,12 +48,12 @@ python3 -m research.phase_iv.suite grade --profile scan-repair \
 ~~~sh
 python3 -m research.phase_iv.delivery released combined study \
   stereo-budget scan-budget pixel-budget page-budget pin-budget stereo-repair scan-repair
-pin=f711d9e5db2dcb7ad70401cc795a1e8d6d76b77d9c71d162e497dbea9c346c42
+pin=dfabc5d04b2c2901aeb9139624a1a7c97cbe9685cf7d92973c4dd4cdbe4c721b
 python3 -S released/reader.py released --sha256 "$pin"
 python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter family=scan_shadow
 ~~~
 
-只需复制输出目录即可在可信的 Python 标准库环境读取。先从受信提交确认读取程序与摘要。这个切片有 752 次启动、742 条完整交互、352 次正确交付、341 次确认失败、59 次无判定以及 81 条完整修复链。扫描链的 21 条修复链来自两个批次。修改数据文件后应拒绝加载。摘要检查证明数据与清单一致，不能单独验证服务账单或再次证明功能正确。
+只需复制输出目录即可在可信的 Python 标准库环境读取。先从受信提交确认读取程序与摘要。这个切片有 752 次启动、742 条完整交互、352 次原始成功、341 次确认失败、59 次无判定以及 81 条完整修复链。[独立复验](../experiments/phase-iv/README.md#行切换时应当比较哪一个像素)确认两份旧成功稿在位宽切换时会报错。保留原奖励，将可选示范降至 350 条。先前发布的七批导出没有这项排除，请重新构建。扫描链的 21 条修复链来自两个批次。修改数据文件后应拒绝加载。摘要检查证明数据与清单一致，不能单独验证服务账单或再次证明功能正确。
 
 - `tasks` 按运行配置去重，`evaluation` 保留逐试次分母，`costs` 分组计算时间和估算费用。
 - `trajectories` 保留中断前缀。需要完整记录时加 `--filter reviewed=true`。用 `--filter reward=null` 追查缺失结果。这里的 `failures` 只取可信零奖励。

@@ -129,11 +129,11 @@ def main():
         elif args.view=='evaluation':
             data = r
         elif args.view=='solutions':
-            if not r['candidate']:
+            if not r['candidate'] or r['exclude']:
                 continue
             data = dict(evaluation=r,artifact=d['submission'])
         else:
-            if args.view=='repairs' and not r['repair']:
+            if args.view=='repairs' and not (r['repair'] and r['candidate']):
                 continue
             if args.view=='failures' and r['reward']!=0:
                 continue
