@@ -4,6 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| 真实故障复现（研究入口） | [六个接收器、14 份失败稿、40 个可达诊断条件](../experiments/phase-iii/README.md#从一份错误电路生成几种测试) | `python3 -m research.phase_iii.witness_study`，独立于生产 RTL 池 |
 | 接收器逻辑编程（研究入口） | [采样、状态与交付物](../experiments/phase-iii/README.md#从采样时刻到接收器状态)，六个逻辑对象、每个三种起点 | `python3 -m research.phase_iii.make_receiver --help`，独立于生产 RTL 池 |
 | 真实失败激励与约束整稿修复 | [深度 5 FIFO 失败稿](../research/phase_ii/trim.py)、[时序定位](../research/phase_ii/focus.py) | [公开求解与任务材料](evaluation-dataset.md)保留起点、条件和父记录。完整终局目标不变，单列研究条件 |
 | 历史失败稿整文件修复 | [两个 Checker 与两种总线对象](capability-study.md) | `python3 -m research.phase_ii.repairs` 查看独立起点，沿用原父任务的功能契约 |

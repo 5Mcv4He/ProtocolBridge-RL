@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('input_constraint_v1','observed_pins_v1'):
+        from . import pin_report
+        return pin_report.attach(s,slot)
     if policy not in (CELL, FIFO):
         return explain(s,policy)
     require(s.actions==0, 'Cannot switch treatment')
