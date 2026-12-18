@@ -4,6 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| [修订路由评分](../experiments/phase-iii/README.md#修订后的路由评分能拒绝旧成功稿吗)（研究入口） | 五个旧路由契约的独立修订，旧入口暂停 | `python3 -m research.phase_iii.routing_study` 对齐原检查和双向引脚复核 |
 | [连续事件诊断](../experiments/phase-iii/README.md#连续事件能区分三个控制器吗)（研究入口） | 44 个组合条件、31 个合格输入集合 | [按故障对构建](../task_families/lin_sequence/session.py)，用 `python3 -m research.phase_iii.wave_review` 核查 |
 | [LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态)（研究入口） | 三个状态接口，两种规则各六个起点 | `python3 -m research.phase_iii.service_study`，仅受限组合决策 |
 | 真实故障复现（研究入口） | [六个接收器、14 份失败稿、40 个可达诊断条件](../experiments/phase-iii/README.md#从一份错误电路生成几种测试) | `python3 -m research.phase_iii.witness_study`，另有[11 份有部分检错能力的修复起点](../experiments/phase-iii/README.md#已经奏效的半份测试能保住吗) |
