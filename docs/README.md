@@ -12,7 +12,7 @@
 | 项目为什么做、完成到哪里 | [项目首页](../README.md)、[新契约生产与当前准入](task-space-production.md) |
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次请求、文件与终局复核](phase-ii-evidence.md) |
-| 怎么知道原判经得起另一套测试 | [五类交付的独立复验与检查器反例](../experiments/phase-ii/README.md) |
+| 怎么知道原判经得起另一套测试 | [独立复验、路由暂停与检查器反例](../experiments/phase-ii/README.md) |
 | 如何按工程能力查询任务、从历史错误构造修复起点 | [能力映射与选题回测](capability-study.md) |
 | 剩余测试额度与文件状态如何影响交付 | [版本与预算受控先导](revision-study.md) |
 | 如何在没有商业工具的环境读取数据 | [离线数据卡与独立读取器](evaluation-dataset.md) |

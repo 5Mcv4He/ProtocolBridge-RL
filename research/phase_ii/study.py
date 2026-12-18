@@ -35,6 +35,24 @@ def project(folder, slot, meta, files, audited):
                 terminal=receipt(v.read(folder/'terminal.json')),
                 grade_times={d.stem:v.read(d) for d in folder.glob('time-*.json')},
                 seconds=v.read(folder/'elapsed.json')['seconds'])
+    for error in (folder/'session').glob('internal-error-*.json'):
+        # A charged tool attempt without a grader receipt. Never invent a result.
+        i=int(error.stem.split('-')[-1])
+        name=f'public-{i:02d}'
+        require(v.read(error)=={'exception_type':'RuntimeError'} and
+                not (folder/'session'/name).exists() and not (folder/f'time-{name}.json').exists()
+                and audited['stop']=='public_infrastructure' and i==audited['actions'],
+                'Unclassified interruption')
+        event=record['trace'][i-1]
+        record['public'][name]=dict(stage='before_grade',source_sha256=event['observation']['source_sha256'],
+                                    category='infrastructure_error',reward=None)
+    if slot.get('signal'):
+        from .pinpoint import difference
+        for name,grade in record['public'].items():
+            if grade['category']=='transition_mismatch':
+                raw=v.read(folder/'session'/name/'result.json')
+                grade['first_difference']=dict(status='counterexample',
+                                                **difference(raw,grade['source_sha256']))
     if audited['submitted']:
         record['submission']=(folder/'session/submission'/meta['deliverable']).read_bytes().decode()
     replay(record)
@@ -60,10 +78,22 @@ def replay(data):
         tokens+=v.api.metering(resp)[2]
         proposed.extend((step,tokens,call['function']['name']) for call in v.api.calls(resp)[0])
         return resp
+    # The live environment translates grader exceptions to ENV_ERROR.
+    # In replay a malformed receipt must still fail the audit.
+    verified=set()
     def grade(path,dest,role):
         result=data['public'][dest.name]
         require(role=='public' and result['source_sha256']==v.sha(path)
                 and result.get('evaluation_role','public')=='public','Public source drift')
+        if result.get('stage')=='before_grade':
+            require(result==dict(stage='before_grade',source_sha256=v.sha(path),
+                                 category='infrastructure_error',reward=None)
+                    and data['stop']['reason']=='public_infrastructure'
+                    and dest.name==f"public-{data['stop']['actions']:02d}"
+                    and ('time-'+dest.name) not in data['grade_times'],'Unbound interruption')
+            verified.add(dest.name)
+            raise RuntimeError('Recorded pre-grade interruption')
+        verified.add(dest.name)
         return result
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
@@ -73,10 +103,14 @@ def replay(data):
             paths[name]=root/name
             paths[name].write_bytes(data['initial'][name].encode())
         trial=v.start(root,task,paths,grade,limits)
+        if 'signal' in slot:
+            from .pinpoint import attach
+            attach(trial,slot['signal'])
         times=data['stop']['clock']
         require(times==sorted(times),'Clock drift')
         clock=iter(times)
         stop=v.solve(trial,send,lambda:next(clock))
+        require(verified==set(data['public']),'Unverified public observation')
         audit=data['audit']
         require(trial.trace==data['trace'] and trial.request==len(requests)==audit['requests']
                 and trial.actions==audit['actions']==data['stop']['actions']
@@ -113,11 +147,15 @@ def replay(data):
     restored = submitted and any(z.get('status')=='PASS' and z['version']==current
                and any(x['action']>z['action'] and x['version']!=current for x in events)
                for z in events)
-    require(sum(t['role']=='public' for t in data['grade_times'].values())==trial.tests
-            and len(data['grade_times'])==trial.tests+2*submitted,'Grade timings missing')
+    missing=sum(rec.get('stage')=='before_grade' for rec in data['public'].values())
+    require(sum(t['role']=='public' for t in data['grade_times'].values())==trial.tests-missing
+            and len(data['grade_times'])==trial.tests-missing+2*submitted,'Grade timings missing')
     return dict(**slot,**audit,restored_public_pass=restored,**{k:x for k,x in behavior(events,initial,submitted,audit['reward']).items()
                                 if k not in audit},seconds=data['seconds'],
-                unexecuted_tail=len(proposed)-len(events),
+                unexecuted_tail=len(proposed)-len(events),pre_grade_interruptions=missing,
+                public_grades=trial.tests-missing,
+                role_seconds={k:sum(t['seconds'] for t in data['grade_times'].values()
+                                    if t['role']==k) for k in ('public','terminal','heldout')},
                 grade_seconds=sum(z['seconds'] for z in data['grade_times'].values()),
                 service_seconds=sum(q['seconds'] for q in requests))
 
@@ -151,7 +189,18 @@ def review(root):
     from .repairs import inventory
     from .design import blocks
     require(study['engine']==v.sha(v.__file__), 'Different engine version')
-    if study['cohort']=='pilot':
+    if study['cohort']=='pin':
+        from . import pinpoint
+        first=pinpoint.derive()
+        sources={r['condition']:r for r in pinpoint.specs(first)}
+        require(study['plan_order']==pinpoint.slots(first) and study['diagnostic']==v.sha(pinpoint.__file__),
+                'Unbound intervention')
+    elif study['cohort']=='hold':
+        from . import hold
+        sources={r['condition']:r for r,_ in hold.inventory()}
+        require(study['plan_order']==hold.slots() and study['derivation']==v.sha(hold.__file__),
+                'Unbound timing experiment')
+    elif study['cohort']=='pilot':
         sources={item['condition']:item for _,item in inventory()}
         require(len(study['plan_order'])==8,'Unexpected pilot size')
     else:
@@ -159,7 +208,12 @@ def review(root):
         cohort=study['cohort']
         rows=list(composition()) if cohort=='spool' else load()[0]
         sources={row['condition']:row for row in rows}
-        expected=blocks(rows) if cohort=='block1' else assignment(cohort,rows)
+        if cohort=='repeat':
+            from .repeat import assignment as repeat
+            expected=repeat(rows)
+            require(study['prior_design']==v.sha(ROOT/'block1/design.json'),'Changed adaptive parent')
+        else:
+            expected=blocks(rows) if cohort=='block1' else assignment(cohort,rows)
         require(expected==study['plan_order'],'Changed assignment')
     rows=[]
     ids=set()
@@ -181,7 +235,8 @@ def review(root):
         rows.append(replay(data))
     require(len(rows)==len(study['receipts'])==len({z['trial'] for z in rows}),'Duplicated trial')
     require(sum(r['tokens'] for r in rows)==study['usage']['tokens'],'Usage drift')
-    paired(rows)
+    if study['cohort'] not in ('pin','hold'):
+        paired(rows)
     return rows
 
 
@@ -191,4 +246,5 @@ if __name__=='__main__':
     p.add_argument('study',type=Path)
     args=p.parse_args()
     rows=review(args.study)
-    print(json.dumps(dict(rows=rows,effects=paired(rows)),indent=2))
+    effects=None if 'signal' in rows[0] or 'hint' in rows[0] else paired(rows)
+    print(json.dumps(dict(rows=rows,effects=effects),indent=2))

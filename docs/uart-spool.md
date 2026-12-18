@@ -78,3 +78,20 @@ SDK 可以负责注册和调度工具。文件权限、原始参数核对、任�
 ```sh
 env -i PATH="$PATH" DEEPSEEK_API_KEY=mechanism-only python3 -m research.phase_ii.sdk_check sdk-check
 ```
+
+## 公开引脚差异能否帮助定位错误？
+
+[一次真实求解](../experiments/phase-ii/spool/spool-00-00.json)的第 3 个动作写入一个有缺陷的队列。在清空请求有效时，发送端仍能看到有效数据。将这份**公开测试过的中间稿**作为修复起点，保留原始空骨架作为另一种起点。两者都要求完成同一份双项队列契约。[工业对照](../experiments/phase-ii/pin-controls.jsonl)覆盖原始稿、研究者修正的清空门控与另一份清空后仍保留内容的错误实现。研究者的改动不计入模型结果。
+
+[新实验](../experiments/phase-ii/pin/design.json)在每个起点分别提供普通类别或首个公开不匹配的事件编号、信号类型、预期值和实际值。DeepSeek 每格两次独立会话，均可测试四次，终局标准不变。
+
+| 起点与反馈 | 成功 / 启动 | 首测通过 | 完整修复链 | 报告 Token |
+| --- | ---: | ---: | ---: | ---: |
+| 骨架，类别 | 2 / 2 | 1 | 1 | 34,005 |
+| 骨架，引脚差异 | 1 / 2 | 0 | 1 | 58,763 |
+| 错误稿，类别 | 2 / 2 | 2 | 0 | 21,669 |
+| 错误稿，引脚差异 | 2 / 2 | 1 | 1 | 43,209 |
+
+[第 3 次](../experiments/phase-ii/pin/pin-02.json)得到第 5 号事件 valid 应为 0、实为 1 的反馈，修改后复验通过。[第 6 次](../experiments/phase-ii/pin/pin-05.json)四次收到同一差异，改变文件也未修复。七条差异都送入后续模型请求。详细反馈没有显示出一致的交付优势。因任务先按失败机制挑选，不能推广到别的模型或协议。
+
+[另排激励的 16 次观测](../experiments/phase-ii/pin-traces.jsonl)只用于复核实际测试过的版本。它们不是交互反馈。运行 `python3 -m research.phase_ii.pin_analysis` 重算，增加 `--simulate` 可用 Icarus 另跑。

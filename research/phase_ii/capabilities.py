@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import json
 
+from .screen import paused
 from .report import buckets, load, require, REGISTRY, ck
 
 # Expert reading of the finite contracts. A label describes a required skill,
@@ -92,6 +93,8 @@ def catalogue(rows):
         item['observed_feedback'] = sorted({z['feedback'] for z in group if z['feedback']})
         item['models'] = {k:outcomes(g) for k,g in buckets(group,'provider').items()}
         item['research_uses'] = ['provenance_review'] if r['review_condition'] else uses(group)
+        if paused(r):
+            item['research_uses'] = ['verifier_review']
         yield item
 
 
@@ -110,10 +113,10 @@ def uses(rows):
     return tags
 
 
-def select(rows, policy, count):
+def select(rows, policy, count, *, archived=False):
     """One condition per base. No reserved outcomes or cross-model future results."""
     require(len({r['provider'] for r in rows})==1, 'Use one provider')
-    candidates = [t for t in catalogue(rows) if not t['review_condition']]
+    candidates = [t for t in catalogue(rows) if not t['review_condition'] and (archived or not paused(t))]
     require(0<count<=len({t['base'] for t in candidates}),'Not enough independent bases')
     chosen, bases, features = [], set(), set()
     def tags(t):
@@ -142,7 +145,7 @@ def retrospective(rows, count):
         earlier = [z for z in group if z['repeat']<3]
         later = {z['condition']:z for z in group if z['repeat']==3}
         for policy in ('coverage','cost','failure','hybrid'):
-            chosen = select(earlier,policy,count)
+            chosen = select(earlier,policy,count,archived=True)
             trials = [later[t['condition']] for t in chosen]
             results.setdefault(provider,{})[policy] = dict(
                 interfaces=len({t['interface'] for t in chosen}),

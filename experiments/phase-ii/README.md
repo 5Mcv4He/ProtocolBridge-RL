@@ -2,6 +2,33 @@
 
 [版本审计](../../docs/phase-ii-evidence.md)中有 549 份原样提交取得相符的公开与终局二值结果。如果两次执行依赖同一个错误假设，两次通过也会留下盲点。这里固定模型当时提交的字节，另写激励与预期行为，再用合法结构和功能错误挑战新判据。结果单列，原始奖励不变。
 
+## 为什么暂停五份已通过历史门禁的路由任务？
+
+AXI 写地址和写数据可以先后到达。地址握手后，请求方不再需要把旧地址保留在引脚上。如果桥在数据到达时重新查看了地址引脚，就可能错误拒绝一笔已接收的写入，或者把它发给另一个目标。
+
+[成对检查](../../research/phase_ii/aperture.py)固定相同事务，先[保持地址](router-stable.jsonl)，再[只改变无效期写地址最高位](router-toggle.jsonl)。改变前后所有地址都对齐。检查器根据地址表选择目标、计算局部偏移，驱动不同目标的等待和错误应答，并核对错误应答时的读值和背压期间的响应。每次只在上次响应退休后发起下一笔，不能验证多笔并发。
+
+| 原成功稿 | 保持旧地址 | 只翻转最高位 |
+| --- | --- | --- |
+| [roundworda](../cross-model-v1/paired-study/training/qwen-04b7d625bb5349fbf3af-01.json) | 通过 | 映射写在 APB 完成前返回 B |
+| [batcha](../cross-model-v1/paired-study/training/deepseek-0ea8f99fe97bd42793b2-02.json) | 通过 | 同类提前响应 |
+| [batche](../cross-model-v1/paired-study/training/deepseek-792d8ec98f7d0a457ea4-02.json) | 通过 | PSEL 应选目标 1，实际选目标 0 |
+| [roundwordq](../cross-model-v1/paired-study/training/qwen-8d6607f081df26da337d-01.json) | 未收齐写请求即响应 | 同一错误 |
+
+第四份在回到空闲态时尚未清掉上一笔的接收标志。请求方立即发起下一次写入时，桥即使没有给出 READY 也会记录 VALID。只在请求前[插入一拍空闲](router-bubble.jsonl)，原失败稿和合法对照都通过。此实验用于定位缺陷，不能以插入空闲后的通过替代原要求。
+
+最初的[扰动检查](router-probe.jsonl)同时改变多个空闲引脚。随后两份成对记录各含 68 次历史提交与 21 份对照。六份合法结构通过，十五份错误控制均在指定检查点产生反例。主实验中五份 v5 路由任务共 30 次启动，其中 16 次成功。四个反例涉及两侧模型。同一判据覆盖其余成功稿，故本阶段先将全族移出常规采样和示范选择。旧门禁、奖励和历史对比保留。检查出现编译错误时不据此判功能错误。部分历史失败能通过这组较窄的检查，尤其是组合桥仍需验证并发。
+
+另外，三份 roundword 规格的地址表已支持非整页窗口，文字仍声称最后一个字地址总以 ffc 结尾。比如 roundworda 的首段截止字节为 0x2007，最后一个对齐字从 0x2004 开始。按原表而非错误提示进行上述检查，不能据此推断文字冲突对模型行为的影响。三个[修正候选](../../task_families/router_aperture.py)分别核对原布局，按上界减三生成末字地址，并绑定原清单和规格。仍需独立工业门禁和新的运行资格。旧包不得直接换文案继承准入。
+
+```sh
+python3 -c 'from research.phase_ii.aperture import reconcile; print(reconcile())'
+python3 -m research.phase_ii.aperture --mode toggle
+python3 -m task_families.router_aperture FROZEN_WORD_PACKAGE NEW_DIRECTORY
+```
+
+首条命令检查公开证据，第二条用 Icarus 重跑历史提交。最后一条需要已生成的对应路由包。把新包按任务名放入同级目录，对第二条命令增加 `--packages PARENT_DIRECTORY` 可连同对应控制运行。
+
 ## 哪些交付接受了复验
 
 首轮从主矩阵逐条提取以下五类实现或检查器的**全部提交**，包括失败和空奖励。调试激励、修复补丁等其他交付物不混入 RTL。覆盖 52 个条件、282 份文件，含 168/536 份原成功交付。这一选择同时覆盖了高失败的桥接、容易通过的局部修复、状态模型和逐拍时序。它不能估计整个项目的误判率。

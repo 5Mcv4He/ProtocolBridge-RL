@@ -6,7 +6,7 @@
 
 单侧服务中断时，[暂停与恢复](../research/cross_model_rejoin.py)保留该侧未执行的位置，另一侧按原顺序推进。重新合并时逐侧检查顺序。[中断核验](../research/cross_model_handoff.py)只处理能从完整回执重放的单个公开仿真超时或限流，保留空奖励，重新确认下一未启动位置。若出现连续中断、记录漂移或未知错误，则暂停复核。首次请求被拒且尚无模型回答的记录单列。[另行启动的试次](../research/cross_model_checker_retry.py)在独立目录运行，核对首个请求、起点和预算，使用新评分回执。[入口核对](../experiments/cross-model-v1/binding-review.json)与实际模型启动分开统计。
 
-生成 RTL 实例中，二十二份寄存器经新版消费资格恢复，四份 AHB 共享构建实例与两份多目标桥已完成准入，[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥，[独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后组合桥恢复，[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后一度只开放三十一份。[有序端口比较与独立对照](../experiments/semantic-calibration-v1/ahb.md)后，具备两种新证据的任务池可以开放全部五十三份；生产候选、实际准入与模型采样分别统计。[首轮求解研究](rollout-calibration-report.md)把启动记录、实际工具反馈、提交版本与独立判定逐层核对。[第二轮](rollout-calibration-round2.md)从已审计的公开失败中提取起点，绑定初始文件和原任务的完整功能判据，再用独立会话复验。尚未接入在线参数训练。
+生成 RTL 实例中，二十二份寄存器经新版消费资格恢复，四份 AHB 共享构建实例与两份多目标桥已完成准入，[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥，[独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后组合桥恢复，[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后一度只开放三十一份。[有序端口比较与独立对照](../experiments/semantic-calibration-v1/ahb.md)后，具备两种新证据的任务池曾开放全部五十三份。当前[路由复审](../experiments/phase-ii/README.md)将其中五份隔离，完整索引下剩四十八份；生产候选、实际准入与模型采样分别统计。[首轮求解研究](rollout-calibration-report.md)把启动记录、实际工具反馈、提交版本与独立判定逐层核对。[第二轮](rollout-calibration-round2.md)从已审计的公开失败中提取起点，绑定初始文件和原任务的完整功能判据，再用独立会话复验。尚未接入在线参数训练。
 
 ![工业资源与契约经过有限生成、分层准入和任务池，再进入实际求解与独立评分；数据策略反向指导生产。](diagrams/task-production-architecture.svg)
 
@@ -26,7 +26,7 @@
 | 跨域批次 | [材料与准入控制器](cross-domain-production.md)：冻结新契约，按既有领域判据验收；[新控制器](banked-crossdomain-production.md)保留原跨域分组和恢复路径；[新增 AHB 共享构建与实例收据](ahb-banked-production.md)单独版本化，逐例重算功能判据 |
 | 分层准入 | [质量门禁](task-quality-gate.md)；匹配公共运行机制证据与具体实例工业对照；[可信控制集合共享构建](register-banked-admission.md)另具方法与消费资格；[AHB 跨实例方法](ahb-cross-instance-build.md)已有等工作量对照，并完成[四实例准入及消费资格](ahb-banked-production.md) |
 | 生产分布与证据交付 | [跨域选择与成本回看](evidence-guided-production.md)：契约差异、实际成本与公开行为；完整批次重放后整理公共证据 |
-| 当前生成域任务池 | [task_pool_v13](../environment/task_pool_v13.py)，读取明确的准入、配置索引及新入口证据；不自动授权历史任务 |
+| 当前生成域任务池 | [研究筛选入口](../research/phase_ii/screen.py)先调用 [task_pool_v13](../environment/task_pool_v13.py)，读取明确的准入、配置索引及新入口证据；不自动授权历史任务 |
 | Agent 求解 | [原生四动作](native-tool-delivery-evaluation.md)与独立域运行器；[九动作环境](engineering-lab.md)仅在特定 X2P 配置验收 |
 | 轨迹与研究 | [数据交换 v1–v19](task-rollout-exchange.md)、[用途规则](trajectory-data-uses.md)、[当前库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json) |
 
@@ -43,7 +43,7 @@ Task 定义 Spec、起始材料和交付要求；Verifier 执行独立功能或�
 | 四个原始 X2P 任务 | 协议桥 RTL | `scripts/tasks.py`；各任务专用 VIP/UVM |
 | 七个历史生成 X2P 契约 | 路由、队列或组合桥 RTL | `scripts/tasks.py --package PACKAGE`；各自冻结包与工业准入 |
 | 24 个历史有限工程任务身份 | RTL、事务 JSON、Checker | `python3 -m environment.artifact_task.cli_v4 list`；参见[有限交付指南](tasks/README.md) |
-| 五十三份来源匹配，完整资格下全部开放 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
+| 五十三份来源匹配，四十八份通过后续筛选 | 路由桥、APB 寄存器、组合桥、单目标与多目标 AHB 转换 RTL | `python3 -m research.phase_ii.screen PRIVATE_POOL_INDEX PRIVATE_PROFILES`；各域匹配的生成包、工业对照及运行资格 |
 | SPMI 的扩展读写 | 补全字节定位与告警表达式 | [读回契约](../tasks/spmi_scoreboard_completion_v1/spec.md)与[独立账本](../verification_resources/spmi_capture_v1/readback.py) |
 | 双通道板级时序 | 有限整数约束表或[带符号增量](../task_families/io_patch_v1/task.py) | [DC 和 PrimeTime](../task_families/io_timing_v1/bank.py)比较相同网表上的八个路径变化。绝对余量不参与评分 |
 | 十一座历史桥的受限修复 | 选通、读目标、容量或队头表达式 | `python3 -m scripts.activity_pool_v5 --domain x2p`，[单笔桥](../task_families/legacy_repair_v1/combined.py)、[三座原始桥](../task_families/bridge_sites_v1/task.py)与[生成桥](../task_families/capsule_repair_v1/task.py)分别绑定评分范围 |

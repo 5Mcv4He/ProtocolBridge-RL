@@ -13,7 +13,7 @@ class PublicBundle(unittest.TestCase):
     def test_release_and_tampering(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/'delivery'
-            pin=dataset.export(root,['pilot'])
+            pin=dataset.export(root,['pilot'],archived=True)
             self.assertEqual(pin,'521a72e55ada443c52383b1cfb9853b3d644c13d9030fd8417d1ca822de0d033')
             out=subprocess.check_output([sys.executable,'-IS','consumer.py','.', '--sha256',pin],
                                         cwd=root,env={},text=True)

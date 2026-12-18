@@ -12,7 +12,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
-| 新准入任务池 | 53 份来源匹配，在具备完整证据的 [v13 入口](experiments/semantic-calibration-v1/ahb.md)全部开放。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
+| 新准入任务池 | 53 份在旧入口来源匹配。[引脚复验](experiments/phase-ii/README.md)发现历史成功稿出现反例，现行入口暂停 5 份路由，开放 48 份。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
 | 验证工程活动 | [77 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、十一个序列派生起点、串行接收覆盖与[换向断言](experiments/activity-v4/README.md#总线已经交还了吗)、读回检查、十一座桥的受限修复及板级时序约束补全与修复 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
@@ -200,7 +200,7 @@ mixed 与 status 两份实例在早期评分版本下完成了正反对照和运
 | 运行资格 | 真实工具机制、权限、预算、提交停止和反馈边界 |
 | 来源匹配准入 | 实际材料、实例对照、运行资格、配置与输入一致 |
 
-匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥。[复位前采样与重新准入](experiments/rollout-calibration-v2/reset-observation.md)后，新包恢复开放。随后[单目标 AHB 接口误拒复核](experiments/rollout-calibration-v2/bridge-local.md)暂停了 22 份使用旧预检的单目标入口。[新的语义入口](experiments/semantic-calibration-v1/ahb.md)分别验收逐实例与共享构建两条路径，逐份核对来源后恢复了这 22 份。旧版暂停与历史奖励不变。[质量门禁](docs/task-quality-gate.md) · [跨域查询](environment/task_pool_v13.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
+匹配的公共机制证据可在其适用范围内复用，具体实例仍须自己的工业对照。当前跨域池在来源匹配之外检查后续质量审查。二十二份寄存器曾因等价端口声明误拒绝暂停；[新源码入口与原生消费资格](docs/semantic-consumer-readmission.md)重新实测，并逐份复核未变的功能证据后，原四十七份实例恢复开放；随后[四份共享构建 AHB 实例](docs/ahb-banked-production.md)完成独立功能与消费验收。加上双目标与三目标桥，共五十三份来源匹配。新的[复位观测复核](experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)曾暂停两份组合桥。[复位前采样与重新准入](experiments/rollout-calibration-v2/reset-observation.md)后，新包恢复开放。随后[单目标 AHB 接口误拒复核](experiments/rollout-calibration-v2/bridge-local.md)暂停了 22 份使用旧预检的单目标入口。[新的语义入口](experiments/semantic-calibration-v1/ahb.md)分别验收逐实例与共享构建两条路径，逐份核对来源后恢复了这 22 份。旧版暂停与历史奖励不变。[质量门禁](docs/task-quality-gate.md) · [含质量暂停的跨域查询](research/phase_ii/screen.py) · [共用消费入口及真实验收](docs/material-task-consumer.md)。
 
 ### 4.3 Reward 的边界
 
@@ -328,7 +328,7 @@ python3 -m unittest discover -s tests -v
 另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的跨域实例需要匹配的可信本地任务包、准入与配置索引；当前质量审查另行限制可采样范围：
 
 ```bash
-python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX.json PRIVATE_PROFILES.json
+python3 -m research.phase_ii.screen PRIVATE_POOL_INDEX.json PRIVATE_PROFILES.json
 ```
 
 此入口重新核对准入、来源及后续质量审查，不从公开摘要直接授予运行资格。第二份参数指定单目标 AHB 的资格档案，缺失的入口保持暂停。见[任务池使用说明](docs/material-task-consumer.md#怎样使用)。跨域材料生产见[生成入口](docs/cross-domain-production.md#如何复用)，共享构建与逐实例工业准入见[当前批次入口](docs/banked-crossdomain-production.md#怎样复用)。各域的模型试次入口见[路由生产器](task_families/router_v6/README.md)、[寄存器当前运行指南](docs/semantic-consumer-readmission.md)和[组合运行指南](docs/composed-runtime-calibration.md)。

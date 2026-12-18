@@ -13,7 +13,7 @@ python3 -m research.phase_ii.dataset delivery --include pilot
 下方 pin 是此组合的清单摘要。应通过可信渠道向使用者提供摘要。交付目录内只有清单、任务表、记录表和标准库读取器。使用者从已核验的版本取得读取器，在执行前检查其来源。命令中的摘要核对目录内容，不能防止未经信任的程序冒充读取器。
 
 ```sh
-pin=521a72e55ada443c52383b1cfb9853b3d644c13d9030fd8417d1ca822de0d033
+pin=659781efe5d424a367aea164bfd28605c07ae9d934eb2a7eaea96603165471ea
 python3 -IS delivery/consumer.py delivery --sha256 "$pin"
 python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view tasks --filter requirements=capacity
 python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view trajectories --filter trial=pilot-03-01
@@ -27,10 +27,10 @@ python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view evaluation --fi
 | tasks | 150 | 主队列 148 个条件和 2 个先导起点，含可见规格、初始文件、工程义务、父关系与来源组 |
 | evaluation | 896 | 每次启动的结果、预算、限制和排除原因。主队列 888 次与先导 8 次独立报告 |
 | trajectories | 879 | 871 条主队列完整轨迹与 8 条先导轨迹，包含未提交和无效交付 |
-| solutions | 540 | 主队列 535 份和先导 5 份成功示范候选，允许重复文件，尚未人工逐份复核 |
+| solutions | 524 | 主队列 519 份和先导 5 份成功示范候选，允许重复文件，尚未人工逐份复核 |
 | failures | 355 | 285 条二值失败及 70 条空奖励，须按 category 和 reviewed 区分原因 |
 
-主队列 536 条成功中，启动计数偏差影响的条件有一份成功，因此排除后剩 535 份。被排除的成功仍保留在评估表，不能从失败表反推全部排除数。17 条中断只提供已有的部分证据。保留评估、私有测试、商业工具日志和可信参考不进入交付目录。
+主队列 536 条成功中，启动计数偏差影响的条件有一份成功，另因[路由复核](../experiments/phase-ii/README.md)排除五份同族任务的 16 份成功稿，剩 519 份。被排除的成功仍保留在评估表，不能从失败表反推全部排除数。17 条中断只提供已有的部分证据。保留评估、私有测试、商业工具日志和可信参考不进入交付目录。
 
 ## 用途和边界
 
@@ -38,10 +38,10 @@ python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view evaluation --fi
 - **偏好研究**。只比较任务、起点、验证器和工具配置均匹配的可信结果。空奖励、未提交和环境异常不能直接作为负例。按 keep_together 整组隔离学习与评估，新增派生条件继承父关系。公开任务仍有预训练污染风险。
 - **在线交互**。可执行环境需另行配置受控工作区、已准入评分入口及工具授权。离线记录未提供精确权重版本、行为概率或采样 Token ID，不能直接用于要求这些信息的在线策略更新。本项目没有据此验证参数训练收益。
 
-[导出实现](../research/phase_ii/dataset.py)和[独立读取器](../research/phase_ii/consumer.py)可用下方命令增加 32 次分组干预。新增 31 条完整轨迹、12 份正确交付候选和 1 次公开测试中断，原有两个队列的清单保持可复现。
+[导出实现](../research/phase_ii/dataset.py)和[独立读取器](../research/phase_ii/consumer.py)可用下方命令增加 32 次分组干预。新增 31 条完整轨迹、12 份正确交付候选和 1 次公开测试中断。为复算旧摘要，以下命令特意使用历史策略。当前选数请移除 `--archived` 并使用导出的新摘要。
 
 ```sh
-python3 -m research.phase_ii.dataset extended --include pilot --include block1
+python3 -m research.phase_ii.dataset extended --archived --include pilot --include block1
 pin=6152c4cdf75eeb349e1fbba8920c91c26f7adaa35eece8a7d3b44ab150042308
 python3 -IS extended/consumer.py extended --sha256 "$pin" --filter cohort=block1
 ```

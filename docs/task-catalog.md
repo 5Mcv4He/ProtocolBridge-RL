@@ -38,14 +38,14 @@ python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 
 该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
-两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v13](../environment/task_pool_v13.py)核对五份路由、两份组合、二十二份单目标 AHB、两份多目标 AHB 和二十二份寄存器，共五十三份来源匹配实例。[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)后暂停旧包。[新版独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后，组合桥恢复。[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后，旧入口暂停二十二份单目标桥。[v13 重新准入](../experiments/semantic-calibration-v1/ahb.md)保留原始证据，两条消费路径分别通过新资格验证，完整索引下开放五十三份。[端口声明质量复审](banked-task-calibration.md)曾暂停二十二份寄存器的新消费；[新语义入口与原生资格](semantic-consumer-readmission.md)已实际验收并逐份复核未变的功能证据，原四十七份恢复消费后，[四份新增 AHB 实例](ahb-banked-production.md)完成共享构建准入和独立消费资格，随后两份多目标桥通过独立准入。来源匹配、后续质量审查和新版消费资格分别检查。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
+两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v13](../environment/task_pool_v13.py)核对五份路由、两份组合、二十二份单目标 AHB、两份多目标 AHB 和二十二份寄存器，共五十三份来源匹配实例。[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)后暂停旧包。[新版独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后，组合桥恢复。[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后，旧入口暂停二十二份单目标桥。[v13 重新准入](../experiments/semantic-calibration-v1/ahb.md)保留原始证据，两条消费路径分别通过新资格验证，原完整索引下曾开放五十三份。现行[筛选入口](../research/phase_ii/screen.py)在核对来源后另行暂停五份单笔路由，开放四十八份。原因见[路由引脚复核](../experiments/phase-ii/README.md)。[端口声明质量复审](banked-task-calibration.md)曾暂停二十二份寄存器的新消费；[新语义入口与原生资格](semantic-consumer-readmission.md)已实际验收并逐份复核未变的功能证据，原四十七份恢复消费后，[四份新增 AHB 实例](ahb-banked-production.md)完成共享构建准入和独立消费资格，随后两份多目标桥通过独立准入。来源匹配、后续质量审查和新版消费资格分别检查。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 
 AHB 与寄存器共四十六份实例由版本化的共用消费入口处理，其他七份保持历史入口。[跨域两轮批次](evidence-guided-production.md)增加其中十二份：36 份新材料中预选十二份，每份完成独立工业对照；随后三份通过[共享构建准入](register-banked-admission.md)，剩余二十一份又完成[完整跨域验收](banked-crossdomain-production.md)，36 份候选现均准入。[历史准入快照](../experiments/task-space-v2/banked-backlog-v1/pool.json)记录当时身份与来源；[质量暂停时快照](../experiments/task-space-v2/banked-calibration-v1/pool-after-review.json)与[新版恢复快照](../experiments/task-space-v2/semantic-consumer-v3/pool.json)分别保留。四条历史求解见[校准报告](banked-task-calibration.md)，新消费链路另有[一条独立校准](semantic-consumer-readmission.md)，不续跑已停止批次。
 
 mixed 与 status 均有[历史求解记录](../experiments/rollout-calibration-v2/results/tasks.csv)，不可跨版本合并计算难度。v2 原生运行资格来自零模型机制检查。早期新 RO 与混合契约各完成一条[真实模型求解](cross-domain-calibration.md)，分别首候选通过和公开失败后修复通过；AHB 上界窄访问试次仍失败。角色、功能对照与运行资格仍分别核对；[组合运行说明](composed-runtime-calibration.md)解释各层证据怎样关联。
 
 ```sh
-python3 -m environment.task_pool_v13 PRIVATE_POOL_INDEX.json PRIVATE_PROFILES.json
+python3 -m research.phase_ii.screen PRIVATE_POOL_INDEX.json PRIVATE_PROFILES.json
 ```
 
 当前索引采用 `qualified-task-pool-index-v9`。`entries` 中每项显式指定可信本地的 `admission` 与 `config`；共用消费条目还需 `consumer_qualification`。旧索引与入口保持其版本范围，不能只改 schema 来继承资格。

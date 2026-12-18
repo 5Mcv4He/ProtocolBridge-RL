@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
-from . import capabilities, consumer, repairs, study
+from . import capabilities, consumer, repairs, study, screen
 from .report import ck, load, STUDY, require
 
 
@@ -19,7 +19,8 @@ def records(rows, include):
             key=z['trial']
             yield cohort,dict(z,model='deepseek-flash',provider='deepseek',
                               reviewed=z['stop']!='public_infrastructure',
-                              feedback='category+state' if z['limits']['status'] else 'category'),root/(key+'.json')
+                              feedback=('category+first_difference' if z.get('signal') else
+                                        'category+state' if z['limits']['status'] else 'category')),root/(key+'.json')
 
 
 def usage(task,r):
@@ -29,6 +30,8 @@ def usage(task,r):
                        else 'incomplete_audit')
     if task['review_condition']:
         reasons.append('launch_accounting')
+    if task.get('quality_pause'):
+        reasons.append(task['quality_pause'])
     if not r['submitted']:
         reasons.append('not_submitted')
     if r['reward'] is None:
@@ -61,9 +64,11 @@ def catalogue(rows):
     return items
 
 
-def export(root, include):
+def export(root, include, *, archived=False):
     rows,_=load()
     tasks=catalogue(rows)
+    if 'pin' in include:
+        require('spool' in include,'Include the published UART parents first')
     if 'spool' in include:
         from .extension import composition
         # Join the historical TX family rather than splitting by frame format.
@@ -76,6 +81,24 @@ def export(root, include):
                 complexity='inflight_and_waiting',faults=[],gate='uart-spool-v1',
                 verifier='queue-pin-plus-wire-v1',runtime='revision-study-v1',public_protocol='category',
                 parent=None,review_condition=False,keep_together=next(iter(sender_groups)))
+    if 'pin' in include:
+        from . import pinpoint
+        base,repair=pinpoint.specs(pinpoint.derive())
+        parent=tasks[base['condition']]
+        tasks[repair['condition']]=dict(parent,**repair,activity='debug',primary='debug',
+            requirements=sorted(set(parent['requirements'])|{'debug'}),
+            goal='repair_full_contract',start='failed_public_candidate')
+    if 'hold' in include:
+        from . import hold
+        for item,_ in hold.inventory():
+            parent=tasks[item['parent']]
+            tasks[item['condition']]=dict(parent,**item,activity='debug',primary='timing',
+                requirements=sorted(set(parent['requirements'])|{'debug'}),
+                goal='repair_full_contract',start='failed_submission')
+    if not archived:
+        for t in tasks.values():
+            if screen.paused(t):
+                t['quality_pause']=screen.REASON
     root.mkdir(parents=True,exist_ok=False)
     seen=set()
     n=0
@@ -112,10 +135,14 @@ def export(root, include):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    p.add_argument('--include',action='append',default=[],choices=['pilot','block1','block2','spool'])
+    p.add_argument('--include',action='append',default=[],choices=['pilot','block1','block2','spool','pin','repeat','hold'])
+    p.add_argument('--archived',action='store_true',
+                   help='Rebuild pre-router-review selections for historical analysis only')
     args=p.parse_args()
+    require(not args.archived or set(args.include)<={'pilot','block1','spool'},
+            'Archived selections cannot be used for new studies')
     require(len(set(args.include))==len(args.include),'Repeated cohort')
-    print(export(args.output,args.include))
+    print(export(args.output,args.include,archived=args.archived))
 
 
 if __name__=='__main__':
