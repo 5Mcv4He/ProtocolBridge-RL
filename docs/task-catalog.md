@@ -4,6 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| 历史失败稿整文件修复 | [两个 Checker 与两种总线对象](capability-study.md) | `python3 -m research.phase_ii.repairs` 查看独立起点，沿用原父任务的功能契约 |
 | 诊断激励、串行覆盖与断言、读回检查、历史桥受限修复和时序约束补全 | [当前清单](../experiments/activity-v4/admissions.json)与[模型窗口的活动清单](../experiments/activity-v4/results/activities.csv) | `python3 -m scripts.activity_pool_v5 --compact` |
 | 原始单笔、路由、队列、解耦桥（4 个） | 根 [Registry](../tasks/registry.json) | `python3 scripts/tasks.py list`，下文给出生命周期命令 |
 | 路由族、队列族、组合桥（7 个） | 各生成包及来源清单 | `python3 scripts/tasks.py --package PACKAGE list`，包内独立准入 |

@@ -12,6 +12,8 @@
 
 [原尺寸图](diagrams/task-production-architecture.svg)。
 
+[失败派生](capability-study.md)从通过来源审计的提交回到生产端。新条件同时绑定旧规格、错误源码、修复交付要求和父任务。原有功能门禁仍需匹配，公开和终局的正反对照重新执行。
+
 | 系统环节 | 当前实现与入口 |
 | --- | --- |
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v2/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |
