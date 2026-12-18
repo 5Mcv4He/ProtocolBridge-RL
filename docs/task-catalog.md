@@ -4,7 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
-| [六类状态、接口与检错任务](phase-iv-consumption.md) | 52 份契约、447 种冻结的规格与起点组合，含下两行及派生条件。显示旧版仅限历史，当前用 `pixel-revised` | `python3 -m research.phase_iv.suite summary`。查阅、重建与独立复验，运行配置不等于已求解会话 |
+| [六类状态、接口与检错任务](phase-iv-consumption.md) | 当前 48 份基础契约、336 种规格与起点及判据组合。旧显示与旧闪存分组单列，冻结清单另计 | `python3 -m research.phase_iv.suite summary --current`。查阅、重建与独立复验，运行配置不等于已求解会话 |
 | [扫描与主机并发更新](../experiments/phase-iv/README.md#扫描和主机同时写入时谁保留结果)（研究入口） | 一种设计来源，8 份契约、56 个完整模块设计与修复起点 | `python3 -m research.phase_iv.scan_gate` 核对控制和首次偏离 |
 | [双声道接收邮箱](../experiments/phase-iv/README.md#从引脚到带覆盖策略的接收邮箱)（研究入口） | 一种设计来源，12 份契约、60 个控制修复起点 | `python3 -m research.phase_iv.audio_gate` 核对开放与工业控制 |
 | [修订路由评分](../experiments/phase-iii/README.md#修订后的路由评分能拒绝旧成功稿吗)（研究入口） | 五个旧路由契约的独立修订，旧入口暂停。[完整实现研究入口](../experiments/phase-iv/README.md#修订路由的完整实现入口)另验第二种合法结构 | `python3 -m research.phase_iii.routing_study` 对齐原检查和双向引脚复核 |

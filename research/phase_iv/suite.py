@@ -22,6 +22,8 @@ PROFILES = tuple(k+'-budget' for k in GATES if k!='burst')+tuple(
     k+'-repair' for k in ('stereo','scan','pixel','page'))+('pin-scope','burst-scope')
 ARCHIVE = ('pixel-budget','pixel-repair')
 EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised','pixel-line','page-path')
+RESEARCH_ONLY = ('page-budget','page-repair')
+CURRENT = tuple(k for k in PROFILES+EXTENSIONS if k not in ARCHIVE+RESEARCH_ONLY)
 CAPABILITIES = {
     'stereo':('I2S receive','word boundary, mailbox and clear priority','policy.sv'),
     'scan':('JTAG scan','state transitions, serial order and host update conflicts','target.sv'),
@@ -77,6 +79,7 @@ def catalog(profiles=PROFILES):
             key = v.api.digest(identity)
             entry = groups.setdefault(key,dict(identity,key=key,source=label,role=role,
                       historical_only=profile in ARCHIVE,
+                      current=profile in CURRENT,
                       capability=ability,origin=s['origin'],parent=s.get('parent_trial'),slots=[]))
             entry['slots'].append(dict(profile=profile,trial=trial))
     return groups
@@ -171,7 +174,9 @@ def run(profile,trial,out,send,prefix=None,*,historical=False):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('action',choices=['summary','list','start','grade'])
-    cli.add_argument('--profile',choices=PROFILES+EXTENSIONS)
+    selection = cli.add_mutually_exclusive_group()
+    selection.add_argument('--profile',choices=PROFILES+EXTENSIONS)
+    selection.add_argument('--current',action='store_true',help='Query supported open profiles including extensions')
     cli.add_argument('--trial')
     cli.add_argument('--historical',action='store_true',help='Explicit replay of superseded grading')
     cli.add_argument('--src',type=Path)
@@ -179,7 +184,8 @@ def main():
     cli.add_argument('--prefix',type=Path)
     args = cli.parse_args()
     if args.action in ('summary','list'):
-        rows = list(catalog([args.profile] if args.profile else PROFILES).values())
+        profiles = [args.profile] if args.profile else CURRENT if args.current else PROFILES
+        rows = list(catalog(profiles).values())
         if args.action=='list':
             for row in rows:
                 print(json.dumps(row))

@@ -55,3 +55,11 @@ class Consumption(TestCase):
             grade = suite.evaluate(profile,row['trial'],out/'input'/'target.sv',Path(tmp)/'grade',prefix)
             self.assertEqual(grade['terminal']['reward'],0)
             self.assertEqual(grade['terminal']['source_sha256'],row['start'])
+
+    def test_current_scope(self):
+        self.assertTrue(set(suite.CURRENT).isdisjoint(suite.ARCHIVE+suite.RESEARCH_ONLY))
+        rows = list(suite.catalog(suite.CURRENT).values())
+        self.assertTrue(all(r['current'] and not r['historical_only'] for r in rows))
+        actual = suite.counts(rows)
+        self.assertEqual([actual[k] for k in ('sources','contracts','starts','artifacts','configurations','slots')],
+                         [6,48,336,233,1359,1391])

@@ -2,7 +2,9 @@
 
 **将成熟工业验证资源与芯片工程知识转化为可持续生产、可交互、具有可信奖励的 Agent 学习任务。**
 
-[显示监测两份误通过与现行资格](experiments/phase-iv/README.md#行切换时应当比较哪一个像素) · [取回真实错误稿、接入求解器并独立评分](docs/phase-iv-consumption.md) · [查看芯片接口实测与模型修复证据](experiments/phase-iv/README.md)
+[任务、求解环境与数据消费](docs/phase-iv-consumption.md) · [工程证据与负面结果](experiments/phase-iv/README.md) · [显示监测误通过复审](experiments/phase-iv/README.md#行切换时应当比较哪一个像素)
+
+从 `python3 -m research.phase_iv.suite summary --current` 可以查询六类开放工程问题，涵盖 48 份基础契约和 336 种规格、初稿与判据组合。比如一次[闪存校验仿真中断](experiments/phase-iv/README.md#闪存校验电路为何停在同一仿真时刻)留下的源码，既能用来复现组合电路为何无法稳定，也能作为带独立验收的修复起点。
 
 [直接读取任务、解和轨迹](docs/evaluation-dataset.md) · [按工程能力选题](docs/capability-study.md) · [复核判据](experiments/phase-ii/README.md) · [串口与队列组合验证](docs/uart-spool.md)
 
