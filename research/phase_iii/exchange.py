@@ -65,7 +65,10 @@ def replay(data):
 
     def send(i, request, timeout):
         nonlocal tokens, cache
-        if slot['feedback']=='read_first_service_edge_v1':
+        if slot['feedback']=='service_boundary_probe':
+            from . import sideband
+            request = sideband.request(request)
+        elif slot['feedback']=='read_first_service_edge_v1':
             from . import service_scope
             request = service_scope.request(request)
         call = data['calls'][i-1]

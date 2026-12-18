@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
-在[开放工程复验](task-catalog.md#开放工程复验)中，操作员按冻结条件重建规格和初稿。求解侧只接触导出的两份文件。操作员将提交副本交给原任务判据，在临时目录中重新仿真并复核回执。这个入口与工业任务池及离线数据读取器分开。
+在[开放工程复验](task-catalog.md#开放工程复验)中，操作员按冻结条件重建规格和初稿。求解侧只接触导出的两份文件。操作员将提交副本交给原任务判据，在临时目录中重新仿真并复核回执。这个入口与工业任务池及离线数据读取器分开。受限连续赋值在公开、终局、保留三个角色上统一检查[运算符边界](../experiments/phase-iii/README.md#文本能否按原意进入仿真)。[本地使能与外设组合](../task_families/sampled_service/contract.py)只在新帧准入时使用采样结果，保留原有状态转移。
 
 当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。主实验冻结的 93 个基础身份包括 35 个历史任务、53 份来源匹配的生成 RTL 实例和一个 [UART 主动驱动的接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，另有两个串行接收边界对象、一个 SPMI 读回对象和一个双通道时序约束对象。43 个诊断条件按父对象关联。[双服务函数调用](../experiments/cross-model-v1/README.md)走独立服务适配层，复用受控文件、动作、提交和专业评分路径。[配对队列](../research/cross_model_v1/campaign.py)按模型、条件和重复序号绑定试次。两侧均已通过 SWD 真实工具交互检查。[派生试验](../experiments/cross-model-v1/README.md#从失败制品派生新任务)另行冻结起点和预算。父任务、错误制品和派生试次沿用同一来源分组，主队列恢复前合并核对两条路径的消耗。[服务限流复核](../research/cross_model_rate.py)在首次未返回请求处终止重放，分开保存报告用量和未决请求预留。[编译错误复核](../research/cross_model_compile_review.py)只在编译失败且没有仿真运行时采用编译器证据，成功编译后的运行版本核验保持原样。[顺序执行入口](../research/cross_model_dispatch.py)按冻结顺序交替安排每对的首个服务，在第一侧开始前同时检查双方剩余额度。[中断复核](../research/cross_model_interrupt.py)将请求、未送达反馈与原始工具证据绑定。[续跑入口](../research/cross_model_resume.py)冻结主队列和各分支的累计请求回执，按服务共同计量，跳过已复核中断，遇到未知状态即停。
 

@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('service_boundary_probe','service_boundary_difference'):
+        from . import sideband
+        return sideband.attach(s,slot)
     if policy in ('sequence_failure_class_v1','sequence_wave_v1'):
         from . import wave_study
         return wave_study.attach(s,slot)
@@ -85,7 +88,10 @@ def run(folder, task, files, grade, slot, send):
     def clock():
         times.append(time.monotonic())
         return times[-1]
-    if slot['feedback']=='read_first_service_edge_v1':
+    if slot['feedback']=='service_boundary_probe':
+        from . import sideband
+        reason = v.solve(s,lambda i,b,t:send(i,sideband.request(b),t),clock)
+    elif slot['feedback']=='read_first_service_edge_v1':
         from .service_scope import request
         reason = v.solve(s,lambda i,b,t:send(i,request(b),t),clock)
     else:
