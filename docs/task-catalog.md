@@ -145,3 +145,30 @@ python3 -m environment.artifact_task.cli_v4 list
 ## 功能保持的固定流程结构优化
 
 [位计数预算任务](bitfold-optimization-evaluation.md)新增资源约束，要求完整功能与两类等价通过后，映射单元数不超过22。15项门禁与一条真实回归失败轨迹已完成。该历史目录合计35个身份、33个去重功能／结构契约；[目录v4](../tasks/artifact-registry-v4.json)与cli_v4列出24个有限任务。production_v8只材料化这份经审阅契约，不宣称任意PPA任务生成。
+
+
+## 开放工程复验
+
+以接收器中断逻辑为例。给定输入线的过阈时间、采样时刻以及清除和置位的优先级，求解者需要修复一条连续赋值。用 [suite](../research/phase_iii/suite.py) 选择实验中的一个真实起点，先导出题面和文件，再检查修改。本次复核使用 Python 3.14，评分还需能从命令行运行 Icarus Verilog 和 vvp，实测版本 13.0。若工具不在搜索路径中，给评分命令追加 `--prefix` 和安装前缀。
+
+```bash
+python3 -m research.phase_iii.suite list --profile logic-study
+python3 -m research.phase_iii.suite prepare logic-study logic-0-00-1 my-repair
+python3 -m research.phase_iii.suite check logic-study logic-0-00-1 my-repair/decision.sv
+python3 -m research.phase_iii.suite recheck --profile logic-study
+```
+
+刚导出的原稿会报功能错误。按规格修改后重新执行第三条命令，核对返回的制品摘要、判定类别与奖励。第四条命令从归档重建每个工作区，重新评分每份真实提交并检查是否与原记录一致。去掉 `--profile` 可复查整组开放实验。重新评分不会向历史会话补交文件。
+
+| 可选实验组 | 实际工程活动 |
+|---|---|
+| cells、pairs、encoding、logic-study | 修复采样逻辑，使用位置项、具名条件项或连续赋值 |
+| witnesses、pin-study、active-study、partial-study | 生成或修复能触发特定误报、漏报的输入 |
+| service0、service1、scope-study | 修复 LIN 帧结束时的邮箱接纳、响应或通知决策 |
+| wave-study、reduce-study | 生成最短区分序列，或从真实过长稿继续 |
+
+这 13 组产生了 807 次会话。曾独立从干净源码生成全部起点，重新运行 778 份提交，摘要、结果、评分类型与验证完成标记一致。29 次没有提交。这个检验能发现材料或执行漂移，不能排除评分器自身的共同盲区。它不覆盖商业评分器。
+
+`list` 默认按起点、反馈与预算去重。807 次对应 252 个原始条件标识。序列缩减组有 20 个单命令起点沿用同一序列任务，来源标识不同。逐一核对规格、初稿和评分器后，得到 232 个起点和 526 个可选配置。用 `base_condition` 查询同源起点，`aliases` 记录同配置的其他身份。不同反馈的历史会话分开保留。文件相同不能推断所有研究条件等价。
+
+操作员可在新目录中调用 `bind` 装配会话，获得实验条件、任务说明、公开文件、独立评分器和回执复核函数。只将 `export` 导出的两个文件交给求解者。公开数据支持研究复现，不能把整个仓库放在正式盲测的模型工作区内。原始 HSPICE 测量和 LIN 引脚采集作为冻结的工程输入，开放检查不会重新执行这两项商业工作。

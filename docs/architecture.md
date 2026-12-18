@@ -2,6 +2,8 @@
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
+在[开放工程复验](task-catalog.md#开放工程复验)中，操作员按冻结条件重建规格和初稿。求解侧只接触导出的两份文件。操作员将提交副本交给原任务判据，在临时目录中重新仿真并复核回执。这个入口与工业任务池及离线数据读取器分开。
+
 当前系统包括工程任务生产、受控 Agent 求解与数据策略三个相互连接的部分。主实验冻结的 93 个基础身份包括 35 个历史任务、53 份来源匹配的生成 RTL 实例和一个 [UART 主动驱动的接收覆盖任务](../tasks/uart_rx_sequence_v1/spec.md)，另有两个串行接收边界对象、一个 SPMI 读回对象和一个双通道时序约束对象。43 个诊断条件按父对象关联。[双服务函数调用](../experiments/cross-model-v1/README.md)走独立服务适配层，复用受控文件、动作、提交和专业评分路径。[配对队列](../research/cross_model_v1/campaign.py)按模型、条件和重复序号绑定试次。两侧均已通过 SWD 真实工具交互检查。[派生试验](../experiments/cross-model-v1/README.md#从失败制品派生新任务)另行冻结起点和预算。父任务、错误制品和派生试次沿用同一来源分组，主队列恢复前合并核对两条路径的消耗。[服务限流复核](../research/cross_model_rate.py)在首次未返回请求处终止重放，分开保存报告用量和未决请求预留。[编译错误复核](../research/cross_model_compile_review.py)只在编译失败且没有仿真运行时采用编译器证据，成功编译后的运行版本核验保持原样。[顺序执行入口](../research/cross_model_dispatch.py)按冻结顺序交替安排每对的首个服务，在第一侧开始前同时检查双方剩余额度。[中断复核](../research/cross_model_interrupt.py)将请求、未送达反馈与原始工具证据绑定。[续跑入口](../research/cross_model_resume.py)冻结主队列和各分支的累计请求回执，按服务共同计量，跳过已复核中断，遇到未知状态即停。
 
 [接收器研究入口](../experiments/phase-iii/README.md#从采样时刻到接收器状态)复用单文件会话和独立终局。工具先测量线路，求解时用已冻结的过阈时间驱动数字仿真；独立解析判据交叉核对每份提交。从失败电路派生的诊断任务还会检查目标方向是否存在可行输入，按位串或高电平引脚集合检查误报与漏报。单输出逻辑修复还可复用[受限赋值解析器](../task_families/decision_logic/session.py)，将命名表达式与同一张真值表逐项核对。[LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态)把实测发布方、校验结果与本地控制组合，另用穷举判据复核控制决策。[连续事件诊断](../experiments/phase-iii/README.md#连续事件能区分三个控制器吗)将单拍决策接回各自的状态寄存器，比较完整波形和独立的最短序列搜索。这些研究入口与下图的工业生产池分别统计。
