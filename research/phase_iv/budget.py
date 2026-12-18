@@ -6,11 +6,12 @@ from random import Random
 from statistics import mean
 
 from research.phase_iii import reader, exchange
-from . import audio_suite, scan_suite
+from . import audio_suite, scan_suite, pixel_suite
 from .audio_suite import require, v
 
 ROOT = audio_suite.audio_wire.ROOT
-STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532)}
+STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
+           'pixel-budget':(pixel_suite,50137)}
 
 
 def order(cohort):
