@@ -60,6 +60,7 @@ python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter f
 - `tasks` 按运行配置去重，`evaluation` 保留逐试次分母，`costs` 分组计算时间和估算费用。
 - `trajectories` 保留中断前缀。需要完整记录时加 `--filter reviewed=true`。用 `--filter reward=null` 追查缺失结果。这里的 `failures` 只取可信零奖励。
 - `solutions` 是成功交付候选。`repairs` 还要求已送达的真实失败、内容变化、随后同稿复验通过及终局成功。两者重叠。
+- 从仓库运行 `python3 -m research.phase_iv.scorecard released --sha256 "$pin"` 可按工程来源、批次与活动复核分母。来源等权按设计系列平均，文件关联组另算。金额按研究预设缓存情景估算，耗时按会话相加，并发时不能当作墙钟。
 - 按 `keep_together` 整组隔离。门级测试与旧集合共用三字节的空数组初稿，联合最大组由 2,248 条扩大到 2,312 条。这不表明其参考电路与旧任务相同。加入其他批次时应重算关联，不能把独立导出包的组名直接当成跨包安全划分。
 
 没有精确权重、行为概率和完整采样 Token ID。保留样本用于工程评测、失败诊断与后训练候选审查，不能据此宣称同策略训练数据或训练效果。
