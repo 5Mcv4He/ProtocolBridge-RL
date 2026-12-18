@@ -16,6 +16,10 @@ STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
 
 
 def order(cohort):
+    if cohort=='page-revised':
+        from . import page_revision
+        yield from page_revision.panel()
+        return
     if cohort=='page-path':
         from . import page_path
         yield from page_path.allocation()

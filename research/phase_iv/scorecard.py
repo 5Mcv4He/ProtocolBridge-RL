@@ -8,6 +8,20 @@ from . import reader
 from .reader import require
 
 
+def stage(cohort):
+    """Group by research purpose. Enrollment overlaps in time across sources."""
+    if cohort.endswith('-budget'):
+        return 'baseline'
+    if cohort.endswith(('-repair','-scope')):
+        return 'repair_and_measurement'
+    if cohort.endswith('-local'):
+        return 'localization'
+    if cohort in ('page-revised','pixel-line','page-path'):
+        return 'corrected_interface'
+    require(cohort=='router-design','Unclassified cohort')
+    return 'industrial_route'
+
+
 def trial(row,d):
     slot = d['slot']
     tests = d['audit']['tests']
@@ -27,7 +41,7 @@ def trial(row,d):
             state = 'returned_to_tested_bytes'
     else:
         state = 'unsubmitted'
-    return dict(row,actions=len(d['trace']),engineering_source=row['cohort'].split('-')[0],
+    return dict(row,stage=stage(row['cohort']),actions=len(d['trace']),engineering_source=row['cohort'].split('-')[0],
                 delivery_status=state,any_pass=counts['PASS']>0,
                 final_public_pass=row['delivered_public_status']=='PASS',
                 first_pass_delivered=bool(row['first']=='PASS' and row['candidate']),
@@ -95,7 +109,7 @@ def summarize(rows):
 def describe(bundle,pin):
     rows = [trial(r,d) for r,d in reader.load(bundle,pin)]
     return dict(manifest=pin,all=summarize(rows),**{key:{label:summarize(group) for label,group
-                in split(rows,key).items()} for key in ('engineering_source','cohort','activity')})
+                in split(rows,key).items()} for key in ('engineering_source','cohort','activity','stage')})
 
 
 if __name__=='__main__':

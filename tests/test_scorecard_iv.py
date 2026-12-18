@@ -21,3 +21,49 @@ class Denominators(TestCase):
         self.assertIsNone(failures['raw_success_per_binary'])
         self.assertIsNone(failures['raw_success_per_submission'])
         self.assertEqual(failures['raw_success_per_launch'],0)
+
+    def test_published_totals(self):
+        from copy import deepcopy
+        from research.phase_iv import publication
+        data = budget.v.read(budget.ROOT/'publication.json')
+        self.assertEqual(publication.reconcile(data),data)
+        for field in ('requests','tokens','launches','scenario_cny'):
+            wrong = deepcopy(data)
+            wrong['cohort']['page-path'][field] += 1
+            with self.assertRaises(ValueError):
+                publication.reconcile(wrong)
+
+    def test_counts_from_public_responses(self):
+        import hashlib
+        import json
+        from collections import Counter
+        table = budget.v.read(budget.ROOT/'publication.json')
+        seen = set()
+        for name, row in table['cohort'].items():
+            sums = Counter()
+            with (budget.ROOT/(name+'.jsonl')).open() as f:
+                for line in f:
+                    raw = json.loads(line)
+                    key = raw['slot']['trial']
+                    self.assertNotIn(key,seen)
+                    seen.add(key)
+                    sums['launches'] += 1
+                    reward = raw['terminal']['reward']
+                    sums[{None:'unjudged',1:'accepted',0:'failed'}[reward]] += 1
+                    if 'submission' in raw:
+                        sums['submitted'] += 1
+                        digest = hashlib.sha256(raw['submission'].encode()).hexdigest()
+                        self.assertEqual(digest, raw['audit']['source'])
+                    else:
+                        self.assertIsNone(reward)
+                    for c in raw['calls']:
+                        self.assertEqual(c['response']['model'],'deepseek-flash')
+                        usage = c['response']['usage']
+                        sums['requests'] += 1
+                        sums['cache'] += usage['prompt_cache_hit_tokens']
+                        sums['output'] += usage['completion_tokens']
+                        sums['tokens'] += usage['prompt_tokens']+usage['completion_tokens']
+            for field in ('launches','accepted','failed','unjudged','submitted',
+                          'requests','cache','output','tokens'):
+                self.assertEqual(sums[field],row[field],(name,field))
+        self.assertEqual(len(seen),table['all']['launches'])
