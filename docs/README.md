@@ -11,6 +11,7 @@
 | 项目为什么做、完成到哪里 | [项目首页](../README.md)、[新契约生产与当前准入](task-space-production.md) |
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次请求、文件与终局复核](phase-ii-evidence.md) |
+| 怎么知道原判经得起另一套测试 | [五类交付的独立复验与检查器反例](../experiments/phase-ii/README.md) |
 | 选哪个任务、使用哪条执行路径 | [任务目录](task-catalog.md)、[有限工程任务指南](tasks/README.md) |
 | 工具能判断什么，尚不能证明什么 | [工具与证据层次](toolchain.md)、[VIP 接入范围](vip-inventory-r2020.12.md) |
 | 怎样区分错误、构造最短复现 | [跨对象实验证据](../experiments/activity-v1/README.md)、[实际选择与备选清单](../experiments/activity-v1/selection.json) |
