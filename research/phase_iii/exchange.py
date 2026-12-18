@@ -6,16 +6,23 @@ from environment.native_tools.package_batch import evidence_files
 from research.cross_model_v1.exchange import receipt
 from research.phase_ii import intervention as v
 from research.phase_ii.audit import behavior, fingerprint, require
-from .feedback import explain
+from .observe import attach, CELL, FIFO
 
 
 def project(folder, meta, files, grader, review):
     """Operator only. Re-evaluate the binding to raw grading records before projection."""
     from .runtime import audit
     slot = v.read(folder/'plan.json')['slot']
-    counts = audit(folder, meta, files, grader, review, slot)
+    if slot['feedback'] in (CELL, FIFO) or 'kind' in slot:
+        counts = validate(folder, meta, files, grader, review, slot)
+    else:
+        counts = audit(folder, meta, files, grader, review, slot)
     require(v.read(folder/'completion.json')['files'] == evidence_files(folder)
             and counts == v.read(folder/'result.json'), 'Unsealed run')
+    return projection(folder, meta, files, slot, counts, v.sha(folder/'completion.json'))
+
+
+def projection(folder, meta, files, slot, counts, seal):
     calls = []
     for p in sorted(folder.glob('api-*.json')):
         record = v.read(p)
@@ -30,7 +37,7 @@ def project(folder, meta, files, grader, review):
     d = folder/'session'
     data = dict(schema='public-observation-1', provider='deepseek', model='deepseek-flash',
                 token_ids=None, behavior_probabilities=None, exact_weights=None,
-                seal=v.sha(folder/'completion.json'), slot=slot, task=meta,
+                seal=seal, slot=slot, task=meta,
                 initial={name: f.read_bytes().decode() for name, f in files.items()},
                 calls=calls, trace=v.read(d/'trace.json'), stop=v.read(folder/'stop.json'),
                 public={f.name: receipt(v.read(f/'result.json')) for f in d.glob('public-*')},
@@ -86,7 +93,7 @@ def replay(data):
             files[key] = root/key
             files[key].write_bytes(text.encode())
         s = v.start(root, meta, files, grade, limits)
-        explain(s, slot['feedback'])
+        attach(s, slot)
         times = iter(stop['clock'])
         end = v.solve(s, send, lambda: next(times))
         require(next(times,None) is None and stop['clock']==sorted(stop['clock'])
@@ -128,3 +135,44 @@ def replay(data):
     measures = behavior(events, slot['initial'], s.submitted, r['reward'])
     return {**slot, **audit, **measures, 'cache_tokens':cache, 'seconds':data['seconds'],
             'grade_seconds':sum(z['seconds'] for z in data['times'].values())}
+
+
+def validate(folder, meta, files, grader, review, slot):
+    """Verify raw observations, stored candidate bytes and replay before sealing."""
+    d = folder/'session'
+    end = v.read(folder/'stop.json')
+    tests = set()
+    edits = set()
+    for e in v.read(d/'trace.json'):
+        if not e['executed']:
+            continue
+        i = e['action_index']
+        if e['action']['tool']=='test':
+            name = f'public-{i:02d}'
+            raw = review(grader,d/name,'public',e['observation']['source_sha256'])
+            require(raw==v.read(d/name/'result.json'), 'Wrong public receipt')
+            tests.add(name)
+        elif e['action']['tool']=='edit':
+            name = f"candidate-{i:02d}"+Path(meta['deliverable']).suffix
+            require((d/name).read_bytes()==e['action']['content'].encode(),'Changed candidate')
+            edits.add(name)
+    require({p.name for p in d.glob('public-*')}==tests
+            and {p.name for p in d.glob('candidate-*')}==edits, 'Orphan artifact')
+    result = v.read(folder/'terminal.json')
+    if end['submitted']:
+        h = v.sha(d/'submission'/meta['deliverable'])
+        require(review(grader,d/'terminal','terminal',h)==result and
+                review(grader,folder/'reserved','heldout',h)==v.read(folder/'reserved.json'),
+                'Incorrect evaluation')
+    else:
+        require(not any((folder/path).exists() for path in
+                        ('reserved','reserved.json','session/submission','session/terminal')),
+                'Unexpected grade')
+    msgs = [v.read(f)['response'] for f in sorted(folder.glob('api-*.json'))]
+    counts = dict(starts=1, requests=len(msgs), actions=end['actions'], tests=end['tests'],
+                  submitted=end['submitted'], source=result.get('source_sha256'), stop=end['reason'],
+                  reward=result['reward'], category=result['category'],
+                  tokens=sum(v.api.metering(z)[2] for z in msgs),
+                  server_models=sorted({z['model'] for z in msgs}))
+    projection(folder,meta,files,slot,counts,None)
+    return counts

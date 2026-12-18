@@ -8,6 +8,7 @@
 
 | 能力 | 具体含义 | 工具／条件 |
 |---|---|---|
+| 理想线路与接收器逻辑 | HSPICE 测单调充电，Icarus 与解析模型检查采样后的状态决策 | [精度边界、错误对照和求解](../experiments/phase-iii/README.md)，仅限给定离散域 |
 | 工业 VIP 仿真 | 在具体激励下检查协议、事务与时序 | 历史 v3：VCS V-2023.12-SP2；后续任务实测：VCS-MX O-2018.09-SP2、AMBA SVT R-2020.12、UVM 1.2 |
 | UART 发送器功能验收 | 工业 Monitor 解码与独立周期模型共同检查帧、输入锁存及 ready；范围仅 8N1／8E1 固定速率发送 | UART VIP R-2020.12、VCS O-2018.09-SP2；[当前修订 5 的 32 项准入检查](../experiments/task-production-v2/uart-quality-v5.json) |
 | 串行接收断言 | UART 主动驱动与自建接收器，SPMI 扩展写的被动引脚采样及收发记录核对。模型交付断言体，VCS 在解码边界独立检查触发、误报与漏报 | [实测范围与门禁](../experiments/activity-v3/README.md#从真实引脚到一条可执行断言)。未验证 SPMI 设备实现 |
