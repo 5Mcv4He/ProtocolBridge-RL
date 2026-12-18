@@ -97,7 +97,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'router-repair':'routing_outcomes',
+NEW = {'generated':'generated_study',
+       'router-repair':'routing_outcomes',
        'mask-study':'masking_study',
        'component-study':'component_study',
        'keep-study':'preservation_study','logic-study':'logic_study','join-study':'sideband_study',
