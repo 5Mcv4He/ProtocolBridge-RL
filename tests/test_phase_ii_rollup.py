@@ -53,3 +53,21 @@ class GroupedEffects(unittest.TestCase):
         self.assertEqual(distance.distance([bad]+[push]*5+[exchange],5),1)
         self.assertEqual(distance.report('block1')['deletable'],3)
         self.assertEqual(distance.report('repeat')['deletable'],5)
+
+    def test_trim_gate(self):
+        import json
+        from research.phase_ii import coverage, distance, trim
+        from research.phase_ii.audit import fingerprint
+        sources={r['trial']:doc for r,doc in distance.sources('block1')}
+        controls=coverage.read('trim-controls')
+        self.assertEqual(len(controls),16)
+        self.assertEqual({(r['origin'],r['case'],r['evaluation_role']) for r in controls},
+                         {(t,k,j) for t in sources for k in ['tests.json','reference']
+                          for j in ['public','terminal']})
+        for r in controls:
+            doc=sources[r['origin']]
+            good=r['case']=='reference'
+            text=json.dumps(trim.witness(doc)) if good else doc['submission']
+            self.assertEqual(r['source_sha256'],fingerprint(text))
+            self.assertEqual(r['checked'],6*len(json.loads(text)))
+            self.assertEqual((r['compile_exit'],r['simulation_exit'],r['reward']),(0,0,int(good)))

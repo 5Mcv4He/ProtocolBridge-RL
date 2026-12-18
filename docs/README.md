@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)与[交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
+这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 [跨模型登记、试次与中断审计](../experiments/cross-model-v1/README.md)分别列出任务覆盖计划、已观察行为及独立评分。[从失败制品派生新任务](../experiments/cross-model-v1/README.md#从失败制品派生新任务)展示如何用同一条失败记录设计另一种工程交付。[历史提交复测](../experiments/cross-model-v1/README.md#从控制转向真实历史提交)说明如何从未重现的失败发现遗漏的事务关系。
 
@@ -11,10 +11,10 @@
 | 组合工程任务与编译成本 | [串口与队列组合](uart-spool.md)展示如何用两种仿真器检查满队列交换和溢出策略，并测量固定控制的编译成本。 |
 | 项目为什么做、完成到哪里 | [项目首页](../README.md)、[新契约生产与当前准入](task-space-production.md) |
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
-| 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次请求、文件与终局复核](phase-ii-evidence.md) |
+| 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次启动的文件与终局复核](phase-ii-evidence.md)、[96 次预算和版本状态对照](revision-study.md#预算与状态放在一起看) |
 | 怎么知道原判经得起另一套测试 | [独立复验、路由暂停与检查器反例](../experiments/phase-ii/README.md) |
 | 如何按工程能力查询任务、从历史错误构造修复起点 | [能力映射与选题回测](capability-study.md) |
-| 剩余测试额度与文件状态如何影响交付 | [版本与预算受控先导](revision-study.md) |
+| 剩余测试额度与文件状态如何影响交付 | [版本与预算受控实验](revision-study.md) |
 | 如何在没有商业工具的环境读取数据 | [离线数据卡与独立读取器](evaluation-dataset.md) |
 | 选哪个任务、使用哪条执行路径 | [任务目录](task-catalog.md)、[有限工程任务指南](tasks/README.md) |
 | 工具能判断什么，尚不能证明什么 | [工具与证据层次](toolchain.md)、[VIP 接入范围](vip-inventory-r2020.12.md) |

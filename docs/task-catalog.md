@@ -4,6 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| 真实失败激励与约束整稿修复 | [深度 5 FIFO 失败稿](../research/phase_ii/trim.py)、[时序定位](../research/phase_ii/focus.py) | [公开求解与任务材料](evaluation-dataset.md)保留起点、条件和父记录。完整终局目标不变，单列研究条件 |
 | 历史失败稿整文件修复 | [两个 Checker 与两种总线对象](capability-study.md) | `python3 -m research.phase_ii.repairs` 查看独立起点，沿用原父任务的功能契约 |
 | 诊断激励、串行覆盖与断言、读回检查、历史桥受限修复和时序约束补全 | [当前清单](../experiments/activity-v4/admissions.json)与[模型窗口的活动清单](../experiments/activity-v4/results/activities.csv) | `python3 -m scripts.activity_pool_v5 --compact` |
 | 原始单笔、路由、队列、解耦桥（4 个） | 根 [Registry](../tasks/registry.json) | `python3 scripts/tasks.py list`，下文给出生命周期命令 |
@@ -30,13 +31,13 @@
 
 [多目标 AHB→APB 生成器](ahb-router-controls.md)产生了双目标窄访问与三目标整字访问两份契约。两份均完成逐目标功能对照，并分别通过[独立评分与会话验收](ahb-router-grading.md)。两份已通过[原生消费入口](material-task-consumer.md)的来源核对，计入下文的可运行池。
 
-新生产研究另外生成两轮各 20 份地址契约。当前五份实例有修订后来源匹配准入：`batcha`、`batche`、`roundwordn`、`roundworda`、`roundwordq`（完整身份均为 `x2p_router_<名称>_v1`）。其余候选与历史通过版本分别记录，不自动计为当前可运行任务。[生产报告](task-space-production.md)给出工程差异、拒绝原因与实际成本；[工业证据](../experiments/task-space-v1/production/word-controls-v1/manifest.json)不能被材料生成结果代替。
+新生产研究另外生成两轮各 20 份地址契约。下列五份曾取得来源匹配准入，现因引脚反例全部暂停。它们是 `batcha`、`batche`、`roundwordn`、`roundworda`、`roundwordq`（完整身份均为 `x2p_router_<名称>_v1`）。其余候选与历史通过版本分别记录，不自动计为当前可运行任务。[生产报告](task-space-production.md)给出工程差异、拒绝原因与实际成本；[工业证据](../experiments/task-space-v1/production/word-controls-v1/manifest.json)不能被材料生成结果代替。
 
 ```sh
 python3 -m environment.package_pool_v2 PRIVATE_ADMISSIONS PRIVATE_CONFIG
 ```
 
-该入口重新核对任务包及运行机制依赖，输出当前匹配的任务和准入身份；它不是把公开摘要读成永久许可证。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
+该历史入口只核对当时的任务包及运行机制依赖。当前选题必须使用下文包含质量暂停的筛选入口。[生产与运行说明](../task_families/router_v6/README.md)连接契约构造、静态生产、工业门禁、运行准入及原生批量求解。旧入口保持原有任务范围。
 
 两份新增[路由与队列组合实例](../task_families/composed_v2/README.md)已在各自功能对照之外完成独立运行准入。[跨域入口 v13](../environment/task_pool_v13.py)核对五份路由、两份组合、二十二份单目标 AHB、两份多目标 AHB 和二十二份寄存器，共五十三份来源匹配实例。[复位观测复核](../experiments/rollout-calibration-v1/README.md#复位时为什么会漏记响应)后暂停旧包。[新版独立复验](../experiments/rollout-calibration-v2/reset-observation.md)后，组合桥恢复。[单目标 AHB 接口误拒复核](../experiments/rollout-calibration-v2/bridge-local.md)后，旧入口暂停二十二份单目标桥。[v13 重新准入](../experiments/semantic-calibration-v1/ahb.md)保留原始证据，两条消费路径分别通过新资格验证，原完整索引下曾开放五十三份。现行[筛选入口](../research/phase_ii/screen.py)在核对来源后另行暂停五份单笔路由，开放四十八份。原因见[路由引脚复核](../experiments/phase-ii/README.md)。[端口声明质量复审](banked-task-calibration.md)曾暂停二十二份寄存器的新消费；[新语义入口与原生资格](semantic-consumer-readmission.md)已实际验收并逐份复核未变的功能证据，原四十七份恢复消费后，[四份新增 AHB 实例](ahb-banked-production.md)完成共享构建准入和独立消费资格，随后两份多目标桥通过独立准入。来源匹配、后续质量审查和新版消费资格分别检查。原有两份寄存器保留任务身份，以修正复位观察的 v2 完成[完整对照与重新准入](register-readmission-v2.md)；旧版资格的质量暂停和历史模型奖励不变。
 

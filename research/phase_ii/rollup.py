@@ -10,7 +10,7 @@ from .report import buckets,load
 FACTORIAL=('pilot','block1','block2','spool','repeat')
 OTHER=('pin','hold','focus','trim')
 ALL=FACTORIAL+OTHER
-RELEASE=FACTORIAL+('pin','hold')
+RELEASE=ALL
 METRICS=('success','untested','repair','tokens','grade_seconds')
 CONTRASTS=('tests','status','interaction')
 

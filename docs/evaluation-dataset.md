@@ -2,7 +2,21 @@
 
 想研究模型收到哪条反馈后修改了哪个文件，可以直接使用公开轨迹。若要重新判断硬件是否符合协议，则要另行运行验证器。这里交付的是前一种能力。
 
-## 交付一个可核对的目录
+## 读取主实验和本阶段全部增量
+
+这个版本包含主实验及[九批后续求解](revision-study.md)，覆盖 **163 个条件、1,012 次启动**。项目更早的研究、派生试验与检查器复测保留在[研究档案](README.md)。下列命令按固定顺序构建，使用当前路由暂停规则。请在仓库根目录选择不存在的输出目录。
+
+~~~sh
+python3 -m research.phase_ii.dataset combined --include pilot --include block1 --include block2 \
+  --include spool --include repeat --include pin --include hold --include focus --include trim
+pin=0f1de6791185d52989be4677ad03a2f0f28b412f665431e1d88bdafcaf325085
+python3 -IS combined/consumer.py combined --sha256 "$pin"
+python3 -IS combined/consumer.py combined --sha256 "$pin" --view trajectories --filter trial=trim-02
+~~~
+
+在仓库外清空环境并禁用第三方包，独立读出 tasks 163 行、evaluation 1,012 行、trajectories 993 行、solutions 569 行、failures 426 行。核对了单条轨迹查询及错误摘要拒绝。成功示范候选为主实验 519 份加本阶段 50 份。失败视图包括 341 条原始零奖励和 85 条空奖励。另有 17 条原始成功被排除出示范，仍可在评估视图中查到。五种视图有交集，不能相加。
+
+## 只复核主实验与先导
 
 在仓库根目录执行导出。目标目录必须尚不存在。默认只导出主队列，以下命令另加 [8 次预算先导](revision-study.md)。导出方从公开版本读取材料和回执，不需要模型密钥或商业工具。
 

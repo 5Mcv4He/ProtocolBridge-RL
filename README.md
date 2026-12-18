@@ -16,8 +16,9 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 验证工程活动 | [77 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、十一个序列派生起点、串行接收覆盖与[换向断言](experiments/activity-v4/README.md#总线已经交还了吗)、读回检查、十一座桥的受限修复及板级时序约束补全与修复 |
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
+| 本阶段新增研究 | [九批 DeepSeek 求解](docs/revision-study.md)共 124 次，122 条完整轨迹、109 次二值判定、50 次成功、15 条严格修复链。与此前封存库存合计 1,463 条研究记录、1,399 条完整工具轨迹 |
 
-以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)和[当前交换库存](experiments/cross-model-v1/paired-study/sweeps-0888.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
+以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)、[本阶段交付](docs/evaluation-dataset.md)和[历史交换库存](experiments/cross-model-v1/paired-study/sweeps-0888.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 
 历史试次中的[同步复位评分误拒绝](docs/material-calibration-quality.md)保留原始零奖励；此前[四条真实求解与端口声明质量挑战](docs/banked-task-calibration.md)又发现等价写法被提前拒绝，按计划停止后续两条采样。轨迹审计通过不等于奖励依据可靠，质量复审可以暂停已经取得历史准入的任务。
 
@@ -25,7 +26,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 
 [能力地图与选题回测](docs/capability-study.md)按基础对象、工程活动和缺陷查询 148 个实验条件，也可导出四份来自真实失败的修复起点。它们沿用原有功能契约，单独统计交付条件。
 
-[版本与测试额度研究](docs/revision-study.md)在冻结库存之外单列 DeepSeek 先导与干预实验。八个工程条件共 32 次启动，4 次和 6 次公开测试额度各有 6/16 次成功。更多测试机会没有在这批任务中产生更多正确交付。
+[版本与测试额度研究](docs/revision-study.md)在冻结库存之外单列 DeepSeek 先导与干预实验。在 16 个条件的 96 次对照中，按条件等权，多给两次测试后未测终稿占全部启动的比例下降 21.9 个百分点，成功率上升 7.3 个百分点。条件集中在四个来源组，成功率差异仍有很大不确定性。
 
 [两个新增的发送队列](docs/uart-spool.md)要求在清空、丢字节和串口发送之间维持正确的状态关系。八次求解首测全部失败，其中两次在修改和复验后正确交付。其余六份的错误均由独立符号反例和连接完整发送器的仿真复现。
 
