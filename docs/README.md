@@ -18,6 +18,7 @@
 | 怎么知道原判经得起另一套测试 | [独立复验、路由暂停与检查器反例](../experiments/phase-ii/README.md) |
 | 如何按工程能力查询任务、从历史错误构造修复起点 | [能力映射与选题回测](capability-study.md) |
 | 总线流量能否检出复位和邮箱优先级错误 | [LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态) |
+| 如何独立替换工具分派 | [SDK 离线重放与真实对照](../experiments/phase-iii/README.md#保留工程会话替换工具执行器) |
 | 只能删除事件时如何证明最短长度 | [控制器序列的穷举与模型对照](../experiments/phase-iii/README.md#从实际捕获中删除事件) |
 | 为何合法且已检出错误的序列仍会失败 | [FIFO 首错反馈与长度约束](../experiments/phase-iii/README.md) |
 | 剩余测试额度与文件状态如何影响交付 | [版本与预算受控实验](revision-study.md) |

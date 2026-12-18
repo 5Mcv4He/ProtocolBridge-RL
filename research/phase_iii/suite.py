@@ -12,13 +12,16 @@ from .exchange import v, require
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
             'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study','component-study',
             'mask-study',
-            'shrink-study')
+            'shrink-study','executor-study')
 
 
 def allocation(profile):
     if profile in ('cells','pairs','encoding'):
         original = list(receiver.assignment())
         return {'cells':iter,'pairs':cells.pair,'encoding':named.allocation}[profile](original)
+    if profile=='executor-study':
+        from . import executor_study
+        return executor_study.allocation()
     if profile=='mask-study':
         from . import masking
         return masking.allocation()
@@ -85,9 +88,11 @@ def choices(profiles=PROFILES):
                 require(all(s[k]==parent[k] for k in ('initial','spec','verifier','kind','variant')),
                         'Different isolation objective')
                 base = parent['condition']
-            key = v.api.digest(dict(condition=base,feedback=s['feedback'],limits=s['limits']))
+            executor = s.get('executor','direct')
+            key = v.api.digest(dict(condition=base,feedback=s['feedback'],limits=s['limits'],
+                                    executor=executor))
             if key not in groups:
-                groups[key] = dict(profile=profile,trial=trial,**{k:s[k] for k in (
+                groups[key] = dict(profile=profile,trial=trial,executor=executor,**{k:s[k] for k in (
                     'task','condition','feedback','limits','initial','spec')},sessions=0)
             row = groups[key]
             require(all(row[k]==s[k] for k in ('task','initial','spec')),'Ambiguous condition')
@@ -136,7 +141,7 @@ def _make(profile,s,root,prefix):
     if profile=='component-study':
         from . import admission_component
         return admission_component.materialize(s,root,prefix)
-    if profile=='keep-study':
+    if profile in ('keep-study','executor-study'):
         from . import preservation
         return preservation.materialize(s,root,prefix)
     if profile=='join-study':

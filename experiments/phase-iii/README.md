@@ -495,3 +495,18 @@ python3 -m research.phase_iii.suite list --profile mask-study --one-spec-per-goa
 [接收器](keep-study/keep-01-0.json)消除 14 个错误中的 10 个，又新增 5 个。[事件控制器](scope-study/scope-0-01-0.json)消除原有 24 个，新出错 8 个，后来才成功交付。[组合控制器](join-study/enable-0-2-2.json)消除 15 个，又新增 30 个。三者都消除了首错。109 对首错消失中，53 对同时损伤原先正确的行为。因此单点修复可作过程观察，不能直接用于判定整稿正确。
 
 [逐次证据](decision-transitions.jsonl)按条件、干预、文件摘要和测试动作索引。用 `python3 -m research.phase_iii.change_sets --simulate` 重新执行。两次各 462 项 Icarus 检查，每轮核对 241,664 个输入上的错误集合，首次编译和运行约 8 秒。独立 HDL 执行复核的是输入与失配集合的对应关系，仍复用契约与受限表达式解析。表中只有 100 个起点，每个起点三个条件；能否进入比较受干预和初始表现影响。这是事后描述，无法据此对载体难度或反馈效果作因果排序。
+
+## 保留工程会话，替换工具执行器
+
+一次工具交互要先解析模型提议，接着执行工程动作，最后把公开结果写入后续消息。这里只替换中间一步。[独立进程](../../research/phase_iii/tool_worker.py)使用 DeepSeek Harness SDK 和 runtime-bin 0.2.2rc2，关闭文件与终端工具。它通过专用通道把规范化的动作交给四个已注册的[工具](../../research/phase_iii/tool_executor.mjs)。[主进程](../../research/phase_iii/dispatcher.py)逐次核对请求和返回值，独占工作区、预算和判分。模型请求依然由同一求解循环发送。格式错误仍在进入 SDK 前处理。
+
+先取覆盖策略排序前 12 份接收器回归稿的原始记录，[离线重放](sdk-replay.jsonl) 133 次分派。逐步检查模型请求摘要、动作、观测、停止与独立终评，无新增模型调用。再按起点交替执行顺序，固定模型、首错引脚提示和预算，[新开 24 次会话](executor-study)。
+
+|工具执行|提交 / 12|成功|完整修复链|报告 Token|会话总秒数|
+|---|---:|---:|---:|---:|---:|
+|直接|10|3|1|290,840|80.91|
+|SDK|12|5|4|218,604|75.38|
+
+10 对两侧都有二值结果，其中两对均成功、六对均失败、各有一对单侧通过。另两对直接执行未交付，SDK 侧成功。SDK 累计启动约 10.66 秒，[134 次分派](executor-meters.json)的传递开销约 0.14 秒。独立会话调用次数也变化了，不能从总耗时推断 SDK 加速，或将两次额外成功归因于执行器。该验证支持替换工具分派层，未比较两套独立 Agent 的规划能力。
+
+`python3 -m research.phase_iii.executor_review` 无需安装 SDK 即可检查交互收支。在具备上述 SDK 的 Python 和 Icarus 环境中运行 `python3 -m research.phase_iii.executor_study --python SDK_PYTHON` 可重新执行离线对照。无需提供服务密钥。

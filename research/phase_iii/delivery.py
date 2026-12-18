@@ -57,7 +57,7 @@ def describe(cohort,row):
         return row['kind'],'sampled_service','interaction_witness','sampled_service'
     if cohort=='shrink-study':
         return row['kind'],'lin_service','trace_deletion','lin_service'
-    if cohort=='keep-study':
+    if cohort in ('keep-study','executor-study'):
         return row['kind'],'sampled_receiver','regression_repair','sampled_receiver'
     if cohort in ('join-study','component-study'):
         return row['kind'],'sampled_service','policy_repair','sampled_service'
@@ -99,7 +99,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'shrink-study':'shrink_study',
+NEW = {'executor-study':'executor_review',
+       'shrink-study':'shrink_study',
        'generated':'generated_study',
        'router-repair':'routing_outcomes',
        'mask-study':'masking_study',
@@ -113,6 +114,8 @@ def extend(r,z,cohorts):
     # A shared endpoint or sampling component joins the two older families.
     if {'mask-study','join-study','component-study'}.intersection(cohorts) and r['family'] in ('sampled_receiver','lin_service'):
         r['keep_together'] = 'sampled_service'
+    if r['cohort']=='executor-study':
+        r.update(executor=z['executor'],paired_start=z['paired_start'])
     if r['cohort']=='mask-study':
         from .interaction_groups import lookup
         r['acceptance'] = lookup()[r['task']]
