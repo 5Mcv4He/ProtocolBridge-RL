@@ -21,7 +21,7 @@ GATES = {'stereo':(audio_gate,'stereo'),'scan':(scan_gate,'shadow'),
 PROFILES = tuple(k+'-budget' for k in GATES if k!='burst')+tuple(
     k+'-repair' for k in ('stereo','scan','pixel','page'))+('pin-scope','burst-scope')
 ARCHIVE = ('pixel-budget','pixel-repair')
-EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised','pixel-line','page-path')
+EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised','pixel-line','page-path','page-revised')
 RESEARCH_ONLY = ('page-budget','page-repair')
 CURRENT = tuple(k for k in PROFILES+EXTENSIONS if k not in ARCHIVE+RESEARCH_ONLY)
 CAPABILITIES = {
@@ -58,11 +58,16 @@ def index(profile):
     if profile in ('pixel-local','pixel-revised'):
         from . import boundary_audit
         boundary_audit.audit(v.read(budget.ROOT/'display-review.json'))
-    if profile=='page-path':
+    if profile in ('page-path','page-revised'):
         from . import page_path
         page_path.audit(v.read(budget.ROOT/'page-return-gate.json'))
     slots = {}
-    for s in boundary.allocation() if profile=='pixel-revised' else budget.order(profile):
+    if profile=='page-revised':
+        from . import page_revision
+        planned = page_revision.allocation()
+    else:
+        planned = boundary.allocation() if profile=='pixel-revised' else budget.order(profile)
+    for s in planned:
         require(s['trial'] not in slots,'Duplicate configuration')
         slots[s['trial']] = s
     return slots
@@ -104,6 +109,9 @@ def materialize(profile,trial,destination,prefix=None):
     if profile=='page-path':
         from . import page_path
         suite = page_path
+    if profile=='page-revised':
+        from . import page_revision
+        suite = page_revision
     make = rework.materialize if profile.endswith('-repair') else suite.materialize
     require(not destination.exists(),'Use a fresh destination')
     return make(slot,destination,prefix)

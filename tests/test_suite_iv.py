@@ -62,4 +62,4 @@ class Consumption(TestCase):
         self.assertTrue(all(r['current'] and not r['historical_only'] for r in rows))
         actual = suite.counts(rows)
         self.assertEqual([actual[k] for k in ('sources','contracts','starts','artifacts','configurations','slots')],
-                         [6,48,336,233,1359,1391])
+                         [6,52,392,274,1471,1503])
