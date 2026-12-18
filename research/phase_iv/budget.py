@@ -35,7 +35,10 @@ def order(cohort):
 
 
 def entry(cohort,d):
-    if d['schema']=='truncated-call-1':
+    if d['schema']=='reservation-stop-1':
+        from . import curtail
+        z,r = curtail.replay(d,set())
+    elif d['schema']=='truncated-call-1':
         from . import truncated
         z,r = truncated.replay(d,set())
     elif d['schema']=='public-stop-1':
@@ -84,13 +87,27 @@ def records(cohort):
     plan = meta['plan']
     require(plan['plan_order']==list(order(cohort)) and plan['cohort']==cohort
             and v.sha(f)==meta['records'],'Plan or transcript drift')
+    slots = plan['plan_order']
+    notice = meta.get('curtailment')
+    if notice:
+        n = len(slots)-len(notice['unstarted'])
+        require(0<n<=len(slots) and n%4==0 and
+                notice['reason']=='request_reservations' and
+                notice['unstarted']==[s['trial'] for s in slots[n:]] and
+                set(notice['interrupted'])<=set(s['trial'] for s in slots[n-4:n]),
+                'Invalid stopped wave')
+        slots = slots[:n]
     seen = set()
+    stopped = []
     with f.open() as fd:
-        for slot,line in zip(plan['plan_order'],fd,strict=True):
+        for slot,line in zip(slots,fd,strict=True):
             d = json.loads(line)
             require(slot==d['slot'],'Arm or order drift')
+            if d['schema']=='reservation-stop-1':
+                stopped.append(slot['trial'])
             interrupted.check(d,seen)
             yield entry(cohort,d),d
+    require(stopped==(notice['interrupted'] if notice else []),'Stop list drift')
     require(len(seen)==meta['requests'],'Wrong request count')
 
 

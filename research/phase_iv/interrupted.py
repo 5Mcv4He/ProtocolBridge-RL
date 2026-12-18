@@ -9,6 +9,9 @@ from research.phase_ii import challenge
 
 
 def check(doc,seen):
+    if doc["schema"]=="reservation-stop-1":
+        from . import curtail
+        return curtail.replay(doc,seen)[1]
     if doc["schema"]=="truncated-call-1":
         from . import truncated
         return truncated.replay(doc,seen)[1]
