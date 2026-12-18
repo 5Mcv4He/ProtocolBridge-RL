@@ -10,13 +10,16 @@ from . import (active_inputs, cells, logic_pair, named, partial, pin_report, rec
 from .exchange import v, require
 
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
-            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study')
+            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study','component-study')
 
 
 def allocation(profile):
     if profile in ('cells','pairs','encoding'):
         original = list(receiver.assignment())
         return {'cells':iter,'pairs':cells.pair,'encoding':named.allocation}[profile](original)
+    if profile=='component-study':
+        from . import admission_component
+        return admission_component.allocation()
     if profile=='keep-study':
         from . import preservation
         return preservation.allocation()
@@ -103,6 +106,9 @@ def _make(profile,s,root,prefix):
         files['decision.json'].write_bytes(named.encode(c,raw) if alt else raw)
         g = named.Grader if alt else receiver.Grader
         return dict(task_id=c.name,deliverable='decision.json'),files,g(c,prefix),g.replay
+    if profile=='component-study':
+        from . import admission_component
+        return admission_component.materialize(s,root,prefix)
     if profile=='keep-study':
         from . import preservation
         return preservation.materialize(s,root,prefix)
