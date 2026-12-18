@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('deletion_class_v1','deletion_pair_first_v1'):
+        from . import shrink
+        return shrink.attach(s,slot)
     if policy=='public_mismatch_flags_v1':
         from . import masking
         return masking.attach(s,slot)

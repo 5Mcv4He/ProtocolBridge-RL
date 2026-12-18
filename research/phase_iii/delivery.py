@@ -55,6 +55,8 @@ def describe(cohort,row):
         return row['task'],'bus_controller',activity,group
     if cohort=='mask-study':
         return row['kind'],'sampled_service','interaction_witness','sampled_service'
+    if cohort=='shrink-study':
+        return row['kind'],'lin_service','trace_deletion','lin_service'
     if cohort=='keep-study':
         return row['kind'],'sampled_receiver','regression_repair','sampled_receiver'
     if cohort in ('join-study','component-study'):
@@ -97,7 +99,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'generated':'generated_study',
+NEW = {'shrink-study':'shrink_study',
+       'generated':'generated_study',
        'router-repair':'routing_outcomes',
        'mask-study':'masking_study',
        'component-study':'component_study',

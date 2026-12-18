@@ -11,7 +11,8 @@ from .exchange import v, require
 
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
             'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study','component-study',
-            'mask-study')
+            'mask-study',
+            'shrink-study')
 
 
 def allocation(profile):
@@ -21,6 +22,9 @@ def allocation(profile):
     if profile=='mask-study':
         from . import masking
         return masking.allocation()
+    if profile=='shrink-study':
+        from . import shrink
+        return shrink.allocation()
     if profile=='component-study':
         from . import admission_component
         return admission_component.allocation()
@@ -126,6 +130,9 @@ def _make(profile,s,root,prefix):
     if profile=='mask-study':
         from . import masking
         return masking.materialize(s,root,prefix)
+    if profile=='shrink-study':
+        from . import shrink
+        return shrink.materialize(s,root,prefix)
     if profile=='component-study':
         from . import admission_component
         return admission_component.materialize(s,root,prefix)
