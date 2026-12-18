@@ -16,6 +16,10 @@ STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
 
 
 def order(cohort):
+    if cohort=='page-path':
+        from . import page_path
+        yield from page_path.allocation()
+        return
     if cohort=='pixel-line':
         from . import line_repair
         yield from line_repair.allocation()
@@ -59,6 +63,8 @@ def entry(cohort,d):
         if 'instrument' in d['slot']:
             from . import bench
             z = bench.replay(d)
+        elif d['slot']['kind']=='page_acyclic':
+            z = exchange.replay(d)
         elif 'line_study' in d['slot'] or 'parent_study' in d['slot'] or 'localization' in d['slot']:
             from . import episode
             z = episode.replay(d)

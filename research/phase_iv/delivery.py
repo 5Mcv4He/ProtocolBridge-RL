@@ -56,6 +56,8 @@ def build(dest,base,previous,cohorts):
                     cohorts=Counter(r['cohort'] for r in rows),prior=[lineage.PRIOR,sources.PIN],
                     lineage={k:origins[k] for k in ('sessions','groups_before','groups_after','largest')},
                     evidence={c:budget.v.sha(budget.ROOT/(c+'.json')) for c in cohorts})
+    if 'page-path' in cohorts:
+        manifest['path_review'] = budget.v.sha(budget.ROOT/'page-feedback.jsonl')
     for name,module in [('reader.py',reader),('legacy.py',reader.legacy)]:
         text = Path(module.__file__).read_bytes()
         (dest/name).write_bytes(text)

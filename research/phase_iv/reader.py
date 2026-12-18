@@ -96,14 +96,22 @@ def load(root,pin):
     for r,d in items.values():
         if r['parent']:
             p,doc = items[r['parent']]
-            if r['origin']=='historical_false_accept':
+            source = p['source']
+            if r['origin']=='interrupted_revision':
+                last = doc['trace'][-1]
+                require(r['cohort']=='page-path' and p['cohort']=='page-budget' and
+                        doc['schema']=='public-stop-1' and p['reward'] is None and
+                        not p['submitted'] and last['observation']['status']=='ENV_ERROR' and
+                        d['slot']['bank']==index['path_review'],'Not an interrupted test')
+                source = last['observation']['source_sha256']
+            elif r['origin']=='historical_false_accept':
                 require(r['cohort']=='pixel-line' and p['cohort']=='pixel-budget' and
                         not p['candidate'] and p['reward']==1 and
                         p['exclude']==['line_width_counterexample'] and
                         d['slot']['bank']==index['review'],'Not a reviewed false acceptance')
             else:
                 require(p['reward']==0,'Missing negative parent')
-            require(r['task']==p['task'] and r['start']==p['source'] and
+            require(r['task']==p['task'] and r['start']==source and
                     p['keep_together']==r['keep_together'] and p['cohort']==d['slot']['parent_study']
                     and p['condition']==d['slot']['parent_condition'],'Detached failure')
     rows = [r for r,_ in items.values()]

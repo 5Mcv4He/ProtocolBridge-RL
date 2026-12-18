@@ -28,7 +28,7 @@ python3 -m research.phase_iv.suite start --profile scan-repair \
 
 **显示监测的版本选择**。基础清单中显示来源的 264 个配置仅限历史研究，其中两批的运行与评分须显式选择 `historical=True` 或 `grade --historical`。新工作请用 `--profile pixel-revised`。它重新绑定原始 56 个起点的 112 个配置，继承全部旧检查并增加两行交接时的位宽检查。真实失败起点的旧修复分组不能自动取得新资格。三个定位研究扩展配置单列，`pixel-local` 用修订后的判据。
 
-`pixel-line` 将两份历史误通过稿和四份受控错误分别交给新判据，提供 [24 个可重建配置](../experiments/phase-iv/README.md#把误通过稿变成可重做的修复任务)。七批切片数据未变，以下清单摘要随读取器对这种派生关系的校验更新。
+`pixel-line` 将两份历史误通过稿和四份受控错误分别交给新判据，提供 [24 个可重建配置](../experiments/phase-iv/README.md#把误通过稿变成可重做的修复任务)。另有 [五份闪存仿真中断稿](../experiments/phase-iv/README.md#把一次中断变成可评分起点)，通过 `page-path` 比较两种起点信息。它们绑定原来最后一次实际测试的文件。七批切片数据未变，以下清单摘要随读取器对派生关系的校验更新。
 
 ## 核查提交与接入自己的 Agent
 
@@ -50,7 +50,7 @@ python3 -m research.phase_iv.suite grade --profile scan-repair \
 ~~~sh
 python3 -m research.phase_iv.delivery released combined study \
   stereo-budget scan-budget pixel-budget page-budget pin-budget stereo-repair scan-repair
-pin=a5072295e2e11131a2039d391c03be58a32415b66b88d07abf917f180d197d57
+pin=6f149f1d4499c0b74b99814da7622121834eaa69040559da6b73c18bfc896f78
 python3 -S released/reader.py released --sha256 "$pin"
 python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter family=scan_shadow
 ~~~
