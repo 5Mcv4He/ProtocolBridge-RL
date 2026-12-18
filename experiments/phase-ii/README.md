@@ -31,12 +31,26 @@ AXI 写地址和写数据可以先后到达。地址握手后，请求方不再�
 
 [VCS 对照](router-vcs.jsonl)在同一套引脚激励上复现了表中四个反例、保持旧地址时的结果和插入空闲的两次通过。共 55 次编译及仿真，计 156.40 秒。28 次 v5 实际提交全部参加地址翻转检查，12 份通过，16 份出现反例。另有 21 份正负对照和 6 次配对定位。两个工具都能执行的 51 次，首个差异位置、比较值或完成数均一致。其余 4 次 Icarus 编译受限，在 VCS 中两次完成、两次分别暴露进度和响应问题。开放编译限制不参与功能检错计数。
 
-另外，三份 roundword 规格的地址表已支持非整页窗口，文字仍声称最后一个字地址总以 ffc 结尾。比如 roundworda 的首段截止字节为 0x2007，最后一个对齐字从 0x2004 开始。按原表而非错误提示进行上述检查，不能据此推断文字冲突对模型行为的影响。三个[修正候选](../../task_families/router_aperture.py)分别核对原布局，按上界减三生成末字地址，并绑定原清单和规格。仍需独立工业门禁和新的运行资格。旧包不得直接换文案继承准入。
+另外，三份 roundword 规格的地址表已支持非整页窗口，文字仍声称最后一个字地址总以 ffc 结尾。比如 roundworda 的首段截止字节为 0x2007，最后一个对齐字从 0x2004 开始。按原表而非错误提示进行上述检查，不能据此推断文字冲突对模型行为的影响。三个[修正候选](../../task_families/router_aperture.py)分别核对原布局，按上界减三生成末字地址，并绑定原清单和规格。已完成下述补充检查。恢复常规采样仍需在新版评分路径上完成原有工业门禁及运行资格，旧包不得直接换文案继承准入。
 
 ```sh
 python3 -c 'from research.phase_ii.aperture import reconcile; print(reconcile())'
 python3 -m research.phase_ii.aperture --mode toggle
 python3 -m task_families.router_aperture FROZEN_WORD_PACKAGE NEW_DIRECTORY
+```
+
+### 复位会不会把两笔写拼成一笔？
+
+[补充判据](../../research/phase_ii/half_reset.py)先只给出写地址，确认桥在 16 拍内接收。随后同步复位一拍，撤销地址并只给写数据。桥要独立接收这份数据，也不能用旧地址发起传输。观察 36 拍后再次复位，再做前文的空闲地址扰动和完整读写。这样能区分拒收数据、错误保留旧地址和正常等待新地址。
+
+三个修正包各有两种合法结构和 17 种错误实现。[Icarus](half-open.jsonl)中 6 次完成全部传输，51 次在预期检查点出现反例。另测四份历史误通过稿，仍然出现三次提前响应和一次目标错误。[VCS](half-vcs.jsonl)独立运行每个包的两份合法结构、地址残留与等待地址才收数据两种错误，再加四份历史交付，共 16 次、44.39 秒。完成数或首次差异位置与比较值逐项一致。历史交付仍按原始地址表复验，不计作新包下的模型交付。
+
+在可信目录用 Icarus 运行下列命令。第一条逐个检查全部对照，包括实际失败原因。第二条重新编译待查源码，读取输出中的 status 与 check 判断结果。单项检查不覆盖全部复位位置、内存副作用和独立终局调度，不能独自发放奖励。
+
+```sh
+python3 -m research.phase_ii.half_reset NEW_DIRECTORY
+python3 -m research.phase_ii.half_reset NEW_DIRECTORY --candidate bridge.sv
+python3 -m unittest discover -s tests -p 'test_phase_ii_half.py'
 ```
 
 首条命令检查公开证据，第二条用 Icarus 重跑历史提交。最后一条需要已生成的对应路由包。把新包按任务名放入同级目录，对第二条命令增加 `--packages PARENT_DIRECTORY` 可连同对应控制运行。

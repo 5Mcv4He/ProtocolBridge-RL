@@ -8,6 +8,8 @@ from .audit import fingerprint,require
 from .report import load, ck
 
 PINS={
+    'half-open':'ab48cda69987574a710f51b7a7111baf3deb8bb0f6aacf8627308ecc6ae0db71',
+    'half-vcs':'fdadb99e4082ad3242eadf1866fe93ff833a8ad2e5c5708e7f72c97bdbdbc01b',
     'router-vcs':'f594b785854a551c7ab1c86aad018c837b524f37c63372050094cba327d46f0d',
     'mux-vcs':'462dcbe4bb3de317515214dcae2245a271dae51af8ebaf5b0f44eb9a92c15ce2',
     'activation':'13fe6d203837a10033557f6f72aa22d001fff946572ca3436b05f87b630045d3',
