@@ -41,3 +41,26 @@ class ReviewTracks(unittest.TestCase):
             self.assertEqual(r['reward'],int(r['case']=='legal'))
         summary=hold_analysis.report()['summary']
         self.assertEqual((summary['submitted'],summary['binary'],summary['successes']),(8,4,0))
+
+    def test_industrial(self):
+        from research.phase_ii import switches
+        r=switches.report()
+        self.assertEqual(len(r['conflicts']),4)
+        self.assertEqual(len(r['router']['differences']),4)
+        self.assertEqual(r['mux']['counts']['inverse/counterexample'],26)
+        self.assertEqual(len(r['mux']['differences']),3)
+        records=coverage.read('router-vcs')
+        for field in ('bench','vectors','source'):
+            with self.assertRaises(ValueError):
+                switches.compare(records[:1],[dict(records[0],**{field:'changed'})])
+        with self.assertRaises(ValueError):
+            switches.compare(records[:2],records[:1]*2)
+
+    def test_localization(self):
+        r=hold_analysis.report('focus')
+        self.assertEqual(r['summary']['successes'],0)
+        self.assertEqual(r['summary']['binary'],8)
+        self.assertEqual(sum(c['new_misses'] for k,c in r['cells'].items()
+                             if k.endswith('localized')),0)
+        self.assertEqual(sum(c['new_misses'] for k,c in r['cells'].items()
+                             if k.endswith('original')),4)

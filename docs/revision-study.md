@@ -127,3 +127,14 @@ python3 -m research.phase_ii.repeat
 python3 -m research.phase_ii.distance repeat
 python3 -m research.phase_ii.rollup --cohort pilot --cohort block1 --cohort block2 --cohort spool --cohort repeat
 ~~~
+
+### 知道该改哪两个数，会修对吗？
+
+在上述失败之后，另做[定位范围对照](../experiments/phase-ii/focus/design.json)。两个原起点各做两次普通修复、两次明确指出 y、z 最小值的修复。两组都交付完整文件，仍然核对八项，环境不会自动保持或恢复其余字段。复用前一组完全相同的评分器、两份起点和对照证据，实际提交独立评分。
+
+| 任务说明 | 成功 | 终稿引入新的错误字段 | 终稿仍有两个原错误字段 |
+| --- | ---: | ---: | ---: |
+| 仅说明起点有错 | 0/4 | 4/4 | 3/4 |
+| 指出两个字段 | 0/4 | 0/4 | 4/4 |
+
+例如[定位组的一次尝试](../experiments/phase-ii/focus/focus-03.json)与[同源普通修复](../experiments/phase-ii/focus/focus-06.json)都没有通过。前者保住了另外六项，后者终稿八项都不符。八次共 97 个请求，32 次公开测试，192,188 Token，求解合计 390.3 秒。可以把已有正确项是否保住列为独立诊断量。当前数据没有证明指出位置能教会模型计算带符号的输出约束。两个起点共享硬件，不足以推断其他时序问题或其他模型。用 `python3 -m research.phase_ii.hold_analysis focus` 重算。
