@@ -2,7 +2,34 @@
 
 想研究模型收到哪条反馈后修改了哪个文件，可以直接使用公开轨迹。若要重新判断硬件是否符合协议，则要另行运行验证器。这里交付的是前一种能力。
 
-## 读取主实验和本阶段全部增量
+## 读取工程活动与反馈研究
+
+想比较同一电路的不同交付方式，先使用[活动与反馈研究](../experiments/phase-iii/README.md)的固定切片。它包含 667 次独立求解和 198 个规格与起点条件。原始电路、故障、任务条件和重复采样不能互相代替。此切片包含接收器、LIN 外设控制与 FIFO，独立于下方的历史包。
+
+从仓库根目录生成一个新目录。第一条命令会从原始公开记录重放请求与工具过程，检查研究分组及评分回执。生成后可单独复制目录，仅用 Python 标准库读取。请用可信版本的读取器与这里固定的摘要。
+
+~~~sh
+python3 -m research.phase_iii.delivery sample --include partial-study --include wave-study --include active-study
+pin=c11a980b92841102761220e41932a6b38713dddb9624751dea167494e6f777db
+python3 -IS sample/reader.py sample --sha256 "$pin"
+python3 -IS sample/reader.py sample --sha256 "$pin" --view tasks --filter object=mailbox
+python3 -IS sample/reader.py sample --sha256 "$pin" --view trajectories --filter trial=scope-0-00-1
+python3 -IS sample/reader.py sample --sha256 "$pin" --view solutions --filter repair=true
+~~~
+
+| 视图 | 行数 | 解释 |
+|---|---:|---|
+| tasks | 198 | 规格、起始文件及交付目标，实验预算和反馈另按试次查询 |
+| evaluation | 667 | 包括 341 次确认失败、145 次无效交付、12 次未提交和 169 次正确交付 |
+| trajectories | 667 | 原始公开动作、版本、反馈、终局结果。完整交互记录也可能没有二值奖励 |
+| solutions | 169 | 共 120 份不同成功文件，68 条具备失败后修改、同版本复验并交付的记录 |
+| failures | 498 | 所有未正确交付的记录。按 `reward=0` 筛选已判定失败，`reward=null` 保留其他原因 |
+
+[读取器](../research/phase_iii/reader.py)核对清单、重复响应、模型调用参数与执行文件、公开回执、终稿和修复链。共 7,030 次请求，报告 13,451,682 Token，其中 11,488,513 为缓存命中。合格修复链要求失败已送达后再修改，最后一次有效修改后同版通过且通过信息已送达，提交同版并独立通过。这只能说明模型有机会利用反馈。
+
+三组 `keep_together` 是保守关联边界。接收器逻辑与其检错激励同组，LIN 控制器及其故障对同组，FIFO 沿用父任务分组。按任务 ID 随机划分会泄露同源信息。不能将三个组视作足以估计跨域泛化的独立样本。示范候选仍需去重和质量筛选；偏好比较还要匹配任务、起点、工具及预算。这里只交付可审计观察，缺少完整采样概率、精确权重和 Token ID，不能直接还原在线强化学习样本。无商业工具也能读出原始记录，重新判定工程行为需要对应验证环境。
+
+## 读取主实验和 Phase II 增量
 
 这个版本包含主实验及[九批后续求解](revision-study.md)，覆盖 **163 个条件、1,012 次启动**。项目更早的研究、派生试验与检查器复测保留在[研究档案](README.md)。下列命令按固定顺序构建，使用当前路由暂停规则。请在仓库根目录选择不存在的输出目录。
 

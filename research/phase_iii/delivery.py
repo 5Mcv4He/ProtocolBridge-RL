@@ -1,0 +1,124 @@
+"""Build a versioned public data slice only after replaying the selected cohorts."""
+import argparse
+from functools import lru_cache
+from pathlib import Path
+from shutil import copyfile
+import json
+
+from . import (reader, cells, receiver, contrast, fifo_study, service_study,
+               scope_study, witness_study, partial_study, wave_review, active_study)
+from .exchange import require,v
+from .receiver import ROOT
+
+
+def rows(cohort):
+    path = ROOT/cohort
+    if cohort=='fifo':
+        return fifo_study.review(path)
+    if cohort=='cells':
+        return receiver.review(path,list(receiver.assignment()))
+    if cohort in ('pairs','encoding'):
+        return contrast.read_pairs(path,cohort=='encoding')
+    if cohort in ('witnesses','pin-study'):
+        return witness_study.audit(path,cohort=='pin-study')
+    if cohort=='partial-study':
+        return partial_study.audit(path)
+    if cohort in ('service0','service1'):
+        return service_study.audit(path,list(service_study.generate.allocation(int(cohort[-1]))))
+    if cohort=='scope-study':
+        return scope_study.audit(path)
+    if cohort=='wave-study':
+        return wave_review.audit(path)
+    if cohort=='active-study':
+        return active_study.audit(path)
+    raise ValueError('Unknown cohort')
+
+
+@lru_cache(maxsize=1)
+def earlier():
+    from research.phase_ii.report import load
+    past = {}
+    for r in load()[0]:
+        require(past.setdefault(r['task'],r['keep_together'])==r['keep_together'],'Different roots')
+    return past
+
+
+def describe(cohort,row):
+    if cohort in ('fifo','generated'):
+        group = earlier()[row['task']]
+        if cohort=='fifo':
+            return 'shortest_exchange','queue','sequence_repair',group
+        activity = 'rtl_repair' if row['origin'] else 'rtl_design'
+        return row['task'],'bus_controller',activity,group
+    if cohort in ('service0','service1','scope-study','wave-study'):
+        activity = 'diagnostic_sequence' if cohort=='wave-study' else 'policy_repair'
+        return row['kind'],'lin_service',activity,'lin_service'
+    activity = 'logic_repair' if cohort in ('cells','pairs','encoding') else 'defect_detection'
+    if cohort=='partial-study' and row['arm'].startswith('R'):
+        activity = 'test_repair'
+    return row['kind'],'sampled_receiver',activity,'sampled_receiver'
+
+
+def entry(cohort,z,d):
+    obj,family,activity,group = describe(cohort,z)
+    measures = reader.check(d,set())
+    reviewed = not measures['interrupted']
+    exclude = [] if z['reward'] in (0,1) else [
+        'resource_interruption' if not reviewed else z['category']]
+    candidate = reviewed and not exclude and z['reward']==1
+    repair = bool(candidate and z['repair_opportunity_chain'])
+    require(repair==measures.pop('repair'),'Discrepant repair history')
+    fields = ('task','condition','feedback','trial','arm','limits','origin','reward','category',
+              'source','requests','seconds','grade_seconds')
+    usage = ['interaction'] if reviewed else ['interruption_review']
+    if candidate:
+        usage.append('correct_delivery')
+    if repair:
+        usage.append('retested_repair')
+    if z['reward']==0:
+        usage.append('confirmed_failure')
+    return dict({k:z[k] for k in fields},**measures,cohort=cohort,activity=activity,object=obj,
+                family=family,keep_together=group,model=d['model'],provider=d['provider'],
+                repair=repair,candidate=candidate,reviewed=reviewed,exclude=exclude,usage=usage,
+                first=z.get('first'),after_cap_changes=z.get('after_cap_changes'),
+                public_regression=z.get('regression_observed'),file=d['task']['deliverable'])
+
+
+CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
+EXTRA = ('partial-study','wave-study','active-study')
+
+
+def export(dest,include=()):
+    require(len(set(include))==len(include) and set(include)<=set(EXTRA),'Unknown or repeated study')
+    cohorts = CORE+tuple(k for k in EXTRA if k in include)
+    dest.mkdir(parents=True,exist_ok=False)
+    script = dest/'reader.py'
+    copyfile(Path(reader.__file__),script)
+    table = dest/'study.jsonl'
+    conditions = set()
+    n = calls = 0
+    with table.open('x',encoding='utf-8') as out:
+        for cohort in cohorts:
+            for z in rows(cohort):
+                d = v.read(ROOT/cohort/(z['trial']+'.json'))
+                r = entry(cohort,z,d)
+                conditions.add(r['condition'])
+                n += 1
+                calls += r['requests']
+                print(json.dumps(dict(evaluation=r,record=d),sort_keys=True,
+                                 ensure_ascii=False,separators=(',',':')),file=out)
+    manifest = dest/'manifest.json'
+    index = dict(schema='engineering-observations-1',cohorts=cohorts,records=n,
+                 conditions=len(conditions),requests=calls,reader=v.sha(script),table=v.sha(table))
+    manifest.write_text(json.dumps(index,sort_keys=True,indent=2)+'\n')
+    pin = v.sha(manifest)
+    require(sum(1 for _ in reader.load(dest,pin))==n,'Consumer failed')
+    return pin
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('dest',type=Path)
+    parser.add_argument('--include',action='append',default=[],choices=EXTRA)
+    args = parser.parse_args()
+    print(export(args.dest,args.include))
