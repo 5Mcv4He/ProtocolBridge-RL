@@ -10,13 +10,16 @@ from . import (active_inputs, cells, logic_pair, named, partial, pin_report, rec
 from .exchange import v, require
 
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
-            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study')
+            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study')
 
 
 def allocation(profile):
     if profile in ('cells','pairs','encoding'):
         original = list(receiver.assignment())
         return {'cells':iter,'pairs':cells.pair,'encoding':named.allocation}[profile](original)
+    if profile=='reserve-study':
+        from . import reserve
+        return reserve.allocation()
     if profile=='join-study':
         from . import sideband
         return sideband.allocation()
@@ -58,12 +61,12 @@ def inventory(profile):
 def choices(profiles=PROFILES):
     """Merge repeated sessions only at a fixed condition, policy and limits."""
     groups = {}
-    original = {s['task']:s for s in inventory('wave-study').values()} if 'reduce-study' in profiles else {}
+    original = {s['task']:s for s in inventory('wave-study').values()} if set(profiles)&{'reduce-study','reserve-study'} else {}
     for profile in profiles:
         for trial,s in inventory(profile).items():
             base = s['condition']
             # Only collapse a documented alias with the same objective, scorer and bytes.
-            if profile=='reduce-study' and s['arm'].startswith('Z'):
+            if profile in ('reduce-study','reserve-study') and s['arm'].startswith('Z'):
                 parent = original[s['task']]
                 require(all(s[k]==parent[k] for k in ('initial','spec','verifier','kind','variant')),
                         'Different isolation objective')
@@ -114,7 +117,7 @@ def _make(profile,s,root,prefix):
         return service_scope.generate.materialize(c,s['origin'],root,prefix)
     if profile=='wave-study':
         return wave_study.session.materialize(wave_study.inventory()[s['task']],root,prefix)
-    if profile=='reduce-study':
+    if profile in ('reduce-study','reserve-study'):
         return reduction.materialize(s,root,prefix)
     raise ValueError('Unknown binding')
 

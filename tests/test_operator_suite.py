@@ -28,3 +28,13 @@ class SuiteTest(TestCase):
                 suite.export(files,root/'visible')
             with self.assertRaises(ValueError):
                 suite.inventory('generated')
+
+    def test_reserve_matches(self):
+        from research.phase_iii import reserve_study
+        values = list(reserve_study.audit(suite.receiver.ROOT/'reserve-study'))
+        groups = reserve_study.compare(values)
+        self.assertEqual([groups[k]['submitted'] for k in ['Z-','Z+','R-','R+']],[12,20,17,19])
+        self.assertEqual(sum(r['success'] for r in values),9)
+        self.assertEqual(sum(r['exposed'] for r in values),33)
+        with self.assertRaises(ValueError):
+            reserve_study.compare(values[:-1])

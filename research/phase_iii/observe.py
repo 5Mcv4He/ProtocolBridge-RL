@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy=='sequence_reserve_action_v1':
+        from . import reserve
+        return reserve.attach(s,slot)
     if policy in ('service_boundary_probe','service_boundary_difference'):
         from . import sideband
         return sideband.attach(s,slot)
