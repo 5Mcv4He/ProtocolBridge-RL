@@ -4,6 +4,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| [扫描与主机并发更新](../experiments/phase-iv/README.md#扫描和主机同时写入时谁保留结果)（研究入口） | 一种设计来源，8 份契约、56 个完整模块设计与修复起点 | `python3 -m research.phase_iv.scan_gate` 核对控制和首次偏离 |
 | [双声道接收邮箱](../experiments/phase-iv/README.md#从引脚到带覆盖策略的接收邮箱)（研究入口） | 一种设计来源，12 份契约、60 个控制修复起点 | `python3 -m research.phase_iv.audio_gate` 核对开放与工业控制 |
 | [修订路由评分](../experiments/phase-iii/README.md#修订后的路由评分能拒绝旧成功稿吗)（研究入口） | 五个旧路由契约的独立修订，旧入口暂停 | `python3 -m research.phase_iii.routing_study` 对齐原检查和双向引脚复核 |
 | [连续事件诊断](../experiments/phase-iii/README.md#连续事件能区分三个控制器吗)（研究入口） | 44 个组合条件、31 个合格输入集合 | [按故障对构建](../task_families/lin_sequence/session.py)，用 `python3 -m research.phase_iii.wave_review` 核查 |
