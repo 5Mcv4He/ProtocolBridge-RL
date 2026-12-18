@@ -8,6 +8,7 @@
 
 | 能力 | 具体含义 | 工具／条件 |
 |---|---|---|
+| 四线串行音频 | 双向收发、时隙与声道对齐 | [四次 VCS 运行与独立解码](../experiments/phase-iv/README.md)，有限采样证据，不代表完整协议准入 |
 | LIN 三节点总线 | 引脚解码、发送方与多端记录核对 | [单次 VCS 观测与离线挑战](../experiments/phase-iii/README.md#lin-事务记录与线上帧数)，串行前端未取得任务准入。[LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态)在解码后独立验收 |
 | 理想线路与接收器逻辑 | HSPICE 测单调充电，Icarus 与解析模型检查采样后的状态决策 | [精度边界、错误对照和求解](../experiments/phase-iii/README.md)，仅限给定离散域 |
 | 工业 VIP 仿真 | 在具体激励下检查协议、事务与时序 | 历史 v3：VCS V-2023.12-SP2；后续任务实测：VCS-MX O-2018.09-SP2、AMBA SVT R-2020.12、UVM 1.2 |
