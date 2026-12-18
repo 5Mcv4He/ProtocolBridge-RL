@@ -83,3 +83,11 @@ python3 -m research.phase_ii.counter_review
 python3 -m research.phase_ii.effects block2
 python3 -m research.phase_ii.efficiency block2
 ```
+
+## 输出时序问题能靠一句提示解决吗？
+
+[独立检查](../experiments/phase-ii/README.md)找到两份只有 y、z 输出最小延迟出错的历史文件。取自两个模型的文件都交给 DeepSeek 求解。每个起点分别做两次原始修复和两次提示修复，第二轮倒序。提示请模型画出接收沿、引脚变化和到达接收器的时间关系，并区分允许的最早时间与带符号的约束。两组均有 4 次公开测试机会，保持整份文件通过或不符的反馈。
+
+[8 次提交](../experiments/phase-ii/hold/design.json)没有成功。无提示组 3 份不符、1 份无效，提示组 1 份不符、3 份无效。5 份终稿在测试次数用完后未经公开复验。模型共请求 89 次，报告 163,398 Token，求解合计 244.9 秒。一个[提示组案例](../experiments/phase-ii/hold/hold-02.json)曾同时修好两个最小值，却又改错两个最大值，最终退回最小值错误。它表明在这个起点上仍需区分单项修正和保留其他正确项。下次宜对照限定可修改字段的交付，单独测符号推导，同时保留完整文件任务。这里没有证据支持提示改善整体成功率。
+
+运行 `python3 -m research.phase_ii.hold_analysis` 查看各次实测文件的错误字段。此组属于失败驱动探索，与预算实验分列。
