@@ -16,6 +16,10 @@ STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
 
 
 def order(cohort):
+    if cohort.endswith('-scope'):
+        from . import instruments
+        yield from instruments.allocation(cohort.removesuffix('-scope'))
+        return
     if cohort.endswith('-repair'):
         from . import rework
         seeds = {'stereo':62289,'scan':62333,'pixel':62390,'page':62522}
@@ -37,7 +41,10 @@ def entry(cohort,d):
     elif d['schema']=='public-stop-1':
         z,r = interrupted.replay(d,set())
     else:
-        if 'parent_study' in d['slot']:
+        if 'instrument' in d['slot']:
+            from . import bench
+            z = bench.replay(d)
+        elif 'parent_study' in d['slot']:
             from . import episode
             z = episode.replay(d)
         else:
