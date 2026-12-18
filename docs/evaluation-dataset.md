@@ -124,3 +124,15 @@ python3 -IS extended/consumer.py extended --sha256 "$pin" --filter cohort=block1
 在上述扩展命令后增加 `--include spool` 可再加入[八次串口组合求解](uart-spool.md)。同一发送器来源并入历史 UART 发送任务关联组，不按帧格式拆分训练与评估。
 
 其他历史实验按[研究档案](README.md)单独访问。
+
+## 联合使用多个版本
+
+只核对单个数据包内部的 `keep_together` 不够。旧的验证激励与新的回归检查都可能从同一个空数组开始。相同的三个整数也可能在一处表示事件，在另一处表示要保留的位置。文件完全相同能提示潜在泄漏，却不能证明工程问题相同。
+
+先按本页生成旧版 `combined` 与新版 `study`。用新版清单摘要运行下列命令。旧版清单摘要已固定在[联合检查程序](../research/phase_iii/lineage.py)内。程序核对两个包的完整性，输出跨版本关联摘要，另写一份逐试次的索引。
+
+~~~sh
+python3 -m research.phase_iii.lineage combined study --sha256 "$pin" --index joint.jsonl
+~~~
+
+`inherited` 保留原组。`joint` 在其上合并显式父会话、字节相同的规格、起点、实际执行的编辑和提交。先按联合组隔离用途，再在各组内做质量筛选和重复检查。不要单独抽出同组的近似解作独立评测。这个规则偏保守，短文件也会连接大量会话。没有发现相同字节的记录仍可能共享参考、算法或模板。

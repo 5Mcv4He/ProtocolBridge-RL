@@ -33,3 +33,25 @@ class Product(TestCase):
         self.assertEqual(report['tokens_per_solution'],round(1733755/3))
         self.assertEqual(report['dispositions'],dict(success=3,failure=10,unsubmitted=4,interrupted=1))
         self.assertIsNone(reader.panels([])['all']['tokens_per_repair'])
+
+
+class JointSource(TestCase):
+    def test_inherit_and_close(self):
+        from research.phase_iii.lineage import reconcile
+        def sample(name,group,parents,overlap=False):
+            task = dict(task=name,keep_together=group,file='input.json')
+            visible = {'spec.md':name,'input.json':'start'+name}
+            edits = [dict(executed=overlap,action=dict(tool='edit',content='common'))]
+            row = dict(trial=name,cohort='study',candidate=False,trace=edits,
+                       submitted=False,source=None)
+            return task,row,'current',visible,parents
+        src = [sample('x','1',set(),True),sample('y','2',set(),True),
+               sample('z','3',{'y'}),sample('k','4',set()),sample('a','2',set())]
+        report,items = reconcile(src)
+        self.assertEqual(report['groups_after'],2)
+        self.assertEqual(report['detached'],[('z','y')])
+        self.assertEqual(report['collisions'][0]['sessions'],2)
+        self.assertEqual(items['z']['joint'],items['a']['joint'])
+        self.assertNotEqual(items['x']['joint'],items['k']['joint'])
+        with self.assertRaises(ValueError):
+            reconcile(src+[src[0]])
