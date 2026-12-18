@@ -64,3 +64,13 @@ class Return(TestCase):
                 self.assertEqual(s.handle(dict(tool='test'))['status'],'PASS')
                 self.assertEqual(s.handle(dict(tool='submit'))['status'],'SUBMITTED')
                 self.assertEqual(s.finalize(True)['reward'],1)
+
+    @skipUnless(os.getenv('PB_IV'),'Requires Icarus')
+    def test_matching_terminal_stimuli(self):
+        from research.phase_iv import recheck
+        iv = Path(os.environ['PB_IV'])
+        rows = a.v.read(a.ROOT/'integration-checks.json')
+        self.assertEqual(recheck.audit(rows,iv)['outcomes'],{'counterexample':7,'pass':6})
+        altered = [dict(rows[0],result=rows[1]['result']),*rows[1:]]
+        with self.assertRaises(ValueError):
+            recheck.audit(altered,iv)
