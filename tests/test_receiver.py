@@ -82,3 +82,28 @@ class Evidence(unittest.TestCase):
         first[observe.CELL]['pins']['launch'] ^= 1
         with self.assertRaises(ValueError):
             cells.analyze(data)
+
+    def test_named_input_study(self):
+        from research.phase_iii.contrast import read_pairs, paired
+        rows = read_pairs(receiver.ROOT/'encoding',True)
+        self.assertEqual(paired(rows),dict(paired_valid=16,fewer_remaining=12,more_remaining=3,
+                                          fewer_introduced=12,more_introduced=2))
+        self.assertEqual([receiver.summary([r for r in rows if r['arm']==a])['tokens']
+                          for a in 'AN'],[397391,417398])
+
+    def test_reverse_schedule(self):
+        rows = json.loads((receiver.ROOT/'cancel_w.json').read_bytes())
+        router.review(rows,'cancel_w')
+        baseline = json.loads((receiver.ROOT/'single-direction.json').read_bytes())
+        same = {(r['task'],r['case']):r for r in rows if r['case'] in router.MUTATIONS}
+        self.assertEqual(len(baseline),30)
+        for r in baseline:
+            new = same.pop((r['task'],r['case']))
+            self.assertEqual((r['source'],r['spec']),(new['source'],new['spec']))
+            self.assertEqual(r['want'],new['icarus']['check'])
+            self.assertEqual(r['mode'],'cancel_aw')
+            if r['case'] in ('retain_w','wait_drift'):
+                self.assertEqual(r['check'],'progress' if r['case']=='retain_w' else 'offset')
+            else:
+                self.assertEqual(r['status'],'pass')
+        self.assertFalse(same)
