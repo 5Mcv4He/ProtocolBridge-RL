@@ -1,0 +1,41 @@
+# 离线交付与独立消费
+
+想研究模型收到哪条反馈后修改了哪个文件，可以直接使用公开轨迹。若要重新判断硬件是否符合协议，则要另行运行验证器。这里交付的是前一种能力。
+
+## 交付一个可核对的目录
+
+在仓库根目录执行导出。目标目录必须尚不存在。默认只导出主队列，以下命令另加 [8 次预算先导](revision-study.md)。导出方从公开版本读取材料和回执，不需要模型密钥或商业工具。
+
+```sh
+python3 -m research.phase_ii.dataset delivery --include pilot
+```
+
+此组合的清单摘要为 `521a72e55ada443c52383b1cfb9853b3d644c13d9030fd8417d1ca822de0d033`。应通过可信渠道向使用者提供摘要。交付目录内只有清单、任务表、记录表和标准库读取器。使用者从已核验的版本取得读取器，在执行前检查其来源。命令中的摘要核对目录内容，不能防止未经信任的程序冒充读取器。
+
+```sh
+pin=521a72e55ada443c52383b1cfb9853b3d644c13d9030fd8417d1ca822de0d033
+python3 -IS delivery/consumer.py delivery --sha256 "$pin"
+python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view tasks --filter requirements=capacity
+python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view trajectories --filter trial=pilot-03-01
+python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view evaluation --filter provider=deepseek --filter tests_allowed=2
+```
+
+已在临时目录清空环境变量、禁用用户路径与第三方包后读取五个视图，另测摘要不符时拒绝。每种视图按行输出 JSON。条件键 condition 连接任务与求解，trial 唯一标识一次启动，cohort 分开主队列与先导。请求保存输入摘要和实际响应。trace 列出可见动作、是否执行、返回值与反馈是否送达。submission 是实际冻结的内容。用 receipt 对照公开源文件，按 source 核对终稿。读取器逐步恢复编辑、核对公开测试字节、终局、送达与用量。核对完整请求还可运行[原始审计](phase-ii-evidence.md)。
+
+| 视图 | 行数 | 可以回答什么 |
+| --- | ---: | --- |
+| tasks | 150 | 主队列 148 个条件和 2 个先导起点，含可见规格、初始文件、工程义务、父关系与来源组 |
+| evaluation | 896 | 每次启动的结果、预算、限制和排除原因。主队列 888 次与先导 8 次独立报告 |
+| trajectories | 879 | 871 条主队列完整轨迹与 8 条先导轨迹，包含未提交和无效交付 |
+| solutions | 540 | 主队列 535 份和先导 5 份成功示范候选，允许重复文件，尚未人工逐份复核 |
+| failures | 355 | 285 条二值失败及 70 条空奖励，须按 category 和 reviewed 区分原因 |
+
+主队列 536 条成功中，启动计数偏差影响的条件有一份成功，因此排除后剩 535 份。被排除的成功仍保留在评估表，不能从失败表反推全部排除数。17 条中断只提供已有的部分证据。保留评估、私有测试、商业工具日志和可信参考不进入交付目录。
+
+## 用途和边界
+
+- **示范与过程研究**。先按候选标记筛选，再审查最终文件、重复实现及[独立复验覆盖](../experiments/phase-ii/README.md)。repair 要求收到实际失败反馈、后来请求改变内容、最终版本重新公开通过并送达、提交和终局通过。仅有首次编辑成功也可作为正确交付候选。
+- **偏好研究**。只比较任务、起点、验证器和工具配置均匹配的可信结果。空奖励、未提交和环境异常不能直接作为负例。按 keep_together 整组隔离学习与评估，新增派生条件继承父关系。公开任务仍有预训练污染风险。
+- **在线交互**。可执行环境需另行配置受控工作区、已准入评分入口及工具授权。离线记录未提供精确权重版本、行为概率或采样 Token ID，不能直接用于要求这些信息的在线策略更新。本项目没有据此验证参数训练收益。
+
+[导出实现](../research/phase_ii/dataset.py)和[独立读取器](../research/phase_ii/consumer.py)只收录上述两个队列。其他历史实验按[研究档案](README.md)单独访问。

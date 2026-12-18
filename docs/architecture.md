@@ -16,6 +16,8 @@
 
 [版本观察实验](revision-study.md)在原有单文件会话上记录公开测试历史和文件摘要。模型可见反馈与独立终局、保留执行分开，原跨模型入口保持冻结。
 
+[离线交付层](evaluation-dataset.md)从冻结的公开材料派生五个视图。读取器不依赖生产系统，不获得评分器权限。
+
 | 系统环节 | 当前实现与入口 |
 | --- | --- |
 | 工程契约与任务生产 | [新路由生产](../task_families/router_v6/README.md)、[APB 寄存器](../task_families/apb_register_v2/README.md)、[路由／队列组合](../task_families/composed_v2/README.md) |

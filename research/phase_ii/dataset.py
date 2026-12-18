@@ -1,0 +1,108 @@
+"""Build standalone public evaluation views. Never consult reserved results or private storage."""
+import argparse
+import json
+from pathlib import Path
+from shutil import copyfile
+
+from . import capabilities, consumer, repairs, study
+from .report import ck, load, STUDY, require
+
+
+def records(rows, include):
+    for r in rows:
+        branch='training' if r['reviewed'] else 'interruptions'
+        path=STUDY/branch/(r['trial']+'.json')
+        yield 'primary', r, path
+    for cohort in include:
+        root=study.ROOT/cohort
+        for z in study.review(root):
+            key=z['trial']
+            yield cohort,dict(z,model='deepseek-flash',provider='deepseek',reviewed=True,
+                              feedback='category+state' if z['limits']['status'] else 'category'),root/(key+'.json')
+
+
+def usage(task,r):
+    reasons=[]
+    if not r['reviewed']:
+        reasons.append('incomplete_audit')
+    if task['review_condition']:
+        reasons.append('launch_accounting')
+    if not r['submitted']:
+        reasons.append('not_submitted')
+    if r['reward'] is None:
+        reasons.append(r['category'])
+    tags=['process_review' if r['reviewed'] else 'interruption_review']
+    if not reasons:
+        tags.append('confirmed_failure' if r['reward']==0 else 'delivery_candidate')
+        if r['repair_opportunity_chain']:
+            tags.append('repair_candidate')
+    if r['regression_observed']:
+        tags.append('regression_review')
+    if r['submitted_untested']:
+        tags.append('untested_review')
+    return reasons,tags
+
+
+def catalogue(rows):
+    items={t['condition']:t for t in capabilities.catalogue(rows)}
+    for t in items.values():
+        for k in ('models','limits','observed_feedback','research_uses'):
+            del t[k]
+        t['parent']=None
+    for row,item in repairs.inventory():
+        base=items[item['parent']]
+        fields={k:item[k] for k in ('spec','initial','condition','parent')}
+        items[item['condition']]=dict(base,**fields,activity='debug',primary='debug',
+                                      requirements=sorted(set(base['requirements'])|{'debug'}),
+                                      goal='repair_full_contract',start='failed_submission',
+                                      parent_trial=row['trial'])
+    return items
+
+
+def export(root, include):
+    rows,_=load()
+    tasks=catalogue(rows)
+    root.mkdir(parents=True,exist_ok=False)
+    seen=set()
+    n=0
+    with (root/'records.jsonl').open('x') as records_file, (root/'tasks.jsonl').open('x') as task_file:
+        for cohort,r,path in records(rows,include):
+            t=tasks[r['condition']]
+            rec=ck.read(path)
+            if t['condition'] not in seen:
+                seen.add(t['condition'])
+                t['visible']=rec['initial']
+                print(json.dumps(t,ensure_ascii=False,sort_keys=True),file=task_file)
+            require(rec['initial']==t['visible'],'Mixed treatment starts')
+            reasons,tags=usage(t,r)
+            data={k:r[k] for k in ('trial','condition','provider','model','limits','feedback','reward',
+                                    'tokens','category','reviewed','submitted','submitted_untested','source')}
+            data.update(cohort=cohort,arm=r.get('arm'),submission=rec.get('submission'),
+                        trace=rec['trace'],requests=rec['requests'],repair=r['repair_opportunity_chain'],
+                        candidate='delivery_candidate' in tags,exclude=reasons,usage=tags,
+                        receipt=ck.sha(path),terminal=rec.get('terminal'),public=rec['public'],
+                        exact_weights=None,token_ids=None,behavior_probabilities=None)
+            consumer.check(t,data)
+            print(json.dumps(data,sort_keys=True,ensure_ascii=False),file=records_file)
+            n+=1
+    copyfile(consumer.__file__,root/'consumer.py')
+    index=dict(schema='bridge-evaluation-1',files={p.name:ck.sha(p) for p in sorted(root.iterdir())},
+               records=n,tasks=len(seen))
+    manifest=root/'manifest.json'
+    manifest.write_text(json.dumps(index,indent=2,sort_keys=True)+'\n')
+    pin=ck.sha(manifest)
+    require(sum(1 for _ in consumer.load(root,pin))==n,'Incomplete product')
+    return pin
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('output',type=Path)
+    p.add_argument('--include',action='append',default=[],choices=['pilot'])
+    args=p.parse_args()
+    require(len(set(args.include))==len(args.include),'Repeated cohort')
+    print(export(args.output,args.include))
+
+
+if __name__=='__main__':
+    main()
