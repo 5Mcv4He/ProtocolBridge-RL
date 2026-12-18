@@ -1,6 +1,6 @@
 # 从接口取样到跨周期决策
 
-[查询、求解和离线复核](../../docs/phase-iv-consumption.md) · [任务目录](../../docs/task-catalog.md)
+[研究结论与边界](../../docs/phase-iv-report.md) · [17 批统计](publication.json) · [查询、求解和离线复核](../../docs/phase-iv-consumption.md) · [任务目录](../../docs/task-catalog.md)
 
 ## 声道切换时，最后一位属于谁
 

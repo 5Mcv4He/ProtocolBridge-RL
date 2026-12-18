@@ -2,6 +2,8 @@
 
 这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
+[跨来源研究报告](phase-iv-report.md)汇总 17 批真实求解、不同用途的采样成本及验证器反例。
+
 使用 `python3 -m research.phase_iv.suite summary --current` 查看当前评测范围。从[可重建的工程任务与修复轨迹](phase-iv-consumption.md)开始，可选声道接收、扫描控制、显示监测、闪存页接收、门级检错和突发数据一致性六类问题。[工程实测](../experiments/phase-iv/README.md)给出实际观测与反例。
 
 [开放工程复验](task-catalog.md#开放工程复验)可从实际实验条件生成工作区，用开源仿真器重新核对提交。要检查判据能否区分合法实现与真实错误，可[按工程义务复现反例](task-catalog.md#按工程义务复现反例)。

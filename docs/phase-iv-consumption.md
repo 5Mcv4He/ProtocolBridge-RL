@@ -32,7 +32,7 @@ python3 -m research.phase_iv.suite start --profile scan-repair \
 
 **显示监测的版本选择**。基础清单中显示来源的 264 个配置仅限历史研究，其中两批的运行与评分须显式选择 `historical=True` 或 `grade --historical`。新工作请用 `--profile pixel-revised`。它重新绑定原始 56 个起点的 112 个配置，继承全部旧检查并增加两行交接时的位宽检查。真实失败起点的旧修复分组不能自动取得新资格。三个定位研究扩展配置单列，`pixel-local` 用修订后的判据。
 
-`pixel-line` 将两份历史误通过稿和四份受控错误分别交给新判据，提供 [24 个可重建配置](../experiments/phase-iv/README.md#把误通过稿变成可重做的修复任务)。另有 [五份闪存仿真中断稿](../experiments/phase-iv/README.md#把一次中断变成可评分起点)，通过 `page-path` 比较两种起点信息。它们绑定原来最后一次实际测试的文件。七批切片数据未变，以下清单摘要随读取器对派生关系的校验更新。
+`pixel-line` 将两份历史误通过稿和四份受控错误分别交给新判据，提供 [24 个可重建配置](../experiments/phase-iv/README.md#把误通过稿变成可重做的修复任务)。另有 [五份闪存仿真中断稿](../experiments/phase-iv/README.md#把一次中断变成可评分起点)，通过 `page-path` 比较两种起点信息。它们绑定原来最后一次实际测试的文件。两个版本的交付记录同包保留，不能将旧判据下的成功直接作为新判据的验收结果。
 
 ## 核查提交与接入自己的 Agent
 
@@ -49,23 +49,27 @@ python3 -m research.phase_iv.suite grade --profile scan-repair \
 
 ## 从公开记录重建独立数据包
 
-下例固定七个批次，便于检查部分完成、正常结束和中断三种情况。先按[前两份数据包的说明](evaluation-dataset.md)重建 `combined` 与 `study`。导出器读取两份已有清单并核对固定摘要，在 2,610 条历史记录上追加新记录做联合来源检查。输出目录只包含选择的新增记录。派生起点和父批次需要一起导出。
+下例用 [17 个研究批次](../experiments/phase-iv/publication.json)重建独立包。先按[前两份数据包说明](evaluation-dataset.md)生成 `combined` 与 `study`。构建工具会核对这两份清单和 2,610 条历史记录，计算联合来源关系。导出目录只包含本阶段记录，派生起点与父批次一起导出。请保持列出的顺序以便复核摘要。
 
 ~~~sh
 python3 -m research.phase_iv.delivery released combined study \
-  stereo-budget scan-budget pixel-budget page-budget pin-budget stereo-repair scan-repair
-pin=6f149f1d4499c0b74b99814da7622121834eaa69040559da6b73c18bfc896f78
+  stereo-budget scan-budget pixel-budget page-budget pin-budget \
+  stereo-repair scan-repair pixel-repair pin-scope router-design \
+  burst-scope stereo-local scan-local pixel-local pixel-line page-path page-revised
+pin=14d54537ca1c3f38430d9aecfeb10bdda1caef40456b93c8f0a03e5b12266632
 python3 -S released/reader.py released --sha256 "$pin"
 python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter family=scan_shadow
+python3 -m research.phase_iv.publication released --sha256 "$pin" >recomputed.json
+cmp recomputed.json experiments/phase-iv/publication.json
 ~~~
 
-只需复制输出目录即可在可信的 Python 标准库环境读取。先从受信提交确认读取程序与摘要。这个切片有 752 次启动、742 条完整交互、352 次原始成功、341 次确认失败、59 次无判定以及 81 条完整修复链。[独立复验](../experiments/phase-iv/README.md#行切换时应当比较哪一个像素)确认两份旧成功稿在位宽切换时会报错。保留原奖励，将可选示范降至 350 条。先前发布的七批导出没有这项排除，请重新构建。扫描链的 21 条修复链来自两个批次。修改数据文件后应拒绝加载。摘要检查证明数据与清单一致，不能单独验证服务账单或再次证明功能正确。
+前两个读取命令只需要复制输出目录和可信摘要，在 Python 标准库环境即可运行。最后两行需要仓库源文件，用来从批次回执核对数据包。该包有 1,640 次启动、1,628 条完整交互、754 次原始成功、748 次确认失败、138 次无判定。[独立复验](../experiments/phase-iv/README.md#行切换时应当比较哪一个像素)确认两份旧成功稿在位宽切换时会报错。保留原奖励，示范候选为 752 条，其中 191 条有完整修复链。不要沿用尚未排除反例的早期导出。只在副本的 `study.jsonl` 末尾追加空格，再使用相同摘要读取，应拒绝加载。核对摘要不能验证服务账单或再次证明功能正确。
 
 - `tasks` 按运行配置去重，`evaluation` 保留逐试次分母，`costs` 分组计算时间和估算费用。
 - `trajectories` 保留中断前缀。需要完整记录时加 `--filter reviewed=true`。用 `--filter reward=null` 追查缺失结果。这里的 `failures` 只取可信零奖励。
 - `solutions` 是成功交付候选。`repairs` 还要求已送达的真实失败、内容变化、随后同稿复验通过及终局成功。两者重叠。
 - 从仓库运行 `python3 -m research.phase_iv.scorecard released --sha256 "$pin"` 可按工程来源、批次与活动复核分母。来源等权按设计系列平均，文件关联组另算。金额按研究预设缓存情景估算，耗时按会话相加，并发时不能当作墙钟。
-- 按 `keep_together` 整组隔离。门级测试与旧集合共用三字节的空数组初稿，联合最大组由 2,248 条扩大到 2,312 条。这不表明其参考电路与旧任务相同。加入其他批次时应重算关联，不能把独立导出包的组名直接当成跨包安全划分。
+- 按 `keep_together` 整组隔离。门级测试与旧集合共用三字节的空数组初稿，联合最大组由 2,248 条扩大到 2,440 条。这不表明其参考电路与旧任务相同。加入其他批次时应重算关联，不能把独立导出包的组名直接当成跨包安全划分。
 
 没有精确权重、行为概率和完整采样 Token ID。保留样本用于工程评测、失败诊断与后训练候选审查，不能据此宣称同策略训练数据或训练效果。
 

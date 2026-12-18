@@ -2,15 +2,13 @@
 
 **将成熟工业验证资源与芯片工程知识转化为可持续生产、可交互、具有可信奖励的 Agent 学习任务。**
 
-[任务、求解环境与数据消费](docs/phase-iv-consumption.md) · [工程证据与负面结果](experiments/phase-iv/README.md) · [显示监测误通过复审](experiments/phase-iv/README.md#行切换时应当比较哪一个像素)
+大模型能给出一份电路设计，怎样知道它真的解决了问题？一次[闪存页接收实验](experiments/phase-iv/README.md#同一拍确认旧页并交付新页)中，两份设计都能读对连续送来的数据。但如果处理器恰好在新页完成时确认旧页，两份设计都会把新结果丢掉。只看读回数据，可能把有缺陷的实现当成正确示范。
 
-从 `python3 -m research.phase_iv.suite summary --current` 可以查询六类开放工程问题，涵盖 52 份基础契约和 392 种规格、初稿与判据组合。比如一次[闪存校验仿真中断](experiments/phase-iv/README.md#闪存校验电路为何停在同一仿真时刻)留下的源码，既能用来复现组合电路为何无法稳定，也能作为带独立验收的修复起点。
+ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[直接读取任务、解和轨迹](docs/evaluation-dataset.md) · [按工程能力选题](docs/capability-study.md) · [复核判据](experiments/phase-ii/README.md) · [串口与队列组合验证](docs/uart-spool.md)
+[重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
-大模型要学会芯片设计与验证，除了专业知识和代码样本，还需要实际完成工程工作：理解规格，操作真实工具，尝试设计，观察结果并修复缺陷。若每个任务都依赖人工出题、人工评分，就难以持续生产强化学习所需的数据。
-
-ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将工业 VIP（Verification IP）、EDA 工具与独立工程判据组织为可重复使用的任务生产和求解流程。项目关注的不仅是一个电路能否实现正确，更是**如何扩大能够可靠生成、验收和采样的专业任务空间**。
+运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。最新研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
 
 | 当前公开成果 | 范围 |
 | :--- | :--- |
@@ -21,7 +19,8 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
 | Phase II 研究 | [九批 DeepSeek 求解](docs/revision-study.md)共 124 次，122 条完整轨迹、109 次二值判定、50 次成功、15 条严格修复链。与此前封存库存合计 1,463 条研究记录、1,399 条完整工具轨迹 |
-| [Phase III 工程与反馈研究](docs/engineering-evidence.md) | 1,598 次 DeepSeek 启动，1,597 条完整轨迹，427 份正确交付，含 197 条复验修复链。[开放套件](docs/task-catalog.md#开放工程复验)可重建 444 个规格起点。累计封存 3,061 条研究记录、2,996 条完整工具轨迹 |
+| [Phase III 工程与反馈研究](docs/engineering-evidence.md) | 1,598 次 DeepSeek 启动，1,597 条完整轨迹，427 份正确交付，含 197 条复验修复链。[开放套件](docs/task-catalog.md#开放工程复验)可重建 444 个规格起点。当时累计封存 3,061 条研究记录、2,996 条完整工具轨迹 |
+| [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
 
 [从一个补丁理解新任务怎样产生](experiments/phase-iii/README.md#找出补丁引入的最近回归)。模型修掉了测试指出的错误，是否也破坏了别的输入？项目将修改前后的两份真实电路交给下一次求解，要求只改变尽量少的引脚就能复现新错误。枚举和独立逻辑检查验证答案，允许存在多种同样短的解。
 
