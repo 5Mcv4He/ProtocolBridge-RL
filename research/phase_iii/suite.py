@@ -10,13 +10,16 @@ from . import (active_inputs, cells, logic_pair, named, partial, pin_report, rec
 from .exchange import v, require
 
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
-            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study')
+            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study')
 
 
 def allocation(profile):
     if profile in ('cells','pairs','encoding'):
         original = list(receiver.assignment())
         return {'cells':iter,'pairs':cells.pair,'encoding':named.allocation}[profile](original)
+    if profile=='keep-study':
+        from . import preservation
+        return preservation.allocation()
     if profile=='reserve-study':
         from . import reserve
         return reserve.allocation()
@@ -100,6 +103,9 @@ def _make(profile,s,root,prefix):
         files['decision.json'].write_bytes(named.encode(c,raw) if alt else raw)
         g = named.Grader if alt else receiver.Grader
         return dict(task_id=c.name,deliverable='decision.json'),files,g(c,prefix),g.replay
+    if profile=='keep-study':
+        from . import preservation
+        return preservation.materialize(s,root,prefix)
     if profile=='join-study':
         from . import sideband
         return sideband.materialize(s,root,prefix)
@@ -131,7 +137,9 @@ def bind(profile,trial,root,prefix=None):
     require(set(files)=={'spec.md',name} and meta['task_id']==s['task']
             and v.sha(files[name])==s['initial'] and v.sha(files['spec.md'])==s['spec'],
             'Generated artifact drift')
-    from .assignment_guard import protect
+    from .assignment_guard import Guard,protect
+    if isinstance(grader,Guard):
+        return dict(s),meta,files,grader,review
     return dict(s),*protect(meta,files,grader,review)
 
 

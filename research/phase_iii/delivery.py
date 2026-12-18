@@ -53,6 +53,8 @@ def describe(cohort,row):
             return 'shortest_exchange','queue','sequence_repair',group
         activity = 'rtl_repair' if row['origin'] else 'rtl_design'
         return row['task'],'bus_controller',activity,group
+    if cohort=='keep-study':
+        return row['kind'],'sampled_receiver','regression_repair','sampled_receiver'
     if cohort=='join-study':
         return row['kind'],'sampled_service','policy_repair','sampled_service'
     if cohort in ('reduce-study','reserve-study'):
@@ -93,7 +95,7 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'logic-study':'logic_study','join-study':'sideband_study',
+NEW = {'keep-study':'preservation_study','logic-study':'logic_study','join-study':'sideband_study',
        'reduce-study':'reduction_study','reserve-study':'reserve_study'}
 EXTRA = ('partial-study','wave-study','active-study',*NEW)
 

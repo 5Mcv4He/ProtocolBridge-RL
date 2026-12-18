@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('public_decision_pin_v1','public_decision_delta_v1'):
+        from . import preservation
+        return preservation.attach(s,slot)
     if policy=='sequence_reserve_action_v1':
         from . import reserve
         return reserve.attach(s,slot)
