@@ -33,7 +33,9 @@
 
 PrimeTime 使用 `pt_shell` 的 averaged PX 流程。当前 `class.db` 是教学库：阈值与功耗表不完整，DBR-207 保留在记录中，internal/leakage 为零不代表真实功耗为零。面积、时序和功耗只作流程验证或固定条件下的相对测量，不进入现有功能奖励。Library Compiler 可作为未来换用经过验收的工艺库的准备路径；当前没有正式物理优化任务。
 
-SpyGlass、ICC2、TetraMAX 等未接入当前已验收的 Agent 工具配置或奖励。程序、介质或授权条目的存在不能替代功能验收。
+TetraMAX 已用于[组合电路制造测试对照](../experiments/phase-iv/README.md)，独立核对无故障响应与引脚故障检出数。模型向量使用开放仿真器逐位检查。
+
+SpyGlass、ICC2 等未接入当前已验收的 Agent 工具配置或奖励。程序、介质或授权条目的存在不能替代功能验收。
 
 ## 隔离与证明的边界
 
