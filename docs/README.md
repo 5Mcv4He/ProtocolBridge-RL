@@ -8,6 +8,7 @@
 
 | 想了解什么 | 阅读入口 |
 | --- | --- |
+| 组合工程任务与编译成本 | [串口与队列组合](uart-spool.md)展示如何用两种仿真器检查满队列交换和溢出策略，并测量固定控制的编译成本。 |
 | 项目为什么做、完成到哪里 | [项目首页](../README.md)、[新契约生产与当前准入](task-space-production.md) |
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次请求、文件与终局复核](phase-ii-evidence.md) |

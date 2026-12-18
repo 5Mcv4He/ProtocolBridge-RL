@@ -26,6 +26,8 @@
 
 ## 新契约生成与当前可运行池
 
+**组合研究入口**　[串口发送队列](uart-spool.md)提供两个模块体补全条件，共用验证器，分别处理保新和保旧。两例的控制证据单列，不计入下方冻结库存或 v13 生成池。
+
 [多目标 AHB→APB 生成器](ahb-router-controls.md)产生了双目标窄访问与三目标整字访问两份契约。两份均完成逐目标功能对照，并分别通过[独立评分与会话验收](ahb-router-grading.md)。两份已通过[原生消费入口](material-task-consumer.md)的来源核对，计入下文的可运行池。
 
 新生产研究另外生成两轮各 20 份地址契约。当前五份实例有修订后来源匹配准入：`batcha`、`batche`、`roundwordn`、`roundworda`、`roundwordq`（完整身份均为 `x2p_router_<名称>_v1`）。其余候选与历史通过版本分别记录，不自动计为当前可运行任务。[生产报告](task-space-production.md)给出工程差异、拒绝原因与实际成本；[工业证据](../experiments/task-space-v1/production/word-controls-v1/manifest.json)不能被材料生成结果代替。
