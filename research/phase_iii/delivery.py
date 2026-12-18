@@ -130,13 +130,17 @@ def extend(r,z,cohorts):
 
 
 
-def export(dest,include=()):
+def export(dest,include=(),*,full=False):
+    if full:
+        require(not include,'Full inventory does not accept a subset')
+        include = EXTRA
     require(len(set(include))==len(include) and set(include)<=set(EXTRA),'Unknown or repeated study')
     cohorts = CORE+tuple(k for k in EXTRA if k in include)
     dest.mkdir(parents=True,exist_ok=False)
     script = dest/'reader.py'
     extended = bool(set(cohorts)&NEW.keys())
-    source = Path(reader.__file__) if extended else Path(__file__).parent/'archive/reader_667.py'
+    archive = Path(__file__).parent/'archive'
+    source = Path(reader.__file__) if full else archive/('reader_953.py' if extended else 'reader_667.py')
     copyfile(source,script)
     table = dest/'study.jsonl'
     conditions = set()
@@ -148,13 +152,15 @@ def export(dest,include=()):
                 r = entry(cohort,z,d)
                 if extended:
                     extend(r,z,cohorts)
+                if full:
+                    r.update(reader.signals(d))
                 conditions.add(r['condition'])
                 n += 1
                 calls += r['requests']
                 print(json.dumps(dict(evaluation=r,record=d),sort_keys=True,
                                  ensure_ascii=False,separators=(',',':')),file=out)
     manifest = dest/'manifest.json'
-    index = dict(schema='engineering-observations-1',cohorts=cohorts,records=n,
+    index = dict(schema='engineering-observations-2' if full else 'engineering-observations-1',cohorts=cohorts,records=n,
                  conditions=len(conditions),requests=calls,reader=v.sha(script),table=v.sha(table))
     manifest.write_text(json.dumps(index,sort_keys=True,indent=2)+'\n')
     pin = v.sha(manifest)
@@ -166,5 +172,6 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dest',type=Path)
     parser.add_argument('--include',action='append',default=[],choices=EXTRA)
+    parser.add_argument('--full',action='store_true')
     args = parser.parse_args()
-    print(export(args.dest,args.include))
+    print(export(args.dest,args.include,full=args.full))

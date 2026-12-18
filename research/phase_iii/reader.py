@@ -157,15 +157,99 @@ def check(doc,seen):
                 untested=submitted and digest(content) not in checked,interrupted=stopped)
 
 
+def signals(doc):
+    """Derive process events solely from visible files, receipts and stop records."""
+    s = doc['slot']
+    current = digest(doc['initial'][doc['task']['deliverable']])
+    revisions = {current}
+    edits = restore = same = repeated = denied = invalid = public = 0
+    tested = {}
+    first_pass = last_pass = None
+    final_edit = 0
+    last_test = None
+    regressed = False
+    for e in doc['trace']:
+        if not e['executed']:
+            denied += 1
+            continue
+        a = e['action']
+        if a['tool']=='edit':
+            target = digest(a['content'])
+            same += int(target==current)
+            if target!=current:
+                restore += int(target in revisions)
+                edits += 1
+                revisions.add(target)
+                final_edit = e['action_index']
+                current = target
+        if a['tool']=='test':
+            status = e['observation']['status']
+            if status=='ENV_ERROR':
+                continue
+            public += 1
+            repeated += int(current in tested)
+            invalid += int(status=='INVALID')
+            last_test = e['action_index']
+            tested[current] = status
+            if status=='PASS':
+                first_pass = first_pass or last_test
+                last_pass = current
+            if status=='FAIL' and last_pass and current!=last_pass:
+                regressed = True
+    require(len(doc['trace'])==doc['audit']['actions'] and
+            public+int(doc['schema']=='public-stop-1')==doc['audit']['tests']
+            and all(z['evaluation_role']=='public' for z in doc['public'].values())
+            and (not doc['audit']['submitted'] or doc['terminal']['evaluation_role']=='terminal'),
+            'Inconsistent checks or roles')
+    submit = doc['audit']['submitted']
+    reward = doc['terminal']['reward']
+    state = ('interrupted' if doc['schema']=='public-stop-1' else
+             'unsubmitted' if not submit else
+             'success' if reward==1 else 'failure' if reward==0 else 'unjudged_submission')
+    return dict(executor=s.get('executor','direct'),disposition=state,
+                allowance=s['limits']['tests'],attempted=doc['audit']['tests'],
+                public_checks=public,invalid_checks=invalid,repeated_checks=repeated,
+                edits=edits,identical_edits=same,restorations=restore,denied=denied,
+                first_pass_action=first_pass,pass_then_fail=regressed,
+                delivered_public_status=tested.get(current) if submit else None,
+                submitted_last_pass=(current==last_pass) if submit and last_pass else None,
+                checked_after_change=bool(submit and last_test and last_test>final_edit),
+                last_change_action=final_edit or None)
+
+
+def panels(rows):
+    """Work totals are sums across trials. Overlap precludes interpreting them as elapsed time."""
+    out = {}
+    for group in ['all',*sorted({r['cohort'] for r in rows})]:
+        sample = [r for r in rows if group=='all' or r['cohort']==group]
+        base = summary(sample)
+        elapsed = sum(r['seconds'] for r in sample)
+        cost = (base['cache']+50*(base['tokens']-base['cache']-base['output'])+200*base['output'])/25e6
+        stats = dict(base,dispositions=Counter(r['disposition'] for r in sample),
+                     unique_success_files=len({r['source'] for r in sample if r['candidate']}),
+                     grade_seconds=round(sum(r['grade_seconds'] for r in sample),3),
+                     session_seconds=round(elapsed,3),scenario_cny=round(cost,6))
+        for k in ('edits','identical_edits','restorations','denied','public_checks','invalid_checks',
+                  'repeated_checks','pass_then_fail','checked_after_change'):
+            stats[k] = sum(r[k] for r in sample)
+        for label,count in [('judged',base['candidate']+base['rewards']['0']),
+                            ('solution',base['candidate']),('repair',base['repair'])]:
+            stats['tokens_per_'+label] = round(base['tokens']/count) if count else None
+            stats['session_seconds_per_'+label] = round(elapsed/count,2) if count else None
+        out[group] = stats
+    return out
+
+
 def load(root,pin):
     raw = (root/'manifest.json').read_bytes()
     require(digest(raw)==pin,'Untrusted manifest')
     index = json.loads(raw)
-    require(index['schema']=='engineering-observations-1'
+    require(index['schema'] in ('engineering-observations-1','engineering-observations-2')
             and index['reader']==digest((root/'reader.py').read_bytes()),'Wrong reader')
     table = (root/'study.jsonl').read_bytes()
     require(digest(table)==index['table'],'Data changed')
     seen,trials,identity,overlap = set(),set(),{},{}
+    parents,groups = [],{}
     for line in table.splitlines():
         item = json.loads(line)
         row,doc = item['evaluation'],item['record']
@@ -188,7 +272,23 @@ def load(root,pin):
         require(row['source']==doc['audit']['source'] and row['arm']==slot['arm']
                 and row['origin']==slot['origin'] and row['requests']==len(doc['calls'])
                 and row['reviewed']==(not row['interrupted']),'Wrong derived identity')
+        if index['schema']=='engineering-observations-2':
+            require(signals(doc).items()<=row.items() and
+                    (row['interrupted'] or row['public_regression']==row['pass_then_fail']),
+                    'Wrong process evidence')
+            groups[row['trial']] = row['keep_together']
+            for key in ('origin','parent','paired_start'):
+                if isinstance(slot.get(key),str):
+                    parents.append((row['trial'],slot[key]))
+            require(row['category']==doc['terminal']['category'] and
+                    row['seconds']==doc['seconds'] and row['spec']==slot['spec'] and
+                    row['start']==slot['initial'] and row['cohort'] in index['cohorts'] and
+                    abs(row['grade_seconds']-sum(z['seconds'] for z in doc['times'].values()))<1e-5,
+                    'Mismatched session or grade time')
         yield row,doc
+    for child,parent in parents:
+        if parent in groups:
+            require(groups[parent]==groups[child],'Detached parent')
     require(len(identity)==index['conditions'] and len(trials)==index['records']
             and len(seen)==index['requests'],'Inventory drift')
 
@@ -204,23 +304,32 @@ def summary(rows):
                     'interrupted','repair','reviewed')})
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('root',type=Path)
-    parser.add_argument('--sha256',required=True)
-    parser.add_argument('--view',default='summary',
-                        choices=('tasks','solutions','failures','evaluation','trajectories','summary'))
-    parser.add_argument('--filter',action='append',default=[])
-    args = parser.parse_args()
-    records = list(load(args.root,args.sha256))
-    for flag in args.filter:
+def select(records,flags):
+    fields = {k for r,d in records for k in r}
+    for flag in flags:
         key,raw = flag.split('=',1)
         try:
             value = json.loads(raw)
         except ValueError:
             value = raw
-        require(key in records[0][0] if records else True,'Unknown field')
-        records = [(r,d) for r,d in records if r[key]==value]
+        require(key in fields,'Unknown field')
+        records = [(r,d) for r,d in records if key in r and r[key]==value]
+    return records
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root',type=Path)
+    parser.add_argument('--sha256',required=True)
+    parser.add_argument('--view',default='summary',
+                        choices=('tasks','solutions','failures','evaluation','trajectories','summary','costs'))
+    parser.add_argument('--filter',action='append',default=[])
+    args = parser.parse_args()
+    records = list(load(args.root,args.sha256))
+    records = select(records,args.filter)
+    if args.view=='costs':
+        print(json.dumps(panels([r for r,d in records]),indent=2))
+        return
     if args.view=='summary':
         print(json.dumps(summary([r for r,d in records]),indent=2))
         return

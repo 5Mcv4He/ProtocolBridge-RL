@@ -2,6 +2,21 @@
 
 想研究模型收到哪条反馈后修改了哪个文件，可以直接使用公开轨迹。若要重新判断硬件是否符合协议，则要另行运行验证器。这里交付的是前一种能力。
 
+## 消费完整研究数据
+
+用 `python3 -m research.phase_iii.delivery study --full` 在一个新目录构建当前研究集。它会重放公开的模型历史、文件与反馈，校验角色回执，输出清单摘要。版本 `engineering-observations-2` 保留初稿、题面、动作、奖励和请求用量，另将执行器、复测、版本回退和中断列为可查询字段。旧切片依然使用各自冻结的读取器。
+
+审核清单后，将可信的清单摘要赋给 `pin`，再用下列命令读取。只需 Python 标准库。第一条比较不同实验组，第二条查看在注册工具执行器路径上经历有效修改和复测的轨迹。
+
+~~~sh
+python3 -IS study/reader.py study --sha256 "$pin" --view costs
+python3 -IS study/reader.py study --sha256 "$pin" --filter executor=sdk --filter repair=true --view trajectories
+~~~
+
+- `disposition` 区分成功、确认失败、提交后无判定、未提交及资源中断。旧视图 `failures` 收录所有非成功记录，要取确认失败请再选 `--filter disposition=failure`。
+- `public_checks` 只计实际有公开结果的测试，包括格式拒绝。`attempted` 还含派发前被资源保护拦下的扣次。`restorations` 表示回到见过的文件字节，不能断言这是有意恢复。`checked_after_change` 只说明提交前最后的文件经过检查，不保证该检查通过。
+- `costs` 用全组投入除以对应产出。无产出时单位成本为空。会话秒数包括等待，不能与内含的评分时间相加。并行会话相加也不是实际经过时间。`scenario_cny` 按每百万 Token 缓存命中 0.04、未命中输入 2、输出 8 元的统一情景重算，仅供横向比较，并非账单。不同采样设计和任务结构不直接可比。
+
 ## 查看带主动输入查询的研究记录
 
 在仓库根目录构造下面的冻结切片。下文的 667 条已包含在内。两者不能相加。
