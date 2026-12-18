@@ -29,3 +29,10 @@ class Production(TestCase):
         self.assertEqual(data['omit_one']['scan'],data['sources']['stereo'])
         with self.assertRaises(ValueError):
             panels.evaluate(['scan','scan'])
+
+    def test_three_series(self):
+        public = panels.budget.v.read(panels.budget.ROOT/'portfolios.json')
+        report = panels.evaluate(['stereo','scan','pixel'])
+        self.assertEqual(report,public)
+        unique = report['all_sources']['union']
+        self.assertEqual((unique['launches'],unique['contracts'],unique['repair']),(357,28,66))
