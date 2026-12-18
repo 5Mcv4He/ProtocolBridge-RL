@@ -74,3 +74,14 @@ python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter f
 用 `python3 -m research.phase_iv.isolation combined study released --sha256 "$pin" --hold pin` 将门级测试系列单列。去掉 `--hold pin` 可查看所有设计系列与跨组共享文件。三个输入分别是前两份历史数据包和本次输出，标记为 `prior`、`current` 和 `iv`。
 
 [隔离工具](../research/phase_iv/isolation.py)重算父子关系与规格、初稿、每次实际编辑和提交的文件关联，同时继承各包的原有分组。目标系列标记为 `evaluation`，与它直接或间接相连的其他记录标记为 `quarantine`，不能投入这一对照的学习侧。例如即使只共用空数组初稿，选择门级测试也会隔离 2,248 次历史启动。其余 `separate` 记录还需按质量和用途筛选。未找到文件连接无法排除相似的参考设计、生成器和公开案例带来的污染。这里给出可复核的划分建议，未在这些划分上训练模型。
+
+## 检查本地交付能否独立运行
+
+首次部署时建议运行以下验收。第一条只需开源仿真器，第二条还要上文构建的公开数据包与受信摘要。两者均不访问推理服务。
+
+~~~sh
+python3 -m research.phase_iv.acceptance --prefix /path/to/icarus
+python3 -m research.phase_iv.acceptance --prefix /path/to/icarus --bundle released --sha256 "$pin"
+~~~
+
+[验收程序](../research/phase_iv/acceptance.py)按当前目录逐个重建工作区，核实可见文件恰为规格和交付起点。每个分组选取一个有已知错误的起点，并将同一契约的正确稿和错误稿分别交给终局和保留验证。若指定包中存在该组的完整轨迹，再抽取一条重跑工具、比对每次模型请求摘要和提交文件。报告中的 `replay` 给出实际复验的试次名。没有对应轨迹时省略该字段。它既不重发历史模型请求，也不对全部历史解重新仿真。
