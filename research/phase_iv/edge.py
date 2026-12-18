@@ -11,10 +11,12 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from . import budget, scan_suite, pixel_suite, preserve
+from . import budget, scan_suite, pixel_suite, page_suite, preserve
 from .audio_suite import require, fingerprint
 
 PROFILES = {
+    'page_ingress':(page_suite,'crc_in,busy,done,bad,pending,geometry',53,
+                    'rst abort valid first ack din'),
     'scan_shadow':(scan_suite,'valid,serial,a,b',34,
                    'rst compact phase op pin choose mask host_we host_sel host_data'),
     'display_monitor':(pixel_suite,'bad,fresh',4,'rst ce wide sv sh se src known dv dh de dst'),
@@ -38,7 +40,19 @@ def observation(kind,p):
     # sequence intact. Compare all outputs in Python after the process exits.
     start = tb.index('   if (')
     end = tb.index('   #3 clk=0;',start)
-    tb = tb[:start]+'   $display("S %b",{'+signals+'});\n'+tb[end:]
+    if kind=='page_ingress':
+        # Only compare the seed before accepted body bytes. The remaining
+        # 37 outputs are sampled after the edge. Zero other seed positions.
+        tb = tb.replace(' integer i,j;', ' integer i,j; reg [15:0] prior;')
+        start = tb.index('   if (')
+        end = tb.index('   #3 clk=0;',start)
+        tb = tb[:start]+'''   prior = check_seed ? crc_in : 0;
+   #1 clk=1;
+   #2;
+   $display("S %b",{prior,busy,done,bad,pending,geometry});
+'''+tb[end:]
+    else:
+        tb = tb[:start]+'   $display("S %b",{'+signals+'});\n'+tb[end:]
     binary = vec.splitlines()
     expected = [x[-w:] for x in binary]
     inputs = '\n'.join(x[:-w]+'0'*w for x in binary)+'\n'
@@ -156,7 +170,7 @@ def census(reviews):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('study',choices=['scan-budget','pixel-budget'])
+    cli.add_argument('study',choices=['scan-budget','pixel-budget','page-budget'])
     cli.add_argument('--prefix',type=Path)
     args = cli.parse_args()
     reviews = [review(d,args.prefix) for _,d in budget.records(args.study)]
