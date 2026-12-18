@@ -1,0 +1,61 @@
+# 读取任务、接入求解器与核查工程轨迹
+
+如果想知道一份错误的扫描链控制器还能否修复，可以做三件独立的事。先取回模型当时收到的规格和错误源码，交给自己的求解器。再用评测工具判断它交回的源码。还可以直接读取已有模型的尝试，比较哪次修改真正保住了原本正确的行为。
+
+以下示例从仓库根目录运行，使用 Python 3.11 以上版本。建议从可信提交在干净目录重建。离线消费无需商业工具或模型账号。执行 HDL 时使用隔离的无网络、无凭据工作区，并限定时间和内存。文件约束和静态检查无法提供操作系统隔离。
+
+## 找到一个真实错误起点
+
+~~~sh
+python3 -m research.phase_iv.suite summary
+python3 -m research.phase_iv.suite list --profile scan-repair
+python3 -m research.phase_iv.suite start --profile scan-repair \
+  --trial scan-retry-0-000-A --out problem
+~~~
+
+[目录](../research/phase_iv/suite.py)重建六个工程来源、52 份契约、447 种规格与初稿及判据组合。334 个字节不同的初稿包括空模板、可触发的缺陷和历史模型错误。按任务、规格、交付物、验证器、初稿、预算和反馈合并，1,396 个分组位置对应 1,364 个运行配置。门级测试的两次分组共用 32 个配置。这是可构建清单，包含尚未执行的条件。实际求解以批次记录为准。
+
+|来源|需要判断的工程行为|交付物|
+|---|---|---|
+|stereo|左右声道、接收邮箱与清除优先级|受限的控制逻辑文件|
+|scan|扫描移位、捕获以及与主机更新的冲突|同步模块|
+|pixel|有效像素、行帧边界与错误判定|监测模块|
+|page|页校验和、部分传输取消与结果发布|流式控制模块|
+|pin|门级输出与故障检出|输入及预期响应序列|
+|burst|存储器突发、掩码、快照与并发|数据一致性检查模块|
+
+`-budget` 比较公开测试次数，`-repair` 从真实的错误提交开始，`-scope` 比较公开测试的测量方式。请向模型只提供生成的两个文件和控制器允许的反馈。完整仓库含其他会话的解答与验证逻辑，不能当成模型工作区。已公开的评测也不能视作未曝光的盲测。
+
+## 核查提交与接入自己的 Agent
+
+使用能找到 `bin/iverilog` 和 `bin/vvp` 的安装前缀。当前验证使用 Icarus Verilog 13.0。下例直接评测错误起点，可以核对文件摘要和终局零奖励。
+
+~~~sh
+python3 -m research.phase_iv.suite grade --profile scan-repair \
+  --trial scan-retry-0-000-A --src problem/target.sv --out judged --prefix "$IV"
+~~~
+
+终局与保留检查读取同一份交付，各自重新执行。只用终局结果作为奖励。工具故障需独立处理，保留结果不进入模型反馈。每次操作使用新的输出目录。[门禁与行为证据](../experiments/phase-iv/README.md)区分真实工业信号、公开模型和另行工业复核的范围。这里的本地评分不会启动工业软件。
+
+在操作者进程调用 `suite.run(profile, trial, out, send, prefix)`。两个目录参数使用 `pathlib.Path`。回调 `send(index, body, timeout)` 只接收当前请求序号、含原生工具的模型请求和超时秒数，返回 DeepSeek 兼容响应。请求先落盘，工具执行后记录文件版本和观察，提交后独立评分。操作者负责限制账户、费用和并发，对未收回执的请求先对账。禁止把输出目录、密钥或终局记录传给模型。[回归示例](../tests/test_suite_iv.py)使用公开响应重放控制器，在新工作区重跑实际工具，期间检查每份请求摘要，不调用付费服务。
+
+## 从公开记录重建独立数据包
+
+下例固定七个批次，便于检查部分完成、正常结束和中断三种情况。先按[前两份数据包的说明](evaluation-dataset.md)重建 `combined` 与 `study`。导出器读取两份已有清单并核对固定摘要，在 2,610 条历史记录上追加新记录做联合来源检查。输出目录只包含选择的新增记录。派生起点和父批次需要一起导出。
+
+~~~sh
+python3 -m research.phase_iv.delivery released combined study \
+  stereo-budget scan-budget pixel-budget page-budget pin-budget stereo-repair scan-repair
+pin=f711d9e5db2dcb7ad70401cc795a1e8d6d76b77d9c71d162e497dbea9c346c42
+python3 -S released/reader.py released --sha256 "$pin"
+python3 -S released/reader.py released --sha256 "$pin" --view repairs --filter family=scan_shadow
+~~~
+
+只需复制输出目录即可在可信的 Python 标准库环境读取。先从受信提交确认读取程序与摘要。这个切片有 752 次启动、742 条完整交互、352 次正确交付、341 次确认失败、59 次无判定以及 81 条完整修复链。扫描链的 21 条修复链来自两个批次。修改数据文件后应拒绝加载。摘要检查证明数据与清单一致，不能单独验证服务账单或再次证明功能正确。
+
+- `tasks` 按运行配置去重，`evaluation` 保留逐试次分母，`costs` 分组计算时间和估算费用。
+- `trajectories` 保留中断前缀。需要完整记录时加 `--filter reviewed=true`。用 `--filter reward=null` 追查缺失结果。这里的 `failures` 只取可信零奖励。
+- `solutions` 是成功交付候选。`repairs` 还要求已送达的真实失败、内容变化、随后同稿复验通过及终局成功。两者重叠。
+- 按 `keep_together` 整组隔离。门级测试与旧集合共用三字节的空数组初稿，联合最大组由 2,248 条扩大到 2,312 条。这不表明其参考电路与旧任务相同。加入其他批次时应重算关联，不能把独立导出包的组名直接当成跨包安全划分。
+
+没有精确权重、行为概率和完整采样 Token ID。保留样本用于工程评测、失败诊断与后训练候选审查，不能据此宣称同策略训练数据或训练效果。

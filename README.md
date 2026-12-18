@@ -2,6 +2,8 @@
 
 **将成熟工业验证资源与芯片工程知识转化为可持续生产、可交互、具有可信奖励的 Agent 学习任务。**
 
+[取回真实错误稿、接入求解器并独立评分](docs/phase-iv-consumption.md) · [查看芯片接口实测与模型修复证据](experiments/phase-iv/README.md)
+
 [直接读取任务、解和轨迹](docs/evaluation-dataset.md) · [按工程能力选题](docs/capability-study.md) · [复核判据](experiments/phase-ii/README.md) · [串口与队列组合验证](docs/uart-spool.md)
 
 大模型要学会芯片设计与验证，除了专业知识和代码样本，还需要实际完成工程工作：理解规格，操作真实工具，尝试设计，观察结果并修复缺陷。若每个任务都依赖人工出题、人工评分，就难以持续生产强化学习所需的数据。
