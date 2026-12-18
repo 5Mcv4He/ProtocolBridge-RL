@@ -47,7 +47,7 @@ def earlier():
 
 
 def describe(cohort,row):
-    if cohort in ('fifo','generated'):
+    if cohort in ('fifo','generated','router-repair'):
         group = earlier()[row['task']]
         if cohort=='fifo':
             return 'shortest_exchange','queue','sequence_repair',group
@@ -97,7 +97,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'mask-study':'masking_study',
+NEW = {'router-repair':'routing_outcomes',
+       'mask-study':'masking_study',
        'component-study':'component_study',
        'keep-study':'preservation_study','logic-study':'logic_study','join-study':'sideband_study',
        'reduce-study':'reduction_study','reserve-study':'reserve_study'}

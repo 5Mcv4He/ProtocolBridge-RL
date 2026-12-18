@@ -438,3 +438,13 @@ python3 -m research.phase_iii.masking_study
 python3 -m research.phase_iii.interaction_groups --yosys yowasp-yosys
 python3 -m research.phase_iii.suite list --profile mask-study --one-spec-per-goal
 ```
+
+### 补充检查会改变实际交付吗
+
+五次独立 DeepSeek 修复均提交，四份通过，三份有失败后修改、重测同稿通过并交付的证据。共 173,031 个报告 Token，记录的评分时间约 4,552 秒。四份历史误通过稿修复成功三份，受控写数据缺陷一份首测成功。样本和起点不同，不能用这个差异推断故障难度。
+
+[第二次](router-repair/guarded-repair-1.json)和[第三次](router-repair/guarded-repair-2.json)修复的首次公开测试都通过原套件。新检查分别发现目标错误与过早传输，两次都向模型返回功能失败。模型修改后用完第二次公开测试，随后交付同稿并通过独立终局。运行 `python3 -m research.phase_iii.routing_outcomes` 可核对[分角色回执](router-receipts.json)、实际调用和交付身份。
+
+[第五份终稿](router-repair/guarded-repair-4.json)在原检查就失败。它接收半笔写请求后进入等待状态，两个接收使能却都要求空闲。用[分离通道实验](write-gap.jsonl)交换地址与数据先后顺序，第二部分分别等待 16 拍仍未被接收。研究者只放开其中一路时，只有对应的一个顺序恢复。放开两路或保持空闲，两种顺序都能进入外设预备阶段。这验证了局部阻塞原因，后续完成与响应不在该检查范围内，没有替模型改稿或补分。
+
+先按[任务目录](../../docs/task-catalog.md#按工程义务复现反例)重建路由包，再运行 `python3 -m research.phase_iii.write_gap rebuilt`。58 次 Icarus 仿真包括两个合法结构、定向阻塞、五份实际交付与研究干预。通过的每次均核对间隔 0、16、37 拍，反例在首个不符处结束。

@@ -17,7 +17,7 @@ ProtocolBridge-RL 以 AXI4-Lite → APB4（X2P）协议转换为切入点，将�
 | 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
 | Phase II 研究 | [九批 DeepSeek 求解](docs/revision-study.md)共 124 次，122 条完整轨迹、109 次二值判定、50 次成功、15 条严格修复链。与此前封存库存合计 1,463 条研究记录、1,399 条完整工具轨迹 |
-| [反馈作用与当前研究增量](experiments/phase-iii/README.md) | FIFO 首错反馈 12 次、接收器逻辑、反例、表达与回归修复 300 次，从失败稿派生的诊断与输入反馈研究 328 次，LIN 外设控制、采样使能、信号反馈与错误交互 378 次，连续事件诊断、序列缩减与提交提醒 253 次。合计 1,271 次 DeepSeek 求解、1,271 条完整轨迹、299 次正确交付。累计封存 2,734 条研究记录、2,670 条完整工具轨迹 |
+| [反馈作用与当前研究增量](experiments/phase-iii/README.md) | FIFO 首错反馈 12 次、接收器逻辑、反例、表达与回归修复 300 次，从失败稿派生的诊断与输入反馈研究 328 次，LIN 外设控制、采样使能、信号反馈与错误交互 378 次，连续事件诊断、序列缩减与提交提醒 253 次，修订路由修复 5 次。合计 1,276 次 DeepSeek 求解、1,276 条完整轨迹、303 次正确交付。累计封存 2,739 条研究记录、2,675 条完整工具轨迹 |
 
 以上分别是历史库存、候选生成、当前准入和实际数据产出的统计，不能互相替代。以[任务目录](docs/task-catalog.md)、[当前准入依据](docs/task-catalog.md#新契约生成与当前可运行池)、[本阶段交付](docs/evaluation-dataset.md)和[历史交换库存](experiments/cross-model-v1/paired-study/sweeps-0888.json)为准。历史任务需匹配各自冻结来源，并非全部已在最新 checkout 重新验收。
 

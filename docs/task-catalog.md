@@ -188,6 +188,8 @@ python3 -m research.phase_iii.challenges --routers rebuilt --summary
 python3 -m research.phase_iii.challenges --routers rebuilt --obligation completion_data --simulate
 ```
 
+[修订后的五个修复条件](../experiments/phase-iii/README.md#补充检查会改变实际交付吗)单独查询。运行 `python3 -m research.phase_iii.repair_pool` 列出规格、起点与判据摘要。加 `--prepare x2p_router_batcha_v1 NEW_DIRECTORY` 生成公开规格和初稿。实际打分需操作员通过 `bind` 核对原准入及新门禁。这五项没有恢复旧版空起点的资格。
+
 重建使用两轮公开生产计划和提交 `194ffbe`，对五份路由包逐一验证完整清单。可加 `--reuse` 校验已经生成的目录。挑战入口也可用 `--task` 选具体对象。不带 `--simulate` 只装配和核对证据，不执行新仿真。
 
 |要验证的行为|选择条件举例|独立证据|
