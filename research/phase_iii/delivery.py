@@ -53,6 +53,10 @@ def describe(cohort,row):
             return 'shortest_exchange','queue','sequence_repair',group
         activity = 'rtl_repair' if row['origin'] else 'rtl_design'
         return row['task'],'bus_controller',activity,group
+    if cohort=='patch-study':
+        family = {'keep-study':'sampled_receiver','scope-study':'lin_service',
+                  'join-study':'sampled_service'}[row['profile_source']]
+        return row['kind'],family,'nearest_regression','sampled_service'
     if cohort=='mask-study':
         return row['kind'],'sampled_service','interaction_witness','sampled_service'
     if cohort=='shrink-study':
@@ -99,7 +103,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'executor-study':'executor_review',
+NEW = {'patch-study':'patch_study',
+       'executor-study':'executor_review',
        'shrink-study':'shrink_study',
        'generated':'generated_study',
        'router-repair':'routing_outcomes',
@@ -112,8 +117,10 @@ EXTRA = ('partial-study','wave-study','active-study',*NEW)
 
 def extend(r,z,cohorts):
     # A shared endpoint or sampling component joins the two older families.
-    if {'mask-study','join-study','component-study'}.intersection(cohorts) and r['family'] in ('sampled_receiver','lin_service'):
+    if {'patch-study','mask-study','join-study','component-study'}.intersection(cohorts) and r['family'] in ('sampled_receiver','lin_service'):
         r['keep_together'] = 'sampled_service'
+    if r['cohort']=='patch-study':
+        r.update(acceptance=z['acceptance'],parent_profile=z['profile_source'],distance=z['distance'])
     if r['cohort']=='executor-study':
         r.update(executor=z['executor'],paired_start=z['paired_start'])
     if r['cohort']=='mask-study':
