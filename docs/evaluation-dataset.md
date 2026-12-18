@@ -46,4 +46,6 @@ pin=6152c4cdf75eeb349e1fbba8920c91c26f7adaa35eece8a7d3b44ab150042308
 python3 -IS extended/consumer.py extended --sha256 "$pin" --filter cohort=block1
 ```
 
+在上述扩展命令后增加 `--include spool` 可再加入[八次串口组合求解](uart-spool.md)。同一发送器来源并入历史 UART 发送任务关联组，不按帧格式拆分训练与评估。
+
 其他历史实验按[研究档案](README.md)单独访问。
