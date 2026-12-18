@@ -401,3 +401,13 @@ python3 -m research.phase_iii.representation_controls logic
 例如邮箱已满而同拍取走旧值时，可以同时接纳新值。[查表组终稿](component-study/component-0-0-2-2.json)写出了与采样表等价的表达式，却只在邮箱原来为空时写入，还会在取走旧值时误报溢出。[使用信号的终稿](component-study/component-0-0-2-0.json)覆盖了同时取走和接纳的情况，首测及独立终局通过。[独立推导组](component-study/component-0-0-2-1.json)仍把启动信号直接用于接纳。提供信号改变了可用表达方式，并不能据此认定单靠更多文字就能消除状态管理错误。
 
 运行 `python3 -m research.phase_iii.component_study` 可复核活动、首错、错误集合和配对结果。用 `python3 -m research.phase_iii.suite recheck --profile component-study` 可重建所有工作区并重新仿真有效交付。
+
+### Setup 时 READY 为高就可以提前结束吗
+
+不能。只有进入 Access，选中的外设同时给出 READY，才可以完成这笔访问。检查器若在 Setup 期间总把 READY 拉低，就无法观察由提前拉高引起的错误。
+
+[第二轮挑战](../../research/phase_iii/setup_ready.py)在 24 个 AHB 对象上复用同一变体生成器。按预备阶段 READY 的高、低两种值分别触发跳过 Access、沿用预备阶段读数、沿用预备阶段错误位。两组使用相同的访问序列和完成状态。提前的数据与错误位取反，只改变完成前的就绪输入。两种正确桥在两组中全部通过。各组对应的三种缺陷各检出 24/24。
+
+[全地址记录](setup-ready.jsonl)还显示两个不符合简单预期的结果。外部 READY 在 Setup 为低，两个多目标桥却都能拒绝“高时跳过 Access”的变体。失败出现在未映射地址上。此时内部默认应答器同时置就绪与错误，变体直接返回成功。[隔离检查](setup-isolated.jsonl)用两条原始单笔请求分别复现这一现象，正确对照均能按要求返回错误。改为只发往已映射地址后，高电平变体在低电平组均不再触发。多出来的两次失败有真实工程意义，但不能计入对已选目标提前完成的检出。
+
+首版有 96 次枚举状态赋值无法展开，改用显式分支后重跑这部分，不计编译失败为检出。最终两表共 436 次运行，独立重新生成的结果逐项一致。8 份历史成功稿在两档下均是 6 份通过、同 2 份编译失败。这里复用相同的成功稿，不增加研究试次数。运行 `python3 -m research.phase_iii.setup_ready` 核对，追加 `--simulate` 重新执行 Icarus 检查。
