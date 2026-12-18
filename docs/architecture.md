@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
-在[开放工程复验](task-catalog.md#开放工程复验)中，操作员按冻结条件重建规格和初稿。求解侧只接触导出的两份文件。操作员将提交副本交给原任务判据，在临时目录中重新仿真并复核回执。这个入口与工业任务池及离线数据读取器分开。受限连续赋值在公开、终局、保留三个角色上统一检查[运算符边界](../experiments/phase-iii/README.md#文本能否按原意进入仿真)。[本地使能与外设组合](../task_families/sampled_service/contract.py)只在新帧准入时使用采样结果，保留原有状态转移。
+在[开放工程复验](task-catalog.md#开放工程复验)中，操作员按冻结条件重建规格和初稿。求解侧只接触导出的两份文件。操作员将提交副本交给原任务判据，在临时目录中重新仿真并复核回执。[批量生成](../experiments/phase-iii/README.md#第二份任务到底省在哪里)在同一进程复用已审计的父起点，每次仍核对生成文件，逐份重新评分。这个入口与工业任务池及离线数据读取器分开。受限连续赋值在公开、终局、保留三个角色上统一检查[运算符边界](../experiments/phase-iii/README.md#文本能否按原意进入仿真)。[本地使能与外设组合](../task_families/sampled_service/contract.py)只在新帧准入时使用采样结果，保留原有状态转移。
 
 [补丁审查](../task_families/patch_review/contract.py)在修改前后都实测过的版本中寻找一组已修好行为和一组新破坏行为，再用近邻搜索定义最小输入改动。两份电路与派生任务保持同源。
 

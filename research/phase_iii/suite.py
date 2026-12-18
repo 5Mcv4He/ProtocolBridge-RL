@@ -52,7 +52,7 @@ def allocation(profile):
     if profile=='active-study':
         return active_inputs.allocation(pin_report.catalog())
     if profile=='partial-study':
-        return partial.allocation(partial.parents())
+        return partial.allocation(_partials())
     if profile in ('service0','service1'):
         return service_scope.generate.allocation(int(profile[-1]))
     if profile=='scope-study':

@@ -38,3 +38,19 @@ class SuiteTest(TestCase):
         self.assertEqual(sum(r['exposed'] for r in values),33)
         with self.assertRaises(ValueError):
             reserve_study.compare(values[:-1])
+
+
+class MaterialBinding(TestCase):
+    def test_two_orders_identical_contracts(self):
+        from research.phase_iii import production_cost as cost
+        index,groups = cost.contracts()
+        self.assertEqual([index[k] for k in ('starts','configs','sessions')],[444,976,1515])
+        for label in ('material','shared'):
+            f = suite.receiver.ROOT/(label+'-time.jsonl')
+            data = list(map(cost.json.loads,f.read_text().splitlines()))
+            cost.review(data,index,groups)
+            data[1]['items'][0]['start'] = data[0]['items'][0]['start']
+            with self.assertRaises(ValueError):
+                cost.review(data,index,groups)
+        self.assertEqual([cost.control_cost(k)['rows'] for k in
+                          ('component','mask','shrink')],[216,180,400])
