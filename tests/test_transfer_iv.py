@@ -38,3 +38,19 @@ class Coverage(TestCase):
         data = list(log.run(Path(os.environ['PB_IV'])))
         self.assertEqual(Counter(z['status'] for z in data),{'pass':16,'counterexample':48})
         self.assertTrue(all(z['count']==6216 for z in data))
+
+    @skipUnless(os.getenv('PB_IV'),'Needs Icarus')
+    def test_burst_artifacts(self):
+        from research.phase_iv import burst_preservation as preservation
+        iv = Path(os.environ['PB_IV'])
+        self.assertEqual(t.v.read(t.budget.ROOT/'burst-preserve.json'),preservation.analyze(iv))
+        saved = t.v.read(t.budget.ROOT/'burst-transfer.json')
+        delivered = [x for x in saved if x['trials']]
+        self.assertEqual(len(delivered),87)
+        self.assertEqual(len({s for x in delivered for s in x['trials']}),88)
+        self.assertEqual({x['status'] for x in delivered},{'pass'})
+        for x,y in zip(saved,log.run(iv,include=True),strict=True):
+            for k in ('compile_s','simulation_s'):
+                x.pop(k)
+                y.pop(k)
+            self.assertEqual(x,y)
