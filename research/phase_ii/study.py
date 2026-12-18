@@ -155,9 +155,12 @@ def review(root):
         sources={item['condition']:item for _,item in inventory()}
         require(len(study['plan_order'])==8,'Unexpected pilot size')
     else:
-        rows,_=load()
+        from .extension import composition,assignment
+        cohort=study['cohort']
+        rows=list(composition()) if cohort=='spool' else load()[0]
         sources={row['condition']:row for row in rows}
-        require(study['cohort']=='block1' and blocks(rows)==study['plan_order'],'Changed assignment')
+        expected=blocks(rows) if cohort=='block1' else assignment(cohort,rows)
+        require(expected==study['plan_order'],'Changed assignment')
     rows=[]
     ids=set()
     for slot in study['plan_order']:

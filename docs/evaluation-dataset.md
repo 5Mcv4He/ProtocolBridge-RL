@@ -38,4 +38,12 @@ python3 -IS delivery/consumer.py delivery --sha256 "$pin" --view evaluation --fi
 - **偏好研究**。只比较任务、起点、验证器和工具配置均匹配的可信结果。空奖励、未提交和环境异常不能直接作为负例。按 keep_together 整组隔离学习与评估，新增派生条件继承父关系。公开任务仍有预训练污染风险。
 - **在线交互**。可执行环境需另行配置受控工作区、已准入评分入口及工具授权。离线记录未提供精确权重版本、行为概率或采样 Token ID，不能直接用于要求这些信息的在线策略更新。本项目没有据此验证参数训练收益。
 
-[导出实现](../research/phase_ii/dataset.py)和[独立读取器](../research/phase_ii/consumer.py)只收录上述两个队列。其他历史实验按[研究档案](README.md)单独访问。
+[导出实现](../research/phase_ii/dataset.py)和[独立读取器](../research/phase_ii/consumer.py)可用下方命令增加 32 次分组干预。新增 31 条完整轨迹、12 份正确交付候选和 1 次公开测试中断，原有两个队列的清单保持可复现。
+
+```sh
+python3 -m research.phase_ii.dataset extended --include pilot --include block1
+pin=6152c4cdf75eeb349e1fbba8920c91c26f7adaa35eece8a7d3b44ab150042308
+python3 -IS extended/consumer.py extended --sha256 "$pin" --filter cohort=block1
+```
+
+其他历史实验按[研究档案](README.md)单独访问。

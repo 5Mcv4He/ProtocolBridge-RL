@@ -17,14 +17,16 @@ def records(rows, include):
         root=study.ROOT/cohort
         for z in study.review(root):
             key=z['trial']
-            yield cohort,dict(z,model='deepseek-flash',provider='deepseek',reviewed=True,
+            yield cohort,dict(z,model='deepseek-flash',provider='deepseek',
+                              reviewed=z['stop']!='public_infrastructure',
                               feedback='category+state' if z['limits']['status'] else 'category'),root/(key+'.json')
 
 
 def usage(task,r):
     reasons=[]
     if not r['reviewed']:
-        reasons.append('incomplete_audit')
+        reasons.append('public_interruption' if r.get('stop')=='public_infrastructure'
+                       else 'incomplete_audit')
     if task['review_condition']:
         reasons.append('launch_accounting')
     if not r['submitted']:
@@ -62,6 +64,18 @@ def catalogue(rows):
 def export(root, include):
     rows,_=load()
     tasks=catalogue(rows)
+    if 'spool' in include:
+        from .extension import composition
+        # Join the historical TX family rather than splitting by frame format.
+        sender_groups={r['keep_together'] for r in rows if r['family']=='finite-uart-task-v1'}
+        require(len(sender_groups)==1,'Review UART provenance before export')
+        for item in composition():
+            tasks[item['condition']]=dict(item,base=item['task'],domain='serial',family='uart_spool',
+                activity='completion',primary='capacity',goal='queue_completion',start='module_header',
+                interface='UART TX',requirements=['capacity','order','reset','flow_control','state'],
+                complexity='inflight_and_waiting',faults=[],gate='uart-spool-v1',
+                verifier='queue-pin-plus-wire-v1',runtime='revision-study-v1',public_protocol='category',
+                parent=None,review_condition=False,keep_together=next(iter(sender_groups)))
     root.mkdir(parents=True,exist_ok=False)
     seen=set()
     n=0
@@ -98,7 +112,7 @@ def export(root, include):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    p.add_argument('--include',action='append',default=[],choices=['pilot'])
+    p.add_argument('--include',action='append',default=[],choices=['pilot','block1','block2','spool'])
     args=p.parse_args()
     require(len(set(args.include))==len(args.include),'Repeated cohort')
     print(export(args.output,args.include))
