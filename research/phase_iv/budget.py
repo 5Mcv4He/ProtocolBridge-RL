@@ -6,12 +6,13 @@ from random import Random
 from statistics import mean
 
 from research.phase_iii import reader, exchange
-from . import audio_suite, scan_suite, pixel_suite, page_suite
+from . import interrupted, audio_suite, scan_suite, pixel_suite, page_suite, atpg_suite
 from .audio_suite import require, v
 
 ROOT = audio_suite.audio_wire.ROOT
 STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
-           'pixel-budget':(pixel_suite,50137),'page-budget':(page_suite,50781)}
+           'pixel-budget':(pixel_suite,50137),'page-budget':(page_suite,50781),
+           "pin-budget":(atpg_suite,57117)}
 
 
 def order(cohort):
@@ -24,10 +25,16 @@ def order(cohort):
 
 
 def entry(cohort,d):
-    z = exchange.replay(d)
-    r = reader.check(d,set())
+    if d['schema']=='truncated-call-1':
+        from . import truncated
+        z,r = truncated.replay(d,set())
+    elif d['schema']=='public-stop-1':
+        z,r = interrupted.replay(d,set())
+    else:
+        z = exchange.replay(d)
+        r = reader.check(d,set())
     ok = z['reward']==1
-    usage = ['interaction']
+    usage = ['interruption'] if r['interrupted'] else ['interaction']
     if ok:
         usage.append('correct_delivery')
     if r['repair']:
@@ -38,11 +45,16 @@ def entry(cohort,d):
     fields = ('task','condition','feedback','trial','arm','limits','origin','reward','category',
               'source','requests','seconds','grade_seconds','spec','first','after_cap_changes')
     family = z['kind']
-    activity = ('control_repair' if family=='stereo_mailbox' else
+    activity = ("pattern_design" if family=="pin_atpg" and z["origin"]=="blank" else
+                "pattern_repair" if family=="pin_atpg" else
+                'control_repair' if family=='stereo_mailbox' else
                 'module_design' if z['origin']=='design' else 'module_repair')
-    return dict({k:z[k] for k in fields},**r,**reader.signals(d),object=z['task'],
+    signals = reader.signals(d)
+    if r['interrupted']:
+        signals['disposition'] = 'interrupted'
+    return dict({k:z[k] for k in fields},**r,**signals,object=z['task'],
                 cohort=cohort,family=family,activity=activity,model=d['model'],provider=d['provider'],
-                usage=usage,reviewed=True,candidate=ok,file=d['task']['deliverable'],
+                usage=usage,reviewed=not r["interrupted"],candidate=ok,file=d['task']['deliverable'],
                 keep_together=family,exclude=[z['category']] if z['reward'] is None else [],
                 public_regression=z['regression_observed'],base_condition=z['condition'],
                 start=z['initial'],exhausted=z['exhausted'],
@@ -60,7 +72,7 @@ def records(cohort):
         for slot,line in zip(plan['plan_order'],fd,strict=True):
             d = json.loads(line)
             require(slot==d['slot'],'Arm or order drift')
-            reader.check(d,seen)
+            interrupted.check(d,seen)
             yield entry(cohort,d),d
     require(len(seen)==meta['requests'],'Wrong request count')
 

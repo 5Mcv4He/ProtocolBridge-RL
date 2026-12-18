@@ -82,7 +82,10 @@ def capture(kind,p,text,prefix):
         build = subprocess.run(cc+['-g2012','-s','monitor','-o','unit','monitor.sv','dut.sv'],**kw)
         if build.returncode:
             return 'compile_error'
-        result = subprocess.run(run+['unit'],check=True,**kw)
+        try:
+            result = subprocess.run(run+['unit'],check=True,**kw)
+        except subprocess.TimeoutExpired:
+            return 'timeout'
     actual = re.findall(r'^S ([01xz]+)$',result.stdout,re.M)
     require(len(actual)==len(oracle) and all(len(x)==w for x in actual)
             and re.findall(r'^COMPLETE (\d+)$',result.stdout,re.M)==[str(len(actual))],'Incomplete observation')
@@ -122,6 +125,7 @@ def review(d,prefix):
     def stream(i):
         return capture(kind,p,seq[i],prefix)
     changes = []
+    timeouts = []
     cursor = 0
     failed = False
     for e in d['trace']:
@@ -136,8 +140,18 @@ def review(d,prefix):
         elif e['action']['tool']=='test':
             obs = e['observation']
             require(obs['source_sha256']==fingerprint(seq[cursor]),'Different version')
+            if obs['status']=='ENV_ERROR':
+                require(d['schema']=='public-stop-1' and d['interruption']['action']==i,
+                        'Unexpected interrupted simulation')
+                continue
             sample = stream(cursor)
-            if isinstance(sample,Stream):
+            if sample=='timeout':
+                # The regular test ends at its first discrepancy. A replay
+                # without early exit can stall at a later input.
+                require(obs['status']=='FAIL' and obs['category']=='transition_mismatch',
+                        'Unresolved replay of a passing or invalid revision')
+                timeouts.append(i)
+            elif isinstance(sample,Stream):
                 require(obs['status']==('FAIL' if sample.wrong else 'PASS'),'Public result drift')
             else:
                 require(obs['status']==('FAIL' if sample=='compile_error' else 'INVALID'),'Build drift')
@@ -145,7 +159,8 @@ def review(d,prefix):
     end = stream(cursor) if d['audit']['submitted'] else None
     whole = compare(stream(0),end) if end is not None else None
     return dict(trial=d['slot']['trial'],changes=changes,delivery=whole,
-                signal=end.signature if isinstance(end,Stream) else None)
+                signal=end.signature if isinstance(end,Stream) else None,
+                **({'unresolved_after_mismatch':timeouts} if timeouts else {}))
 
 
 def census(reviews):
