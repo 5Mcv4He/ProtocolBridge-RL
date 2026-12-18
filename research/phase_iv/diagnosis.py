@@ -16,7 +16,7 @@ def stimuli(kind,p):
 def report(slot,initial,text,prefix):
     """Run only on source that produced a real public transition mismatch."""
     kind = slot['kind']
-    extended = slot['arm'] in ('C','D')
+    extended = slot['arm'] in ('C','D','E')
     if kind=='stereo_mailbox':
         p = audio_suite.inventory()[slot['task']]
         check = audio_suite.check
@@ -47,12 +47,21 @@ def report(slot,initial,text,prefix):
     if extended:
         info['mismatched_output_bits_vs_initial'] = {k:summary[k] for k in
                                                     ('before','after','corrected','broken','retained')}
+        if slot['arm']=='E':
+            from .allocation import location
+            info['first_new_damage_vs_initial'] = location(slot,initial,text,prefix)
+            require(bool(info['first_new_damage_vs_initial'])==bool(summary['broken']),
+                    'Damage and location disagree')
     return info
 
 
 def attach(s,slot,*,prefix=None,recorded=None):
     """Operator recomputes. Portable playback only reconstructs messages."""
-    require(s.actions==0 and ARMS[slot['arm']]==slot['feedback']
+    arms = ARMS
+    if 'localization' in slot:
+        from . import allocation
+        arms = allocation.ARMS
+    require(s.actions==0 and arms[slot['arm']]==slot['feedback']
             and s.limits.status==(slot['arm']=='D'),'Unexpected intervention')
     path = s.work/s.filename
     initial = path.read_bytes().decode()

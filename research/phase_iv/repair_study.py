@@ -18,7 +18,7 @@ def supplement(r,d,prefix):
         res = edge.review(d,prefix)
         final = res['delivery']
         fixed = [x for x in res['changes'] if x.get('first_fixed')]
-    return dict(parent=d['slot']['parent_trial'],trial=r['trial'],arm=r['arm'],
+    return dict(parent=d['slot'].get('parent_trial'),trial=r['trial'],arm=r['arm'],
                 diagnostic_produced=len(public),diagnostic_received=len(messages),
                 changed_after_feedback=len(res['changes']),first_resolved=len(fixed),
                 damaged=sum(bool(x['broken']) for x in fixed),

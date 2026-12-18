@@ -20,6 +20,7 @@ GATES = {'stereo':(audio_gate,'stereo'),'scan':(scan_gate,'shadow'),
          'pin':(atpg_gate,'atpg'),'burst':(burst_gate,'burst')}
 PROFILES = tuple(k+'-budget' for k in GATES if k!='burst')+tuple(
     k+'-repair' for k in ('stereo','scan','pixel','page'))+('pin-scope','burst-scope')
+EXTENSIONS = ('stereo-local','scan-local','pixel-local')
 CAPABILITIES = {
     'stereo':('I2S receive','word boundary, mailbox and clear priority','policy.sv'),
     'scan':('JTAG scan','state transitions, serial order and host update conflicts','target.sv'),
@@ -30,7 +31,7 @@ CAPABILITIES = {
 
 
 def family(profile):
-    require(profile in PROFILES,'Unknown profile')
+    require(profile in PROFILES+EXTENSIONS,'Unknown profile')
     return profile.split('-')[0]
 
 
@@ -120,7 +121,7 @@ def run(profile,trial,out,send,prefix=None):
     out.mkdir()
     m,files,g,review = materialize(profile,trial,out/'input',prefix)
     v.save(out/'plan.json',dict(slot=slot))
-    driver = episode if profile.endswith('-repair') else bench if profile.endswith('-scope') else observe
+    driver = episode if profile.endswith(('-repair','-local')) else bench if profile.endswith('-scope') else observe
     args = dict(prefix=prefix) if driver==episode else {}
 
     def callback(i,body,timeout):
@@ -152,7 +153,7 @@ def run(profile,trial,out,send,prefix=None):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('action',choices=['summary','list','start','grade'])
-    cli.add_argument('--profile',choices=PROFILES)
+    cli.add_argument('--profile',choices=PROFILES+EXTENSIONS)
     cli.add_argument('--trial')
     cli.add_argument('--src',type=Path)
     cli.add_argument('--out',type=Path)

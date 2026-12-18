@@ -66,6 +66,6 @@ if __name__=='__main__':
     cli.add_argument('dest',type=Path)
     cli.add_argument('phase_ii',type=Path)
     cli.add_argument('phase_iii',type=Path)
-    cli.add_argument('cohort',nargs='+',choices=suite.PROFILES)
+    cli.add_argument('cohort',nargs='+',choices=suite.PROFILES+suite.EXTENSIONS+('router-design',))
     args = cli.parse_args()
     print(json.dumps(build(args.dest,args.phase_ii,args.phase_iii,args.cohort),indent=2))
