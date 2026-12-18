@@ -38,3 +38,25 @@ class Transition(TestCase):
         names = ('scan-budget','scan-repair','pixel-budget','pixel-repair')
         self.assertEqual(stable(prior),stable(crosscheck.check(prefix,names)))
         self.assertEqual(stable(b.v.read(audit.ROOT/'display-review.json')),stable(audit.replay(prefix)))
+
+
+class LinkedRepairs(TestCase):
+    def test_reviewed_parents_only(self):
+        from research.phase_iv import suite, line_repair
+        records = list(line_repair.starts())
+        self.assertEqual(len(records),6)
+        slots = list(suite.index('pixel-line').values())
+        self.assertEqual(len(slots),24)
+        self.assertEqual({s['parent_trial'] for s in slots if 'parent_trial' in s},
+                         {'dpi-4-5-2','dpi-4-6-3'})
+        for case,_,text in records:
+            self.assertEqual(case['initial'],line_repair.fingerprint(text))
+            self.assertEqual({s['arm'] for s in slots if case.items()<=s.items()},set('ABCD'))
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as tmp:
+            dest = Path(tmp)/'start'
+            with self.assertRaises(ValueError):
+                line_repair.materialize(dict(slots[0],initial='0'*64),dest)
+            with self.assertRaises(ValueError):
+                suite.evaluate('pixel-budget','dpi-4-5-2',dest,dest)

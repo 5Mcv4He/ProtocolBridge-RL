@@ -96,7 +96,14 @@ def load(root,pin):
     for r,d in items.values():
         if r['parent']:
             p,doc = items[r['parent']]
-            require(r['task']==p['task'] and r['start']==p['source'] and p['reward']==0 and
+            if r['origin']=='historical_false_accept':
+                require(r['cohort']=='pixel-line' and p['cohort']=='pixel-budget' and
+                        not p['candidate'] and p['reward']==1 and
+                        p['exclude']==['line_width_counterexample'] and
+                        d['slot']['bank']==index['review'],'Not a reviewed false acceptance')
+            else:
+                require(p['reward']==0,'Missing negative parent')
+            require(r['task']==p['task'] and r['start']==p['source'] and
                     p['keep_together']==r['keep_together'] and p['cohort']==d['slot']['parent_study']
                     and p['condition']==d['slot']['parent_condition'],'Detached failure')
     rows = [r for r,_ in items.values()]

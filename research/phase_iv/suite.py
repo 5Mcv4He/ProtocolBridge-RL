@@ -21,7 +21,7 @@ GATES = {'stereo':(audio_gate,'stereo'),'scan':(scan_gate,'shadow'),
 PROFILES = tuple(k+'-budget' for k in GATES if k!='burst')+tuple(
     k+'-repair' for k in ('stereo','scan','pixel','page'))+('pin-scope','burst-scope')
 ARCHIVE = ('pixel-budget','pixel-repair')
-EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised')
+EXTENSIONS = ('stereo-local','scan-local','pixel-local','pixel-revised','pixel-line')
 CAPABILITIES = {
     'stereo':('I2S receive','word boundary, mailbox and clear priority','policy.sv'),
     'scan':('JTAG scan','state transitions, serial order and host update conflicts','target.sv'),
@@ -92,6 +92,9 @@ def materialize(profile,trial,destination,prefix=None):
     suite = budget.STUDIES[label+'-budget'][0]
     if profile in ('pixel-local','pixel-revised'):
         suite = boundary
+    if profile=='pixel-line':
+        from . import line_repair
+        suite = line_repair
     make = rework.materialize if profile.endswith('-repair') else suite.materialize
     require(not destination.exists(),'Use a fresh destination')
     return make(slot,destination,prefix)
@@ -130,7 +133,7 @@ def run(profile,trial,out,send,prefix=None,*,historical=False):
     out.mkdir()
     m,files,g,review = materialize(profile,trial,out/'input',prefix)
     v.save(out/'plan.json',dict(slot=slot))
-    driver = episode if profile.endswith(('-repair','-local')) else bench if profile.endswith('-scope') else observe
+    driver = episode if profile.endswith(('-repair','-local','-line')) else bench if profile.endswith('-scope') else observe
     args = dict(prefix=prefix) if driver==episode else {}
 
     def callback(i,body,timeout):

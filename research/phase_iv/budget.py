@@ -16,6 +16,10 @@ STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
 
 
 def order(cohort):
+    if cohort=='pixel-line':
+        from . import line_repair
+        yield from line_repair.allocation()
+        return
     if cohort=='router-design':
         from . import routes
         yield from routes.allocation(v.read(ROOT/'router-design-gate.json'))
@@ -55,7 +59,7 @@ def entry(cohort,d):
         if 'instrument' in d['slot']:
             from . import bench
             z = bench.replay(d)
-        elif 'parent_study' in d['slot'] or 'localization' in d['slot']:
+        elif 'line_study' in d['slot'] or 'parent_study' in d['slot'] or 'localization' in d['slot']:
             from . import episode
             z = episode.replay(d)
         else:
