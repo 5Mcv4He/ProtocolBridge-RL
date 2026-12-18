@@ -14,6 +14,7 @@
 | 项目为什么做、完成到哪里 | [项目首页](../README.md)、[新契约生产与当前准入](task-space-production.md) |
 | Task、Environment、Verifier 和 Reward 怎样协作 | [架构总览与 001 Scoreboard 实例](architecture.md) |
 | 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次启动的文件与终局复核](phase-ii-evidence.md)、[96 次预算和版本状态对照](revision-study.md#预算与状态放在一起看) |
+| 工程误判怎样改变任务生产和实验选择 | [Phase III 研究结论、成本与复核入口](engineering-evidence.md) |
 | 成功稿被反例推翻后怎样重新验收 | [五份路由修复的交付与再验证](../experiments/phase-iii/README.md#补充检查会改变实际交付吗) |
 | 怎么知道原判经得起另一套测试 | [独立复验、路由暂停与检查器反例](../experiments/phase-ii/README.md) |
 | 如何按工程能力查询任务、从历史错误构造修复起点 | [能力映射与选题回测](capability-study.md) |

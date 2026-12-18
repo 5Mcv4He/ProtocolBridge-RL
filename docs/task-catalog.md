@@ -200,3 +200,5 @@ python3 -m research.phase_iii.challenges --routers rebuilt --obligation completi
 |复查历史成功交付的真实错误|`historical_false_positive`|[四份终稿与原始试次的关联](../experiments/phase-iii/router-recheck.json)|
 
 全库独立实跑覆盖 29 个对象、391 份不同源码、505 次源文件与调度组合。166 次合法对照通过，331 次受控错误和 8 次历史反例复现。后者来自 4 份终稿各两种调度。编译与仿真子进程合计 9.52 秒，不含重建与资料核对。这里统计可重现的观察，不能由此推断任务数量、全部错误的检出率或工业准入状态。检查没有调用模型，也不改变原有奖励。
+
+[两种仿真器的补充对照](../experiments/phase-iii/README.md#更换仿真器后能否复现)另有 22 次 AHB 和 18 次写请求配对检查。其中复用既有挑战和历史交付，不能与上表相加统计独立任务。[FIFO 反馈研究](../experiments/phase-iii/README.md#fifo-的失败类型提示能保住正确前缀吗)沿用四个失败起点，新增反馈条件不增加基础契约。上述工业执行的公开记录可用[离线数据包](evaluation-dataset.md)与分组证据查阅，开放套件不包含商业工具。
