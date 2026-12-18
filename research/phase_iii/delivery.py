@@ -53,6 +53,8 @@ def describe(cohort,row):
             return 'shortest_exchange','queue','sequence_repair',group
         activity = 'rtl_repair' if row['origin'] else 'rtl_design'
         return row['task'],'bus_controller',activity,group
+    if cohort=='mask-study':
+        return row['kind'],'sampled_service','interaction_witness','sampled_service'
     if cohort=='keep-study':
         return row['kind'],'sampled_receiver','regression_repair','sampled_receiver'
     if cohort in ('join-study','component-study'):
@@ -95,7 +97,8 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-NEW = {'component-study':'component_study',
+NEW = {'mask-study':'masking_study',
+       'component-study':'component_study',
        'keep-study':'preservation_study','logic-study':'logic_study','join-study':'sideband_study',
        'reduce-study':'reduction_study','reserve-study':'reserve_study'}
 EXTRA = ('partial-study','wave-study','active-study',*NEW)
@@ -103,8 +106,11 @@ EXTRA = ('partial-study','wave-study','active-study',*NEW)
 
 def extend(r,z,cohorts):
     # A shared endpoint or sampling component joins the two older families.
-    if {'join-study','component-study'}.intersection(cohorts) and r['family'] in ('sampled_receiver','lin_service'):
+    if {'mask-study','join-study','component-study'}.intersection(cohorts) and r['family'] in ('sampled_receiver','lin_service'):
         r['keep_together'] = 'sampled_service'
+    if r['cohort']=='mask-study':
+        from .interaction_groups import lookup
+        r['acceptance'] = lookup()[r['task']]
     base = r['condition']
     if r['cohort'] in ('reduce-study','reserve-study') and r['arm'].startswith('Z'):
         from . import suite

@@ -10,13 +10,17 @@ from . import (active_inputs, cells, logic_pair, named, partial, pin_report, rec
 from .exchange import v, require
 
 PROFILES = ('cells','pairs','encoding','logic-study','witnesses','pin-study','active-study',
-            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study','component-study')
+            'partial-study','service0','service1','scope-study','wave-study','reduce-study','join-study','reserve-study','keep-study','component-study',
+            'mask-study')
 
 
 def allocation(profile):
     if profile in ('cells','pairs','encoding'):
         original = list(receiver.assignment())
         return {'cells':iter,'pairs':cells.pair,'encoding':named.allocation}[profile](original)
+    if profile=='mask-study':
+        from . import masking
+        return masking.allocation()
     if profile=='component-study':
         from . import admission_component
         return admission_component.allocation()
@@ -88,7 +92,20 @@ def choices(profiles=PROFILES):
             row.setdefault('aliases',[])
             if s['condition']!=row['condition'] and s['condition'] not in row['aliases']:
                 row['aliases'].append(s['condition'])
-    yield from groups.values()
+    for r in groups.values():
+        if r['profile']=='mask-study':
+            from .interaction_groups import lookup
+            r['acceptance'] = lookup()[r['task']]
+        yield r
+
+
+def distinct_goals():
+    # Select a single exemplar for each language. Keep all feedback policies
+    # on that exemplar and do not aggregate its outcomes with the other spec.
+    selected = {}
+    for r in choices(('mask-study',)):
+        if selected.setdefault(r['acceptance'],r['task'])==r['task']:
+            yield r
 
 
 @lru_cache(maxsize=1)
@@ -106,6 +123,9 @@ def _make(profile,s,root,prefix):
         files['decision.json'].write_bytes(named.encode(c,raw) if alt else raw)
         g = named.Grader if alt else receiver.Grader
         return dict(task_id=c.name,deliverable='decision.json'),files,g(c,prefix),g.replay
+    if profile=='mask-study':
+        from . import masking
+        return masking.materialize(s,root,prefix)
     if profile=='component-study':
         from . import admission_component
         return admission_component.materialize(s,root,prefix)
@@ -200,6 +220,8 @@ def main():
     cmd = parser.add_subparsers(required=True,dest='action')
     catalog = cmd.add_parser('list')
     catalog.add_argument('--profile',choices=PROFILES)
+    catalog.add_argument('--one-spec-per-goal',action='store_true',
+                         help='mask-study only, keep both feedback arms on one exemplar')
     bulk = cmd.add_parser('recheck')
     bulk.add_argument('--profile',choices=PROFILES)
     bulk.add_argument('--prefix',type=Path)
@@ -215,7 +237,9 @@ def main():
             print(json.dumps(row),flush=True)
         return
     if args.action=='list':
-        for r in choices([args.profile] if args.profile else PROFILES):
+        if args.one_spec_per_goal and args.profile!='mask-study':
+            parser.error('--one-spec-per-goal requires --profile mask-study')
+        for r in distinct_goals() if args.one_spec_per_goal else choices([args.profile] if args.profile else PROFILES):
             print(json.dumps(r,sort_keys=True))
         return
     with TemporaryDirectory() as d:
