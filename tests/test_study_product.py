@@ -55,3 +55,29 @@ class JointSource(TestCase):
         self.assertNotEqual(items['x']['joint'],items['k']['joint'])
         with self.assertRaises(ValueError):
             reconcile(src+[src[0]])
+
+
+class Followup(TestCase):
+    def test_first_delivered_failure(self):
+        from research.phase_iii import followup as f
+        def event(i,status,delivered=True):
+            return dict(executed=True,action_index=i,action=dict(tool='test'),
+                        observation=dict(status=status),observation_delivered=delivered)
+        row = dict(trial='a',family='f',activity='repair',object='obj',cohort='a',feedback='f',
+                   submitted=True,untested=False,source=reader.digest('b'),tokens=2,repair=True,
+                   disposition='success')
+        trace = [event(1,'INVALID',False),event(2,'FAIL'),
+                 dict(executed=True,action=dict(tool='edit',content='b')),
+                 event(4,'PASS',False)]
+        doc = dict(task=dict(deliverable='d'),initial=dict(d='a'),trace=trace)
+        z = f.transition(row,doc)
+        self.assertEqual((z['first'],z['response']),('FAIL','changed_PASS'))
+        self.assertEqual(f.report([None,z],'activity')['FAIL']['total']['seen'],1)
+        trace.insert(2,event(3,'FAIL'))
+        self.assertEqual(f.transition(row,doc)['response'],'same')
+        trace[2]['executed'] = False
+        trace.pop()
+        self.assertEqual(f.transition(row,doc)['response'],'no_next_result')
+        row['source'] = reader.digest('a')
+        with self.assertRaises(ValueError):
+            f.transition(row,doc)
