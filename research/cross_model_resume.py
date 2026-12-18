@@ -121,7 +121,24 @@ def supplemental_usage(extra, freeze, h):
     return additional
 
 
-def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
+def suffix_caps(addendum, policy_hash, matrix, additional):
+    """Authorize only the frozen remainder. Original prices and request guards stay in force."""
+    ids=[s['trial'] for s in matrix]
+    start=addendum['completed']
+    require(type(start) is int and 0<start<len(ids) and len(set(ids))==len(ids)
+            and set(addendum)=={'schema','policy','completed','remaining','max_starts','prefix'}
+            and addendum['schema']=='paired-remainder-v1' and addendum['policy']==policy_hash
+            and addendum['remaining']==ids[start:] and addendum['prefix']==digest(ids[:start]),
+            'Different approved remainder')
+    caps=addendum['max_starts']
+    require(set(caps)==set(MODELS) and all(type(caps[k]) is int and
+            caps[k]==additional[k]['starts']+sum(s['provider']==k for s in matrix)
+            for k in MODELS),'Start approval exceeds or misses matrix')
+    return caps
+
+
+def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None,
+        start_addendum=None,start_sha256=None):
     cfg=read(policy)
     sibling=root.parent/'read-phase'
     if any((root.parent/name).exists() for name in ('read-phase','validation','continuation','recovery','checker-retest')):
@@ -146,6 +163,14 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
     checked=c.adapters.qualify(configs)
     with c.exclusive(root):
         additional=supplemental_usage(extra,freeze,h)
+        caps={k:v['max_starts'] for k,v in cfg['providers'].items()}
+        require((start_addendum is None)==(start_sha256 is None),'Missing approval or digest')
+        def approval_intact():
+            return start_addendum is None or sha(start_addendum)==start_sha256
+        if start_addendum is not None:
+            require(active=='rejoin' and approval_intact(),'Unmatched start approval')
+            approval=read(start_addendum)
+            caps=suffix_caps(approval,h,matrix,additional)
         refused={}
         reconciled={}
         for s in matrix:
@@ -164,6 +189,8 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             reconciled[k]=outcome['receipt']
         require(len(reconciled)==len(freeze['receipts']),'Unknown interruption')
         while (slot:=next_slot(root,matrix,h,reconciled,active)) is not None:
+            require(approval_intact() and (start_addendum is None or slot['trial'] in approval['remaining']),
+                    'Slot outside approved remainder')
             # Only pause between complete trials, before opening any new position.
             if (root.parent/'pause-before-next').exists():
                 print('Paused before',slot['trial'],flush=True)
@@ -175,7 +202,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
                 if not (root/peer).exists():
                     c.endpoint(key)
                     combined=rate.meter(root,key,refused)+additional[key]
-                    require(combined['starts']<limits['max_starts'],'Joint start cap')
+                    require(combined['starts']<caps[key],'Joint start cap')
                     c.reserve(limits,combined,dict(max_tokens=c.LIMITS['output_per_response']))
             provider=slot['provider']
             require(active!='deepseek' or provider==active,'Paused provider')
@@ -192,7 +219,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
                     and task['task_id']==row['task_id'] and task.get('public_tests',4)==row['public_tests'],
                     'Unbound visible inputs')
             def pinned():
-                require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin
+                require(approval_intact() and sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin
                         and read(root/'policy.json')==cfg and freeze['code']==code()
                         and c.unchanged(cfg) and c.code()==cfg['source_files'] and c.unchanged(config),
                         'Continuation drift')
@@ -203,7 +230,7 @@ def run(registry,bundle,root,policy,monitor,interruptions,amendment,extra=None):
             save(d/'slot.json',dict(slot=slot,policy=h))
             save(d/'plan.json',dict(inputs=row,profile=sha(bundle),budget=budget))
             def guard(body):
-                require(sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin,
+                require(approval_intact() and sha(policy)==h and sha(bundle)==cfg['bindings'] and sha(amendment)==pin,
                         'Policy or bundle changed')
                 require(cost_anchor(extra).items()<=freeze.items(),'Changed supplemental receipts')
                 c.reserve(budget,rate.meter(root,provider,refused)+additional[provider],body)
@@ -234,4 +261,6 @@ if __name__=='__main__':
     for key in ('registry','bundle','root','policy','monitor','interruptions','amendment'):
         parser.add_argument(key,type=Path)
     parser.add_argument('--extra',type=Path)
+    parser.add_argument('--start-addendum',type=Path)
+    parser.add_argument('--start-sha256')
     run(**vars(parser.parse_args()))

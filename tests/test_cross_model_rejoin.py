@@ -106,3 +106,16 @@ class Resumption(TestCase):
             del freeze['supplemental_files']['recovery']
             with self.assertRaisesRegex(ValueError,'Incomplete supplemental'):
                 resume.supplemental_usage(extra,dict(freeze,active_provider='rejoin'),'p')
+
+    def test_remainder_binds_exact_order_and_only_start_caps(self):
+        matrix = [dict(trial=str(i),provider=('deepseek','qwen')[i%2]) for i in range(6)]
+        extra = dict(deepseek=dict(starts=1),qwen=dict(starts=2))
+        approval = dict(schema='paired-remainder-v1',policy='p',completed=4,
+                        prefix=resume.digest(['0','1','2','3']),remaining=['4','5'],
+                        max_starts=dict(deepseek=4,qwen=5))
+        self.assertEqual(resume.suffix_caps(approval,'p',matrix,extra),approval['max_starts'])
+        for change in [dict(prefix='other'),dict(policy='other'),dict(remaining=['5','4']),
+                       dict(remaining=['1','4','5']),dict(max_micro_cny=10),
+                       dict(max_starts=dict(deepseek=5,qwen=5)),dict(completed=True)]:
+            with self.assertRaises(ValueError):
+                resume.suffix_caps(dict(approval,**change),'p',matrix,extra)

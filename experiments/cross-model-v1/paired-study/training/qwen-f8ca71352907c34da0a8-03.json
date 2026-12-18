@@ -1,0 +1,311 @@
+{
+  "schema": "cross-model-tools-v1",
+  "trial": "qwen-f8ca71352907c34da0a8-03",
+  "task": {
+    "task_id": "x2p_router_roundwordn_v1",
+    "deliverable": "bridge.sv",
+    "profile": "package",
+    "public_tests": 2
+  },
+  "provider": "qwen",
+  "requested": "qwen4-max",
+  "exact_weights": null,
+  "behavior_probabilities": null,
+  "token_ids": null,
+  "invoice": null,
+  "limits": {
+    "actions": 20,
+    "requests": 20,
+    "tests": 2,
+    "output_per_response": 7000,
+    "solve_seconds": 900
+  },
+  "feedback": "category",
+  "plan": "8711a29ff198c00da88813cbb5a4a15ff4b63ff673f32d6aa9d5632d19943bf7",
+  "seal": null,
+  "initial": {
+    "spec.md": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordn_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x0010000c–0x00102017 | AXI address minus 0x0010000c |\n| 1 | 0xfffffff4–0xfffffff7 | AXI address minus 0xfffffff4 |\n| 2 | 0x7000000c–0x7000008b | AXI address minus 0x7000000c |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n",
+    "bridge.sv": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+  },
+  "requests": [
+    {
+      "request": "0262bcc203925baa3d674669e4ee0bab0c1c01ed02c1fe2bb7c29341bbd34aaf",
+      "started": 1797574454.9765918,
+      "seconds": 1.864626169204712,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797574455,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_d25d164e23fa4372be171f9e",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"spec.md\"}"
+                  },
+                  "index": 0
+                },
+                {
+                  "id": "call_100e25be47994a3187418408",
+                  "type": "function",
+                  "function": {
+                    "name": "read",
+                    "arguments": "{\"file\": \"bridge.sv\"}"
+                  },
+                  "index": 1
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "total_tokens": 615,
+          "completion_tokens": 50,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 565
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "e66d482e288be4801982691594682b57682f71a18b5cb3c5401773ab3f4cc828"
+      }
+    },
+    {
+      "request": "a86d69e8cff658edf293863a5b15c05bb24e3306a7b7b9dcc02df24ffbebe792",
+      "started": 1797574457.186988,
+      "seconds": 26.422754049301147,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797574457,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_f3716ce344a04f30a42af422",
+                  "type": "function",
+                  "function": {
+                    "name": "edit",
+                    "arguments": "{\"file\": \"bridge.sv\", \"content\": \"module bridge(\\n input logic clk,rst_n,\\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\\n);\\n\\n  // Idle accepts both write halves independently, or a read.  A completed\\n  // request is held in the response state until its AXI handshake completes.\\n  typedef enum logic [2:0] {\\n    IDLE, SETUP, ACCESS, RESPONSE, DEC_RESPONSE\\n  } state_t;\\n  state_t state;\\n\\n  logic aw_seen, w_seen;\\n  logic is_read;\\n  logic mapped;\\n  logic [1:0] target;\\n  logic [31:0] address;\\n  logic [31:0] write_data;\\n  logic [3:0] write_strb;\\n  logic [31:0] read_data;\\n  logic error_resp;\\n\\n  logic map0, map1, map2;\\n  logic take_aw, take_w, take_ar;\\n  logic start_write, start_read;\\n  logic apb_done, resp_done;\\n\\n  // Inclusive comparisons retain all 32 address bits.  The ranges contain\\n  // aligned addresses through ...ffc; unaligned addresses are not supported.\\n  assign map0 = (s_awaddr >= 32'h0010000c) && (s_awaddr <= 32'h00102017);\\n  assign map1 = (s_awaddr >= 32'hfffffff4) && (s_awaddr <= 32'hfffffff7);\\n  assign map2 = (s_awaddr >= 32'h7000000c) && (s_awaddr <= 32'h7000008b);\\n\\n  assign take_aw = (state == IDLE) && !aw_seen && s_awvalid;\\n  assign take_w  = (state == IDLE) && !w_seen  && s_wvalid;\\n  assign take_ar = (state == IDLE) && !aw_seen && !w_seen && s_arvalid;\\n\\n  assign s_awready = take_aw;\\n  assign s_wready  = take_w;\\n  assign s_arready = take_ar;\\n\\n  assign start_write = (state == IDLE) &&\\n                       ((aw_seen && take_w) || (w_seen && take_aw) ||\\n                        (take_aw && take_w));\\n  assign start_read = take_ar;\\n\\n  assign apb_done = (state == ACCESS) &&\\n                    ((target == 2'd0 && pready[0]) ||\\n                     (target == 2'd1 && pready[1]) ||\\n                     (target == 2'd2 && pready[2]));\\n  assign resp_done = ((state == RESPONSE) &&\\n                      ((is_read && s_rvalid && s_rready) ||\\n                       (!is_read && s_bvalid && s_bready))) ||\\n                     ((state == DEC_RESPONSE) &&\\n                      ((is_read && s_rvalid && s_rready) ||\\n                       (!is_read && s_bvalid && s_bready)));\\n\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      state <= IDLE;\\n      aw_seen <= 1'b0;\\n      w_seen <= 1'b0;\\n      is_read <= 1'b0;\\n      mapped <= 1'b0;\\n      target <= 2'd0;\\n      address <= 32'd0;\\n      write_data <= 32'd0;\\n      write_strb <= 4'd0;\\n      read_data <= 32'd0;\\n      error_resp <= 1'b0;\\n    end else begin\\n      case (state)\\n        IDLE: begin\\n          if (take_aw) begin\\n            aw_seen <= 1'b1;\\n            address <= s_awaddr;\\n            mapped <= map0 || map1 || map2;\\n            target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\\n          end\\n          if (take_w) begin\\n            w_seen <= 1'b1;\\n            write_data <= s_wdata;\\n            write_strb <= s_wstrb;\\n          end\\n\\n          if (start_write) begin\\n            aw_seen <= 1'b0;\\n            w_seen <= 1'b0;\\n            is_read <= 1'b0;\\n            // When AW arrives on this edge, use its combinational decode.\\n            // Otherwise the previously buffered AW has already been decoded.\\n            if (take_aw) begin\\n              address <= s_awaddr;\\n              mapped <= map0 || map1 || map2;\\n              target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\\n            end\\n            if (take_w) begin\\n              write_data <= s_wdata;\\n              write_strb <= s_wstrb;\\n            end\\n            if ((take_aw && (map0 || map1 || map2)) ||\\n                (!take_aw && mapped))\\n              state <= SETUP;\\n            else\\n              state <= DEC_RESPONSE;\\n          end else if (start_read) begin\\n            is_read <= 1'b1;\\n            address <= s_araddr;\\n            mapped <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\\n                      (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\\n                      (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\\n            target <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\\n                      ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\\n            read_data <= 32'd0;\\n            error_resp <= 1'b0;\\n            if ((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\\n                (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\\n                (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))\\n              state <= SETUP;\\n            else\\n              state <= DEC_RESPONSE;\\n          end\\n        end\\n\\n        SETUP: begin\\n          state <= ACCESS;\\n        end\\n\\n        ACCESS: begin\\n          if (apb_done) begin\\n            error_resp <= (target == 2'd0 && pslverr[0]) ||\\n                          (target == 2'd1 && pslverr[1]) ||\\n                          (target == 2'd2 && pslverr[2]);\\n            if (is_read) begin\\n              case (target)\\n                2'd0: read_data <= prdata[31:0];\\n                2'd1: read_data <= prdata[63:32];\\n                default: read_data <= prdata[95:64];\\n              endcase\\n            end\\n            state <= RESPONSE;\\n          end\\n        end\\n\\n        RESPONSE, DEC_RESPONSE: begin\\n          if (resp_done) begin\\n            state <= IDLE;\\n            aw_seen <= 1'b0;\\n            w_seen <= 1'b0;\\n            read_data <= 32'd0;\\n            error_resp <= 1'b0;\\n          end\\n        end\\n\\n        default: state <= IDLE;\\n      endcase\\n    end\\n  end\\n\\n  // APB outputs are registered.  SETUP presents the transfer for one cycle;\\n  // ACCESS raises PENABLE and retains every payload bit while waiting.\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      psel <= 3'b000;\\n      penable <= 1'b0;\\n      paddr <= 32'd0;\\n      pwdata <= 32'd0;\\n      pstrb <= 4'd0;\\n      pprot <= 3'b000;\\n      pwrite <= 1'b0;\\n    end else begin\\n      pprot <= 3'b000;\\n      case (state)\\n        IDLE: begin\\n          psel <= 3'b000;\\n          penable <= 1'b0;\\n          if (start_write) begin\\n            logic wr_map;\\n            logic [1:0] wr_target;\\n            logic [31:0] wr_addr;\\n            wr_addr = take_aw ? s_awaddr : address;\\n            wr_map = take_aw ? (map0 || map1 || map2) : mapped;\\n            wr_target = take_aw ? (map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2)) : target;\\n            if (wr_map) begin\\n              psel <= (3'b001 << wr_target);\\n              pwrite <= 1'b1;\\n              paddr <= (wr_target == 2'd0) ? (wr_addr - 32'h0010000c) :\\n                       ((wr_target == 2'd1) ? (wr_addr - 32'hfffffff4) :\\n                                             (wr_addr - 32'h7000000c));\\n              pwdata <= take_w ? s_wdata : write_data;\\n              pstrb <= take_w ? s_wstrb : write_strb;\\n            end\\n          end else if (start_read) begin\\n            logic rd_map;\\n            logic [1:0] rd_target;\\n            rd_map = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\\n                     (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\\n                     (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\\n            rd_target = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\\n                        ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\\n            if (rd_map) begin\\n              psel <= (3'b001 << rd_target);\\n              pwrite <= 1'b0;\\n              paddr <= (rd_target == 2'd0) ? (s_araddr - 32'h0010000c) :\\n                       ((rd_target == 2'd1) ? (s_araddr - 32'hfffffff4) :\\n                                             (s_araddr - 32'h7000000c));\\n              pwdata <= 32'd0;\\n              pstrb <= 4'd0;\\n            end\\n          end\\n        end\\n\\n        SETUP: begin\\n          penable <= 1'b1;\\n        end\\n\\n        ACCESS: begin\\n          if (apb_done) begin\\n            psel <= 3'b000;\\n            penable <= 1'b0;\\n          end\\n        end\\n\\n        default: begin\\n          psel <= 3'b000;\\n          penable <= 1'b0;\\n        end\\n      endcase\\n    end\\n  end\\n\\n  // Response registers remain stable under arbitrarily long backpressure.\\n  always_ff @(posedge clk) begin\\n    if (!rst_n) begin\\n      s_bvalid <= 1'b0;\\n      s_bresp <= 2'b00;\\n      s_rvalid <= 1'b0;\\n      s_rresp <= 2'b00;\\n      s_rdata <= 32'd0;\\n    end else begin\\n      if (state == ACCESS && apb_done) begin\\n        if (is_read) begin\\n          s_rvalid <= 1'b1;\\n          s_rresp <= ((target == 2'd0 && pslverr[0]) ||\\n                      (target == 2'd1 && pslverr[1]) ||\\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\\n          case (target)\\n            2'd0: s_rdata <= prdata[31:0];\\n            2'd1: s_rdata <= prdata[63:32];\\n            default: s_rdata <= prdata[95:64];\\n          endcase\\n        end else begin\\n          s_bvalid <= 1'b1;\\n          s_bresp <= ((target == 2'd0 && pslverr[0]) ||\\n                      (target == 2'd1 && pslverr[1]) ||\\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\\n        end\\n      end else if (state == IDLE && start_write) begin\\n        if (!((take_aw && (map0 || map1 || map2)) ||\\n              (!take_aw && mapped))) begin\\n          s_bvalid <= 1'b1;\\n          s_bresp <= 2'b11;\\n        end\\n      end else if (state == IDLE && start_read) begin\\n        if (!((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\\n              (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\\n              (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))) begin\\n          s_rvalid <= 1'b1;\\n          s_rresp <= 2'b11;\\n          s_rdata <= 32'd0;\\n        end\\n      end\\n\\n      if (resp_done) begin\\n        s_bvalid <= 1'b0;\\n        s_rvalid <= 1'b0;\\n      end\\n    end\\n  end\\n\\nendmodule\\n\"}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 2451,
+          "total_tokens": 5936,
+          "completion_tokens": 3485,
+          "prompt_tokens_details": {
+            "cached_tokens": 512,
+            "text_tokens": 2451
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "3442b7313a6fd93950e874f9ddb11c0923561e678a4c2cf21ed1314d567effed"
+      }
+    },
+    {
+      "request": "f58d28d6200c94c25474c61a9d8dc8329d8017bd04955413f69f172fea357db6",
+      "started": 1797574483.959403,
+      "seconds": 3.527578830718994,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797574484,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_e6ce5c6cc5f9403895ce4401",
+                  "type": "function",
+                  "function": {
+                    "name": "test",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 6021,
+          "total_tokens": 6034,
+          "completion_tokens": 13,
+          "prompt_tokens_details": {
+            "cached_tokens": 2304,
+            "text_tokens": 6021
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "f023d2d0f13adbfe734eb8bfba4c76b112e29fbfb860ce62d2f724d5a860ed8c"
+      }
+    },
+    {
+      "request": "1e8832f6c6958b4ccdfebe7713712dd70b0bd3c4947ea58ffa74a2eff8c0b5cd",
+      "started": 1797574761.882085,
+      "seconds": 1.85524582862854,
+      "response": {
+        "model": "qwen4-max",
+        "created": 1797574762,
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_1f81991ccec443b1a58d2fca",
+                  "type": "function",
+                  "function": {
+                    "name": "submit",
+                    "arguments": "{}"
+                  },
+                  "index": 0
+                }
+              ]
+            },
+            "finish_reason": "tool_calls",
+            "logprobs": null
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 6128,
+          "total_tokens": 6142,
+          "completion_tokens": 14,
+          "prompt_tokens_details": {
+            "cached_tokens": 5888,
+            "text_tokens": 6128
+          },
+          "completion_tokens_details": {}
+        },
+        "id": "b0ebff5d29dfb6f82e8604386378b6a53994201faa2a36db6189d838c38e6eda"
+      }
+    }
+  ],
+  "trace": [
+    {
+      "action_index": 1,
+      "action": {
+        "tool": "read",
+        "file": "spec.md"
+      },
+      "executed": true,
+      "observation": {
+        "file": "spec.md",
+        "content": "# AXI4-Lite to three APB4 targets — x2p_router_roundwordn_v1 — family v1\n\nImplement the synthesizable SystemVerilog module `bridge` with exactly the ports\nin `bridge.sv`. This is one AXI4-Lite slave connected to three APB4 targets on a shared master bus.\n\n## Clock, reset and supported traffic\n\n- All transfers use the rising edge of `clk`; `rst_n` is active-low synchronous reset.\n- Address and data widths are 32 bits. Addresses are byte addresses aligned to four\n  bytes. Decode the full 32-bit address using the table below; pass the target-local offset to PADDR.\n- There is one outstanding transaction. The requester starts its next transaction\n  only after the preceding B/R handshake, or after reset cancels it. Read and write\n  requests do not overlap. Repeated reads, repeated writes and arbitrary direction\n  changes between completed transactions are supported.\n- There are no bursts, IDs, exclusives, clock crossings or AWPROT/ARPROT ports.\n  Drive APB PPROT to 000 during every APB transfer.\n\n## Address map and response multiplexing\n\n| Target index | Inclusive AXI byte-address range | Local PADDR |\n|---|---|---|\n| 0 | 0x0010000c–0x00102017 | AXI address minus 0x0010000c |\n| 1 | 0xfffffff4–0xfffffff7 | AXI address minus 0xfffffff4 |\n| 2 | 0x7000000c–0x7000008b | AXI address minus 0x7000000c |\n\nThe last supported aligned address in each range ends in ffc. Every other aligned\n32-bit address is unmapped (including holes and high-address aliases). No address\ntruncation or implicit wrapping is permitted.\n\n- PSEL[2:0] is one-hot for a mapped transfer and zero while idle, responding or\n  processing an unmapped request. PENABLE must be zero whenever PSEL is zero.\n- While PSEL=0, PADDR/PWRITE/PWDATA/PSTRB/PPROT have no functional meaning;\n  PENABLE must still be 0.\n- PADDR, PWRITE, PWDATA, PSTRB, PPROT and PENABLE are shared outputs. Hold the\n  selected PSEL bit stable through setup/access/waits; never broadcast a transfer.\n- Target i supplies PREADY[i], PSLVERR[i] and PRDATA[32*i +: 32]. Only selected\n  target values at completion have meaning. Unselected inputs can change arbitrarily\n  and must not affect progress, data or response. All targets share clock/reset.\n- Unmapped writes still accept AW and W independently and wait for both before\n  responding. Unmapped reads accept AR. Issue NO APB setup or access for either.\n  Return DECERR (11), and RDATA=0 for reads, within 16 cycles of full request\n  acceptance, holding response under backpressure exactly as for mapped requests.\n- Reset cancels unmapped pending halves/responses too. Already completed mapped\n  writes remain committed; memories at the same local offset in different targets\n  are independent. There is still only one outstanding AXI transaction globally.\n\n## AXI request acceptance\n\n- AW and W can arrive together or in either order, with arbitrary finite gaps.\n  Accepting AW must not require WVALID, and accepting W must not require AWVALID.\n- The requester keeps VALID and payload stable until READY. Buffer each accepted\n  write half once; do not execute a write before accepting both halves.\n- When idle and able to accept the next transaction, accept each offered channel\n  within 16 cycles. For a mapped request, after accepting both AW/W, or accepting AR, begin APB setup\n  within 16 cycles. These bounds do not bound the gap between independently\n  offered AW and W or the target/requester's externally imposed wait time.\n\n## APB conversion and AXI response\n\n- Each mapped, non-aborted AXI request produces exactly one APB transfer on the decoded target: one setup cycle\n  with exactly one PSEL bit high and PENABLE=0, followed by access with the same PSEL and PENABLE=1 until that target's PREADY=1.\n- Address, direction, write data, strobe and protection remain stable through\n  setup/access/wait. Support any finite number of PREADY wait cycles.\n- For writes, map WDATA and all four WSTRB bits unchanged, including WSTRB=0000.\n- For reads, drive PWRITE=0 and PSTRB=0; PWDATA has no functional meaning.\n- Sample PRDATA and PSLVERR only at APB completion. Map PSLVERR=0 to OKAY (00)\n  and PSLVERR=1 to SLVERR (10). RDATA equals completed PRDATA even on an error.\n- For mapped requests, BVALID/RVALID cannot precede APB completion and must assert within 16 cycles\n  of it. Preserve VALID and response payload until BREADY/RREADY, including long\n  backpressure. Do not launch another APB transfer while a response is pending.\n\n## Reset at any transaction stage\n\nAt a rising edge with rst_n=0, clear buffered request halves and pending responses,\nand drive PSEL/PENABLE/BVALID/RVALID low. The requester and target are reset too.\n\n- A request interrupted before APB completion is discarded without an AXI response.\n- If APB completed before reset but the AXI response was still pending, discard\n  that response. A completed external APB write is not rolled back by bridge reset.\n- The test target retains already committed memory across reset; an interrupted\n  APB write has no memory side effect. This is target behavior, not bridge storage.\n- After reset release, the bridge must accept new requests without stale data,\n  ghost responses or old buffered request halves.\n\n## Target behavior and submission rules\n\nTests use three independently modeled memory targets with disjoint state. Successful partial writes update\nselected bytes; error writes have no memory effect. Target errors and waits are\ncontrolled by the environment, independently of bridge address decoding. No external interrupt input or IRQ routing is part of this task; interruption means reset cancellation only.\n\nSubmit one self-contained `bridge` module. No external includes/modules, compiler\nmacros, hierarchical references, string literals, initial/final blocks, DPI,\nfile I/O or simulation control. System functions are limited to `$clog2` and\n`$bits`. This restricted synthesizable subset is enforced before compilation.\n\nPublic tests provide representative examples and feedback. Private reward and\nreserved evaluation inputs test the same Spec, including boundary combinations;\nthey add no hidden functional requirements. The solver must not access the\nreference implementation or evaluator. Performance/area optimization is not\npart of the current functional reward.\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 2,
+      "action": {
+        "tool": "read",
+        "file": "bridge.sv"
+      },
+      "executed": true,
+      "observation": {
+        "file": "bridge.sv",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n // TODO: implement the specified sequential bridge.\nendmodule\n"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 3,
+      "action": {
+        "tool": "edit",
+        "content": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  // Idle accepts both write halves independently, or a read.  A completed\n  // request is held in the response state until its AXI handshake completes.\n  typedef enum logic [2:0] {\n    IDLE, SETUP, ACCESS, RESPONSE, DEC_RESPONSE\n  } state_t;\n  state_t state;\n\n  logic aw_seen, w_seen;\n  logic is_read;\n  logic mapped;\n  logic [1:0] target;\n  logic [31:0] address;\n  logic [31:0] write_data;\n  logic [3:0] write_strb;\n  logic [31:0] read_data;\n  logic error_resp;\n\n  logic map0, map1, map2;\n  logic take_aw, take_w, take_ar;\n  logic start_write, start_read;\n  logic apb_done, resp_done;\n\n  // Inclusive comparisons retain all 32 address bits.  The ranges contain\n  // aligned addresses through ...ffc; unaligned addresses are not supported.\n  assign map0 = (s_awaddr >= 32'h0010000c) && (s_awaddr <= 32'h00102017);\n  assign map1 = (s_awaddr >= 32'hfffffff4) && (s_awaddr <= 32'hfffffff7);\n  assign map2 = (s_awaddr >= 32'h7000000c) && (s_awaddr <= 32'h7000008b);\n\n  assign take_aw = (state == IDLE) && !aw_seen && s_awvalid;\n  assign take_w  = (state == IDLE) && !w_seen  && s_wvalid;\n  assign take_ar = (state == IDLE) && !aw_seen && !w_seen && s_arvalid;\n\n  assign s_awready = take_aw;\n  assign s_wready  = take_w;\n  assign s_arready = take_ar;\n\n  assign start_write = (state == IDLE) &&\n                       ((aw_seen && take_w) || (w_seen && take_aw) ||\n                        (take_aw && take_w));\n  assign start_read = take_ar;\n\n  assign apb_done = (state == ACCESS) &&\n                    ((target == 2'd0 && pready[0]) ||\n                     (target == 2'd1 && pready[1]) ||\n                     (target == 2'd2 && pready[2]));\n  assign resp_done = ((state == RESPONSE) &&\n                      ((is_read && s_rvalid && s_rready) ||\n                       (!is_read && s_bvalid && s_bready))) ||\n                     ((state == DEC_RESPONSE) &&\n                      ((is_read && s_rvalid && s_rready) ||\n                       (!is_read && s_bvalid && s_bready)));\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state <= IDLE;\n      aw_seen <= 1'b0;\n      w_seen <= 1'b0;\n      is_read <= 1'b0;\n      mapped <= 1'b0;\n      target <= 2'd0;\n      address <= 32'd0;\n      write_data <= 32'd0;\n      write_strb <= 4'd0;\n      read_data <= 32'd0;\n      error_resp <= 1'b0;\n    end else begin\n      case (state)\n        IDLE: begin\n          if (take_aw) begin\n            aw_seen <= 1'b1;\n            address <= s_awaddr;\n            mapped <= map0 || map1 || map2;\n            target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\n          end\n          if (take_w) begin\n            w_seen <= 1'b1;\n            write_data <= s_wdata;\n            write_strb <= s_wstrb;\n          end\n\n          if (start_write) begin\n            aw_seen <= 1'b0;\n            w_seen <= 1'b0;\n            is_read <= 1'b0;\n            // When AW arrives on this edge, use its combinational decode.\n            // Otherwise the previously buffered AW has already been decoded.\n            if (take_aw) begin\n              address <= s_awaddr;\n              mapped <= map0 || map1 || map2;\n              target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\n            end\n            if (take_w) begin\n              write_data <= s_wdata;\n              write_strb <= s_wstrb;\n            end\n            if ((take_aw && (map0 || map1 || map2)) ||\n                (!take_aw && mapped))\n              state <= SETUP;\n            else\n              state <= DEC_RESPONSE;\n          end else if (start_read) begin\n            is_read <= 1'b1;\n            address <= s_araddr;\n            mapped <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                      (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                      (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\n            target <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\n                      ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\n            read_data <= 32'd0;\n            error_resp <= 1'b0;\n            if ((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))\n              state <= SETUP;\n            else\n              state <= DEC_RESPONSE;\n          end\n        end\n\n        SETUP: begin\n          state <= ACCESS;\n        end\n\n        ACCESS: begin\n          if (apb_done) begin\n            error_resp <= (target == 2'd0 && pslverr[0]) ||\n                          (target == 2'd1 && pslverr[1]) ||\n                          (target == 2'd2 && pslverr[2]);\n            if (is_read) begin\n              case (target)\n                2'd0: read_data <= prdata[31:0];\n                2'd1: read_data <= prdata[63:32];\n                default: read_data <= prdata[95:64];\n              endcase\n            end\n            state <= RESPONSE;\n          end\n        end\n\n        RESPONSE, DEC_RESPONSE: begin\n          if (resp_done) begin\n            state <= IDLE;\n            aw_seen <= 1'b0;\n            w_seen <= 1'b0;\n            read_data <= 32'd0;\n            error_resp <= 1'b0;\n          end\n        end\n\n        default: state <= IDLE;\n      endcase\n    end\n  end\n\n  // APB outputs are registered.  SETUP presents the transfer for one cycle;\n  // ACCESS raises PENABLE and retains every payload bit while waiting.\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      psel <= 3'b000;\n      penable <= 1'b0;\n      paddr <= 32'd0;\n      pwdata <= 32'd0;\n      pstrb <= 4'd0;\n      pprot <= 3'b000;\n      pwrite <= 1'b0;\n    end else begin\n      pprot <= 3'b000;\n      case (state)\n        IDLE: begin\n          psel <= 3'b000;\n          penable <= 1'b0;\n          if (start_write) begin\n            logic wr_map;\n            logic [1:0] wr_target;\n            logic [31:0] wr_addr;\n            wr_addr = take_aw ? s_awaddr : address;\n            wr_map = take_aw ? (map0 || map1 || map2) : mapped;\n            wr_target = take_aw ? (map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2)) : target;\n            if (wr_map) begin\n              psel <= (3'b001 << wr_target);\n              pwrite <= 1'b1;\n              paddr <= (wr_target == 2'd0) ? (wr_addr - 32'h0010000c) :\n                       ((wr_target == 2'd1) ? (wr_addr - 32'hfffffff4) :\n                                             (wr_addr - 32'h7000000c));\n              pwdata <= take_w ? s_wdata : write_data;\n              pstrb <= take_w ? s_wstrb : write_strb;\n            end\n          end else if (start_read) begin\n            logic rd_map;\n            logic [1:0] rd_target;\n            rd_map = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                     (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                     (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\n            rd_target = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\n                        ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\n            if (rd_map) begin\n              psel <= (3'b001 << rd_target);\n              pwrite <= 1'b0;\n              paddr <= (rd_target == 2'd0) ? (s_araddr - 32'h0010000c) :\n                       ((rd_target == 2'd1) ? (s_araddr - 32'hfffffff4) :\n                                             (s_araddr - 32'h7000000c));\n              pwdata <= 32'd0;\n              pstrb <= 4'd0;\n            end\n          end\n        end\n\n        SETUP: begin\n          penable <= 1'b1;\n        end\n\n        ACCESS: begin\n          if (apb_done) begin\n            psel <= 3'b000;\n            penable <= 1'b0;\n          end\n        end\n\n        default: begin\n          psel <= 3'b000;\n          penable <= 1'b0;\n        end\n      endcase\n    end\n  end\n\n  // Response registers remain stable under arbitrarily long backpressure.\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      s_bvalid <= 1'b0;\n      s_bresp <= 2'b00;\n      s_rvalid <= 1'b0;\n      s_rresp <= 2'b00;\n      s_rdata <= 32'd0;\n    end else begin\n      if (state == ACCESS && apb_done) begin\n        if (is_read) begin\n          s_rvalid <= 1'b1;\n          s_rresp <= ((target == 2'd0 && pslverr[0]) ||\n                      (target == 2'd1 && pslverr[1]) ||\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\n          case (target)\n            2'd0: s_rdata <= prdata[31:0];\n            2'd1: s_rdata <= prdata[63:32];\n            default: s_rdata <= prdata[95:64];\n          endcase\n        end else begin\n          s_bvalid <= 1'b1;\n          s_bresp <= ((target == 2'd0 && pslverr[0]) ||\n                      (target == 2'd1 && pslverr[1]) ||\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\n        end\n      end else if (state == IDLE && start_write) begin\n        if (!((take_aw && (map0 || map1 || map2)) ||\n              (!take_aw && mapped))) begin\n          s_bvalid <= 1'b1;\n          s_bresp <= 2'b11;\n        end\n      end else if (state == IDLE && start_read) begin\n        if (!((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n              (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n              (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))) begin\n          s_rvalid <= 1'b1;\n          s_rresp <= 2'b11;\n          s_rdata <= 32'd0;\n        end\n      end\n\n      if (resp_done) begin\n        s_bvalid <= 1'b0;\n        s_rvalid <= 1'b0;\n      end\n    end\n  end\n\nendmodule\n"
+      },
+      "executed": true,
+      "observation": {
+        "status": "EDITED",
+        "source_sha256": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d"
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 4,
+      "action": {
+        "tool": "test"
+      },
+      "executed": true,
+      "observation": {
+        "status": "PASS",
+        "category": "pass",
+        "source_sha256": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d",
+        "remaining_test_calls": 1
+      },
+      "observation_delivered": true
+    },
+    {
+      "action_index": 5,
+      "action": {
+        "tool": "submit"
+      },
+      "executed": true,
+      "observation": {
+        "status": "SUBMITTED",
+        "source_sha256": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d"
+      },
+      "observation_delivered": false
+    }
+  ],
+  "public": {
+    "public-04": {
+      "source_sha256": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d",
+      "category": "pass",
+      "reward": 1.0,
+      "verification_complete": true,
+      "checked": 955,
+      "compile_exit": 0
+    }
+  },
+  "terminal": {
+    "source_sha256": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d",
+    "category": "pass",
+    "reward": 1.0,
+    "verification_complete": true,
+    "evaluation_role": "terminal",
+    "checked": 6015,
+    "compile_exit": 0
+  },
+  "audit": {
+    "requests": 4,
+    "actions": 5,
+    "submitted": true,
+    "tests": 1,
+    "reported_tokens": 18727,
+    "reward": 1.0,
+    "category": "pass",
+    "source": "65b9e8d68f2b1968924789dc6ddc45e11dc1227d2a6cc362529e63a45019d46d",
+    "server_models": [
+      "qwen4-max"
+    ],
+    "stop": "submitted"
+  },
+  "seconds": 1011.2287198330741,
+  "submission": "module bridge(\n input logic clk,rst_n,\n input logic [31:0] s_awaddr, input logic s_awvalid, output logic s_awready,\n input logic [31:0] s_wdata, input logic [3:0] s_wstrb, input logic s_wvalid, output logic s_wready,\n output logic [1:0] s_bresp, output logic s_bvalid, input logic s_bready,\n input logic [31:0] s_araddr, input logic s_arvalid, output logic s_arready,\n output logic [31:0] s_rdata, output logic [1:0] s_rresp, output logic s_rvalid, input logic s_rready,\n output logic [31:0] paddr,pwdata, output logic [3:0] pstrb, output logic [2:0] pprot,\n output logic [2:0] psel, output logic penable,pwrite, input logic [95:0] prdata, input logic [2:0] pready,pslverr\n);\n\n  // Idle accepts both write halves independently, or a read.  A completed\n  // request is held in the response state until its AXI handshake completes.\n  typedef enum logic [2:0] {\n    IDLE, SETUP, ACCESS, RESPONSE, DEC_RESPONSE\n  } state_t;\n  state_t state;\n\n  logic aw_seen, w_seen;\n  logic is_read;\n  logic mapped;\n  logic [1:0] target;\n  logic [31:0] address;\n  logic [31:0] write_data;\n  logic [3:0] write_strb;\n  logic [31:0] read_data;\n  logic error_resp;\n\n  logic map0, map1, map2;\n  logic take_aw, take_w, take_ar;\n  logic start_write, start_read;\n  logic apb_done, resp_done;\n\n  // Inclusive comparisons retain all 32 address bits.  The ranges contain\n  // aligned addresses through ...ffc; unaligned addresses are not supported.\n  assign map0 = (s_awaddr >= 32'h0010000c) && (s_awaddr <= 32'h00102017);\n  assign map1 = (s_awaddr >= 32'hfffffff4) && (s_awaddr <= 32'hfffffff7);\n  assign map2 = (s_awaddr >= 32'h7000000c) && (s_awaddr <= 32'h7000008b);\n\n  assign take_aw = (state == IDLE) && !aw_seen && s_awvalid;\n  assign take_w  = (state == IDLE) && !w_seen  && s_wvalid;\n  assign take_ar = (state == IDLE) && !aw_seen && !w_seen && s_arvalid;\n\n  assign s_awready = take_aw;\n  assign s_wready  = take_w;\n  assign s_arready = take_ar;\n\n  assign start_write = (state == IDLE) &&\n                       ((aw_seen && take_w) || (w_seen && take_aw) ||\n                        (take_aw && take_w));\n  assign start_read = take_ar;\n\n  assign apb_done = (state == ACCESS) &&\n                    ((target == 2'd0 && pready[0]) ||\n                     (target == 2'd1 && pready[1]) ||\n                     (target == 2'd2 && pready[2]));\n  assign resp_done = ((state == RESPONSE) &&\n                      ((is_read && s_rvalid && s_rready) ||\n                       (!is_read && s_bvalid && s_bready))) ||\n                     ((state == DEC_RESPONSE) &&\n                      ((is_read && s_rvalid && s_rready) ||\n                       (!is_read && s_bvalid && s_bready)));\n\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      state <= IDLE;\n      aw_seen <= 1'b0;\n      w_seen <= 1'b0;\n      is_read <= 1'b0;\n      mapped <= 1'b0;\n      target <= 2'd0;\n      address <= 32'd0;\n      write_data <= 32'd0;\n      write_strb <= 4'd0;\n      read_data <= 32'd0;\n      error_resp <= 1'b0;\n    end else begin\n      case (state)\n        IDLE: begin\n          if (take_aw) begin\n            aw_seen <= 1'b1;\n            address <= s_awaddr;\n            mapped <= map0 || map1 || map2;\n            target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\n          end\n          if (take_w) begin\n            w_seen <= 1'b1;\n            write_data <= s_wdata;\n            write_strb <= s_wstrb;\n          end\n\n          if (start_write) begin\n            aw_seen <= 1'b0;\n            w_seen <= 1'b0;\n            is_read <= 1'b0;\n            // When AW arrives on this edge, use its combinational decode.\n            // Otherwise the previously buffered AW has already been decoded.\n            if (take_aw) begin\n              address <= s_awaddr;\n              mapped <= map0 || map1 || map2;\n              target <= map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2);\n            end\n            if (take_w) begin\n              write_data <= s_wdata;\n              write_strb <= s_wstrb;\n            end\n            if ((take_aw && (map0 || map1 || map2)) ||\n                (!take_aw && mapped))\n              state <= SETUP;\n            else\n              state <= DEC_RESPONSE;\n          end else if (start_read) begin\n            is_read <= 1'b1;\n            address <= s_araddr;\n            mapped <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                      (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                      (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\n            target <= (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\n                      ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\n            read_data <= 32'd0;\n            error_resp <= 1'b0;\n            if ((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))\n              state <= SETUP;\n            else\n              state <= DEC_RESPONSE;\n          end\n        end\n\n        SETUP: begin\n          state <= ACCESS;\n        end\n\n        ACCESS: begin\n          if (apb_done) begin\n            error_resp <= (target == 2'd0 && pslverr[0]) ||\n                          (target == 2'd1 && pslverr[1]) ||\n                          (target == 2'd2 && pslverr[2]);\n            if (is_read) begin\n              case (target)\n                2'd0: read_data <= prdata[31:0];\n                2'd1: read_data <= prdata[63:32];\n                default: read_data <= prdata[95:64];\n              endcase\n            end\n            state <= RESPONSE;\n          end\n        end\n\n        RESPONSE, DEC_RESPONSE: begin\n          if (resp_done) begin\n            state <= IDLE;\n            aw_seen <= 1'b0;\n            w_seen <= 1'b0;\n            read_data <= 32'd0;\n            error_resp <= 1'b0;\n          end\n        end\n\n        default: state <= IDLE;\n      endcase\n    end\n  end\n\n  // APB outputs are registered.  SETUP presents the transfer for one cycle;\n  // ACCESS raises PENABLE and retains every payload bit while waiting.\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      psel <= 3'b000;\n      penable <= 1'b0;\n      paddr <= 32'd0;\n      pwdata <= 32'd0;\n      pstrb <= 4'd0;\n      pprot <= 3'b000;\n      pwrite <= 1'b0;\n    end else begin\n      pprot <= 3'b000;\n      case (state)\n        IDLE: begin\n          psel <= 3'b000;\n          penable <= 1'b0;\n          if (start_write) begin\n            logic wr_map;\n            logic [1:0] wr_target;\n            logic [31:0] wr_addr;\n            wr_addr = take_aw ? s_awaddr : address;\n            wr_map = take_aw ? (map0 || map1 || map2) : mapped;\n            wr_target = take_aw ? (map0 ? 2'd0 : (map1 ? 2'd1 : 2'd2)) : target;\n            if (wr_map) begin\n              psel <= (3'b001 << wr_target);\n              pwrite <= 1'b1;\n              paddr <= (wr_target == 2'd0) ? (wr_addr - 32'h0010000c) :\n                       ((wr_target == 2'd1) ? (wr_addr - 32'hfffffff4) :\n                                             (wr_addr - 32'h7000000c));\n              pwdata <= take_w ? s_wdata : write_data;\n              pstrb <= take_w ? s_wstrb : write_strb;\n            end\n          end else if (start_read) begin\n            logic rd_map;\n            logic [1:0] rd_target;\n            rd_map = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n                     (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n                     (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b);\n            rd_target = (s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ? 2'd0 :\n                        ((s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ? 2'd1 : 2'd2);\n            if (rd_map) begin\n              psel <= (3'b001 << rd_target);\n              pwrite <= 1'b0;\n              paddr <= (rd_target == 2'd0) ? (s_araddr - 32'h0010000c) :\n                       ((rd_target == 2'd1) ? (s_araddr - 32'hfffffff4) :\n                                             (s_araddr - 32'h7000000c));\n              pwdata <= 32'd0;\n              pstrb <= 4'd0;\n            end\n          end\n        end\n\n        SETUP: begin\n          penable <= 1'b1;\n        end\n\n        ACCESS: begin\n          if (apb_done) begin\n            psel <= 3'b000;\n            penable <= 1'b0;\n          end\n        end\n\n        default: begin\n          psel <= 3'b000;\n          penable <= 1'b0;\n        end\n      endcase\n    end\n  end\n\n  // Response registers remain stable under arbitrarily long backpressure.\n  always_ff @(posedge clk) begin\n    if (!rst_n) begin\n      s_bvalid <= 1'b0;\n      s_bresp <= 2'b00;\n      s_rvalid <= 1'b0;\n      s_rresp <= 2'b00;\n      s_rdata <= 32'd0;\n    end else begin\n      if (state == ACCESS && apb_done) begin\n        if (is_read) begin\n          s_rvalid <= 1'b1;\n          s_rresp <= ((target == 2'd0 && pslverr[0]) ||\n                      (target == 2'd1 && pslverr[1]) ||\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\n          case (target)\n            2'd0: s_rdata <= prdata[31:0];\n            2'd1: s_rdata <= prdata[63:32];\n            default: s_rdata <= prdata[95:64];\n          endcase\n        end else begin\n          s_bvalid <= 1'b1;\n          s_bresp <= ((target == 2'd0 && pslverr[0]) ||\n                      (target == 2'd1 && pslverr[1]) ||\n                      (target == 2'd2 && pslverr[2])) ? 2'b10 : 2'b00;\n        end\n      end else if (state == IDLE && start_write) begin\n        if (!((take_aw && (map0 || map1 || map2)) ||\n              (!take_aw && mapped))) begin\n          s_bvalid <= 1'b1;\n          s_bresp <= 2'b11;\n        end\n      end else if (state == IDLE && start_read) begin\n        if (!((s_araddr >= 32'h0010000c && s_araddr <= 32'h00102017) ||\n              (s_araddr >= 32'hfffffff4 && s_araddr <= 32'hfffffff7) ||\n              (s_araddr >= 32'h7000000c && s_araddr <= 32'h7000008b))) begin\n          s_rvalid <= 1'b1;\n          s_rresp <= 2'b11;\n          s_rdata <= 32'd0;\n        end\n      end\n\n      if (resp_done) begin\n        s_bvalid <= 1'b0;\n        s_rvalid <= 1'b0;\n      end\n    end\n  end\n\nendmodule\n"
+}
