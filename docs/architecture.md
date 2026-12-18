@@ -153,6 +153,8 @@ APB completed = checked + aborted_after_apb_completion
 
 ### 检查和评分的分工
 
+[引脚挑战库](task-catalog.md#按工程义务复现反例)按契约绑定激励、控制和第一个差异。它在求解环境外运行，不会将反例或私有判据返回模型。
+
 商业 VIP 检查协议；Scoreboard 检查转换语义和完整性；SVA／引脚计数器检查复位、稳定性、提前响应与 Spec 的 16 周期进展上限。每个 case 有 400,000 周期 watchdog，另有工具运行的墙钟超时。二者失败分类不同。
 
 APB 完成之外的 PRDATA/PSLVERR 被刻意扰动，避免提前采样的错误设计因目标恰好保持数据而通过。逐笔核对实际等待／背压与请求激励，最终检查必要的 576 个交叉 bin。性能统计包含接受请求至 Setup、APB 完成至 AXI VALID；没有 PPA 奖励，也没有宣称最大吞吐率已验证。

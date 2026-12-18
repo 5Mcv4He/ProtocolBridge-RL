@@ -175,3 +175,26 @@ python3 -m research.phase_iii.suite recheck --profile logic-study
 操作员可在新目录中调用 `bind` 装配会话，获得实验条件、任务说明、公开文件、独立评分器和回执复核函数。只将 `export` 导出的两个文件交给求解者。公开数据支持研究复现，不能把整个仓库放在正式盲测的模型工作区内。原始 HSPICE 测量和 LIN 引脚采集作为冻结的工程输入，开放检查不会重新执行这两项商业工作。
 
 开放复验覆盖 17 组、350 个起点、812 个配置，1,187 条会话中 1,128 份提交已独立复验。keep-study 从出现新错的终稿派生 46 个起点，各有三种反馈。join-study 包含 18 个起点和三档环境。component-study 在 18 份源文件上分别提供原参数、增加采样表和再增加可用信号三种规格，按规格计 54 个起点。reserve-study 的提醒只增加 40 种配置，另外 40 条基线复用现有条件。受限赋值必须通过[运算符检查](../experiments/phase-iii/README.md#文本能否按原意进入仿真)。在异或和一元取反之间留空格，或用括号。调用者应使用 `suite.bind`，旧研究版本的评分器仅用于历史复现。
+
+## 按工程义务复现反例
+
+假设要验证“只取 APB 完成时的读数据”。总线另一端既可能是 AXI4-Lite，也可能是 AHB-Lite。两者对返回数据的采样义务相同，但握手和错误应答顺序不同。[挑战库](../research/phase_iii/challenges.py)把同一义务映射到不同的驱动与观察器。选取某种错误时，同时选取相同地址表和激励下的合法控制。只有首个差异的位置、类型、预期和实测值都符合记录，才算重现。
+
+从仓库根目录运行。需要 Python 3.11 或更新版本、完整 Git 历史和 Icarus Verilog，实测版本 13。生成目录必须不存在。只检查 AHB 时可省掉第一条命令和其余命令的 `--routers rebuilt`。在 PATH 找不到仿真器时给仿真命令追加 `--prefix` 和安装前缀。
+
+```sh
+python3 -m research.phase_iii.rebuild_router rebuilt
+python3 -m research.phase_iii.challenges --routers rebuilt --summary
+python3 -m research.phase_iii.challenges --routers rebuilt --obligation completion_data --simulate
+```
+
+重建使用两轮公开生产计划和提交 `194ffbe`，对五份路由包逐一验证完整清单。可加 `--reuse` 校验已经生成的目录。挑战入口也可用 `--task` 选具体对象。不带 `--simulate` 只装配和核对证据，不执行新仿真。
+
+|要验证的行为|选择条件举例|独立证据|
+|---|---|---|
+|写地址或写数据先到，复位后不与新请求配对|`partial_reset`|[先接收地址](../experiments/phase-iii/cancel_aw.json)和[先接收数据](../experiments/phase-iii/cancel_w.json)|
+|等到真正完成才返回状态和读数|`completion_error`、`completion_data`|[不同的错误位驱动](../experiments/phase-iii/response-edge.jsonl)与[预备阶段就绪条件](../experiments/phase-iii/setup-ready.jsonl)|
+|已映射目标与内部默认应答分开判断|`premature_completion`、`default_response`|[已选目标及单笔地址空洞复现](../experiments/phase-iii/setup-isolated.jsonl)|
+|复查历史成功交付的真实错误|`historical_false_positive`|[四份终稿与原始试次的关联](../experiments/phase-iii/router-recheck.json)|
+
+全库独立实跑覆盖 29 个对象、391 份不同源码、505 次源文件与调度组合。166 次合法对照通过，331 次受控错误和 8 次历史反例复现。后者来自 4 份终稿各两种调度。编译与仿真子进程合计 9.52 秒，不含重建与资料核对。这里统计可重现的观察，不能由此推断任务数量、全部错误的检出率或工业准入状态。检查没有调用模型，也不改变原有奖励。
