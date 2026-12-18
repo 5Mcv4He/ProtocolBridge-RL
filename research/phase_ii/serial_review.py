@@ -60,3 +60,43 @@ def report():
 
 if __name__=='__main__':
     print(json.dumps(report(),indent=2))
+
+
+def industrial():
+    """Join only byte-identical cases. A compiler rejection has no event index."""
+    path=ROOT/'serial-vcs.jsonl'
+    require(ck.sha(path)=='a47f90347020adfe1b9b3dcdd393b2a1e308a2594aabd246cecdc06718e0f956','Industrial drift')
+    opened=validate(map(json.loads,(ROOT/'serial.jsonl').read_text().splitlines()))
+    def key(z):
+        return tuple(z[k] for k in ('case','source','bench','vectors'))
+    index={key(z):z for records in opened.values() for z in records}
+    checked=set()
+    totals=Counter()
+    for obs in map(json.loads,path.read_text().splitlines()):
+        identity=key(obs)
+        require(identity not in checked,'Duplicate control')
+        checked.add(identity)
+        expected=index[identity]
+        totals[obs['status']]+=1
+        totals['bench_seconds']+=obs['elapsed']
+        if obs['compile_exit']:
+            require(obs['status']==expected['prediction']=='compile_error' and obs['diagnostic']=='ICPD'
+                    and 'run_exit' not in obs and 'terminal' not in obs,'False compile credit')
+            continue
+        require(obs['run_exit']==0 and all(obs.get(k)==expected.get(k) for k in
+                ('status','index','expected','actual','check','observations')),'Different observation')
+        if 'terminal' in obs:
+            vip=obs['terminal']
+            legal=obs['case']=='alternate'
+            require(vip['phase']=='terminal' and vip['source_sha256']==obs['source']
+                    and vip['task_id']==f"i2c_sink_{expected['mode']}_v1"
+                    and vip['compile_exit']==vip['simulation_exit']==0 and vip['reward']==int(legal),
+                    'Wrong terminal binding')
+            if legal:
+                require(vip['verification_complete'] and vip['activity']['items']>0,'Missing activity')
+            else:
+                require(obs['case']=='payload_only' and vip['first_failure']=='item identity or order',
+                        'Missing payload witness')
+            totals['terminal_seconds']+=vip['compile_seconds']+vip['simulation_seconds']
+            totals['terminal']+=1
+    return totals
