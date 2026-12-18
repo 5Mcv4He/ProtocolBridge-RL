@@ -38,3 +38,27 @@ class ProductTest(TestCase):
             proposal['function']['arguments'] = '{}'
             with self.assertRaisesRegex(ValueError,'arguments'):
                 reader.check(d,set())
+
+    def test_probe_checks_visible_pin_values_and_current_version(self):
+        import json
+        path = delivery.ROOT/'join-study'/'enable-0-2-0.json'
+        d = json.loads(path.read_bytes())
+        reader.check(d,set())
+        event = d['trace'][6]
+        payload = event['observation']['content']
+        for key,value in [('source_sha256','0'*64),('observed',{'unknown':1}),
+                          ('inputs',{}),('answer',False)]:
+            changed = json.loads(path.read_bytes())
+            changed['trace'][6]['observation']['content'][key] = value
+            with self.assertRaisesRegex(ValueError,'Probe'):
+                reader.check(changed,set())
+        self.assertNotIn('answer',payload)
+        d['slot']['feedback'] = 'category'
+        with self.assertRaises(ValueError):
+            reader.check(d,set())
+
+    def test_joint_experiment_blocks_parent_leakage(self):
+        for family in ('lin_service','sampled_receiver'):
+            row = dict(condition='test',family=family,cohort='cells',keep_together=family)
+            delivery.extend(row,dict(spec='s',initial='i'),('join-study',))
+            self.assertEqual(row['keep_together'],'sampled_service')

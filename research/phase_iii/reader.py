@@ -15,6 +15,31 @@ def require(test,why):
         raise ValueError(why)
 
 
+def probe(doc,action,z,content,count,executed):
+    """Check the public request and response boundary. Not an HDL simulation."""
+    query = action['file']
+    require(doc['slot']['feedback']=='service_boundary_probe'
+            and doc['task']['deliverable']=='policy.sv','Probe not available')
+    fields = query[6:].split(',') if query[6:] else []
+    spec = doc['initial']['spec.md']
+    pins = spec.split('Inputs in order: ')[1].splitlines()[0].split()
+    outputs = spec.split('Outputs in order: ')[1].splitlines()[0].split()
+    valid = len(query)<=144 and len(fields)==len(set(fields)) and set(fields)<=set(pins)
+    if not executed:
+        reason = ('probe_budget_exhausted' if count>4 else
+                  'invalid_fragment' if valid else 'bad_probe')
+        require(z==dict(status='REJECTED',reason=reason),'Wrong probe refusal')
+        return
+    require(valid and count<=4 and set(z)=={'file','content'} and z['file']==query,
+            'Invalid probe')
+    r = z['content']
+    require(set(r)=={'source_sha256','inputs','observed'} and
+            r['source_sha256']==digest(content) and
+            r['inputs']=={k:int(k in fields) for k in pins} and set(r['observed'])==set(outputs)
+            and all(type(x) is int and x in (0,1) for v in ('inputs','observed')
+                    for x in r[v].values()),'Probe source, input or output mismatch')
+
+
 def check(doc,seen):
     a,slot = doc['audit'],doc['slot']
     name = doc['task']['deliverable']
@@ -48,7 +73,7 @@ def check(doc,seen):
             and len(doc['trace'])==a['actions']<=min(limits['actions'],len(calls)),'Wrong limits')
     submitted = False
     receipts = set()
-    tests = 0
+    probes = tests = 0
     checked = set()
     last_change = None
     delivered = []
@@ -60,6 +85,14 @@ def check(doc,seen):
         z = e['observation']
         require(not submitted and e['action_index']==i and
                 e['observation_delivered']==(step<len(doc['calls'])),'Invalid ordering')
+        if (tool=='read' and slot['feedback']=='service_boundary_probe' and
+                isinstance(e['action'],dict) and set(e['action'])=={'tool','file'} and
+                isinstance(e['action']['file'],str) and e['action']['file'].startswith('probe:')):
+            require(e['action']['tool']==tool and json.loads(proposal['arguments'])==
+                    {'file':e['action']['file']},'Unmatched probe')
+            probes += 1
+            probe(doc,e['action'],z,content,probes,e['executed'])
+            continue
         if not e['executed']:
             require(z['status']=='REJECTED','Silent action')
             continue
@@ -152,13 +185,17 @@ def load(root,pin):
             if source:
                 require(overlap.setdefault(source,row['keep_together'])==row['keep_together'],
                         'Cross-group source')
+        require(row['source']==doc['audit']['source'] and row['arm']==slot['arm']
+                and row['origin']==slot['origin'] and row['requests']==len(doc['calls'])
+                and row['reviewed']==(not row['interrupted']),'Wrong derived identity')
         yield row,doc
     require(len(identity)==index['conditions'] and len(trials)==index['records']
             and len(seen)==index['requests'],'Inventory drift')
 
 
 def summary(rows):
-    return dict(records=len(rows),conditions=len({r['condition'] for r in rows}),
+    return dict(records=len(rows),unique_starts=len({r.get('base_condition',r['condition'])
+                for r in rows}),conditions=len({r['condition'] for r in rows}),
                 groups=len({r['keep_together'] for r in rows}),
                 rewards=Counter(str(r['reward']) if r['reward'] is None else str(int(r['reward']))
                                 for r in rows),
@@ -191,10 +228,11 @@ def main():
     for r,d in records:
         entry = r
         if args.view=='tasks':
-            if r['condition'] in seen:
+            key = r.get('base_condition',r['condition'])
+            if key in seen:
                 continue
-            seen.add(r['condition'])
-            entry = dict(condition=r['condition'],initial=d['initial'],task=d['task'],
+            seen.add(key)
+            entry = dict(condition=key,initial=d['initial'],task=d['task'],
                          activity=r['activity'],object=r['object'],keep_together=r['keep_together'])
         if args.view in ('solutions','failures'):
             if not (r['candidate'] if args.view=='solutions' else r['reward']!=1):

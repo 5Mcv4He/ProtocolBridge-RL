@@ -2,6 +2,25 @@
 
 想研究模型收到哪条反馈后修改了哪个文件，可以直接使用公开轨迹。若要重新判断硬件是否符合协议，则要另行运行验证器。这里交付的是前一种能力。
 
+## 查看带主动输入查询的研究记录
+
+在仓库根目录构造下面的冻结切片。下文的 667 条已包含在内。两者不能相加。
+
+~~~sh
+python3 -m research.phase_iii.delivery joined --include partial-study --include wave-study \
+  --include active-study --include logic-study --include join-study \
+  --include reduce-study --include reserve-study
+pin=986aadd2af96c553cfc07defe868580fa7a1f65f1073304da9af8cd7b0b6a8b1
+python3 -IS joined/reader.py joined --sha256 "$pin"
+python3 -IS joined/reader.py joined --sha256 "$pin" --view trajectories --filter trial=enable-0-2-0
+~~~
+
+[这次交互](../experiments/phase-iii/join-study/enable-0-2-0.json)的第七个动作查询当前电路。独立读取器核对权限、输入名、信号取值范围、次数及文件版本。重算逻辑结果由导出时的[工程重放](../research/phase_iii/sideband_study.py)承担。离线读取不重新运行仿真器。
+
+在仓库外仅用标准库读取，953 条评估均可恢复轨迹。214 份正确交付候选中有 95 条完整修复链。739 条其余记录含 539 条零奖励和 200 条空奖励。原始 274 个条件身份中，20 个序列起点在两项研究中重复，核对规格、输入、对象与验证器后，任务视图返回 254 个起点。评估视图保留原条件及对应的 `base_condition`。
+
+**来源分组随交付范围变化。** 新的组合对象同时使用采样与外设控制组件。包含这批交互的联合切片把两边的父任务和派生任务合并为一组，加上 FIFO 共两组。不能沿用旧切片的三组划分，也不宜用这两组估计跨领域泛化。
+
 ## 读取工程活动与反馈研究
 
 想比较同一电路的不同交付方式，先使用[活动与反馈研究](../experiments/phase-iii/README.md)的固定切片。它包含 667 次独立求解和 198 个规格与起点条件。原始电路、故障、任务条件和重复采样不能互相代替。此切片包含接收器、LIN 外设控制与 FIFO，独立于下方的历史包。

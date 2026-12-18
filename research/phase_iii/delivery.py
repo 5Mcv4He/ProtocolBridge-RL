@@ -31,6 +31,9 @@ def rows(cohort):
         return wave_review.audit(path)
     if cohort=='active-study':
         return active_study.audit(path)
+    if cohort in NEW:
+        from importlib import import_module
+        return import_module('.'+NEW[cohort],__package__).audit(path)
     raise ValueError('Unknown cohort')
 
 
@@ -50,10 +53,15 @@ def describe(cohort,row):
             return 'shortest_exchange','queue','sequence_repair',group
         activity = 'rtl_repair' if row['origin'] else 'rtl_design'
         return row['task'],'bus_controller',activity,group
+    if cohort=='join-study':
+        return row['kind'],'sampled_service','policy_repair','sampled_service'
+    if cohort in ('reduce-study','reserve-study'):
+        activity = 'shortening' if row['arm'][0]=='R' else 'diagnostic_sequence'
+        return row['kind'],'lin_service',activity,'lin_service'
     if cohort in ('service0','service1','scope-study','wave-study'):
         activity = 'diagnostic_sequence' if cohort=='wave-study' else 'policy_repair'
         return row['kind'],'lin_service',activity,'lin_service'
-    activity = 'logic_repair' if cohort in ('cells','pairs','encoding') else 'defect_detection'
+    activity = 'logic_repair' if cohort in ('cells','pairs','encoding','logic-study') else 'defect_detection'
     if cohort=='partial-study' and row['arm'].startswith('R'):
         activity = 'test_repair'
     return row['kind'],'sampled_receiver',activity,'sampled_receiver'
@@ -85,7 +93,24 @@ def entry(cohort,z,d):
 
 
 CORE = ('fifo','cells','pairs','encoding','witnesses','pin-study','service0','service1','scope-study')
-EXTRA = ('partial-study','wave-study','active-study')
+NEW = {'logic-study':'logic_study','join-study':'sideband_study',
+       'reduce-study':'reduction_study','reserve-study':'reserve_study'}
+EXTRA = ('partial-study','wave-study','active-study',*NEW)
+
+
+def extend(r,z,cohorts):
+    # A shared endpoint or sampling component joins the two older families.
+    if 'join-study' in cohorts and r['family'] in ('sampled_receiver','lin_service'):
+        r['keep_together'] = 'sampled_service'
+    base = r['condition']
+    if r['cohort'] in ('reduce-study','reserve-study') and r['arm'].startswith('Z'):
+        from . import suite
+        match = next(s for s in suite.inventory('wave-study').values() if s['task']==r['task'])
+        require(all(z[k]==match[k] for k in ('spec','initial','verifier','kind','variant')),
+                'Unproven alias')
+        base = match['condition']
+    r.update(base_condition=base,spec=z['spec'],start=z['initial'])
+
 
 
 def export(dest,include=()):
@@ -93,7 +118,9 @@ def export(dest,include=()):
     cohorts = CORE+tuple(k for k in EXTRA if k in include)
     dest.mkdir(parents=True,exist_ok=False)
     script = dest/'reader.py'
-    copyfile(Path(reader.__file__),script)
+    extended = bool(set(cohorts)&NEW.keys())
+    source = Path(reader.__file__) if extended else Path(__file__).parent/'archive/reader_667.py'
+    copyfile(source,script)
     table = dest/'study.jsonl'
     conditions = set()
     n = calls = 0
@@ -102,6 +129,8 @@ def export(dest,include=()):
             for z in rows(cohort):
                 d = v.read(ROOT/cohort/(z['trial']+'.json'))
                 r = entry(cohort,z,d)
+                if extended:
+                    extend(r,z,cohorts)
                 conditions.add(r['condition'])
                 n += 1
                 calls += r['requests']
