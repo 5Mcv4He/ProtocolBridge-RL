@@ -25,6 +25,9 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('read_first_service_edge_v1','inline_first_service_edge_v1'):
+        from . import service_scope
+        return service_scope.attach(s,slot)
     if policy in ('input_constraint_v1','observed_pins_v1'):
         from . import pin_report
         return pin_report.attach(s,slot)
@@ -76,7 +79,11 @@ def run(folder, task, files, grade, slot, send):
     def clock():
         times.append(time.monotonic())
         return times[-1]
-    reason = v.solve(s,send,clock)
+    if slot['feedback']=='read_first_service_edge_v1':
+        from .service_scope import request
+        reason = v.solve(s,lambda i,b,t:send(i,request(b),t),clock)
+    else:
+        reason = v.solve(s,send,clock)
     v.save(folder/'stop.json',dict(reason=reason, clock=times, submitted=s.submitted,
                                    actions=s.actions, tests=s.tests))
     r = s.finalize(True)

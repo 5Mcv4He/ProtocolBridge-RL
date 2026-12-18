@@ -65,6 +65,9 @@ def replay(data):
 
     def send(i, request, timeout):
         nonlocal tokens, cache
+        if slot['feedback']=='read_first_service_edge_v1':
+            from . import service_scope
+            request = service_scope.request(request)
         call = data['calls'][i-1]
         msg = call['response']
         require(v.api.digest(request)==call['request'] and msg['model']==data['model']

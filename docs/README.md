@@ -14,6 +14,7 @@
 | 终稿未测试时还有多少预算，哪些试次有修复证据 | [888 次启动的文件与终局复核](phase-ii-evidence.md)、[96 次预算和版本状态对照](revision-study.md#预算与状态放在一起看) |
 | 怎么知道原判经得起另一套测试 | [独立复验、路由暂停与检查器反例](../experiments/phase-ii/README.md) |
 | 如何按工程能力查询任务、从历史错误构造修复起点 | [能力映射与选题回测](capability-study.md) |
+| 总线流量能否检出复位和邮箱优先级错误 | [LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态) |
 | 为何合法且已检出错误的序列仍会失败 | [FIFO 首错反馈与长度约束](../experiments/phase-iii/README.md) |
 | 剩余测试额度与文件状态如何影响交付 | [版本与预算受控实验](revision-study.md) |
 | 如何在没有商业工具的环境读取数据 | [离线数据卡与独立读取器](evaluation-dataset.md) |
