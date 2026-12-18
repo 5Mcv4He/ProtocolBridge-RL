@@ -25,6 +25,12 @@ def mismatch(cell, raw):
 
 def attach(s, slot):
     policy = slot['feedback']
+    if policy in ('sequence_failure_class_v1','sequence_wave_v1'):
+        from . import wave_study
+        return wave_study.attach(s,slot)
+    if policy=='first_unmet_direction_v1':
+        from . import partial
+        return partial.attach(s,slot)
     if policy in ('read_first_service_edge_v1','inline_first_service_edge_v1'):
         from . import service_scope
         return service_scope.attach(s,slot)
