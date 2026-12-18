@@ -8,6 +8,8 @@
 
 | 能力 | 具体含义 | 工具／条件 |
 |---|---|---|
+| 定向扫描 | 直连与复用下的先前寄存器读回 | [指令与数据对照](../experiments/phase-iv/README.md#扫描测试中的串行读回)，不含完整激活流程 |
+| 并行显示 | 主动与被动事务比较、双端像素引脚观测 | [位翻转与同步对照](../experiments/phase-iv/README.md#显示事务匹配能证明像素接线正确吗)，事务匹配无法保证全部物理位一致 |
 | 四线串行音频 | 双向收发、时隙与声道对齐 | [四次 VCS 运行与独立解码](../experiments/phase-iv/README.md)，有限采样证据，不代表完整协议准入 |
 | LIN 三节点总线 | 引脚解码、发送方与多端记录核对 | [单次 VCS 观测与离线挑战](../experiments/phase-iii/README.md#lin-事务记录与线上帧数)，串行前端未取得任务准入。[LIN 外设控制](../experiments/phase-iii/README.md#从总线事件到外设状态)在解码后独立验收 |
 | 理想线路与接收器逻辑 | HSPICE 测单调充电，Icarus 与解析模型检查采样后的状态决策 | [精度边界、错误对照和求解](../experiments/phase-iii/README.md)，仅限给定离散域 |
