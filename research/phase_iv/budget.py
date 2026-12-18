@@ -6,16 +6,22 @@ from random import Random
 from statistics import mean
 
 from research.phase_iii import reader, exchange
-from . import interrupted, audio_suite, scan_suite, pixel_suite, page_suite, atpg_suite
+from . import interrupted, audio_suite, scan_suite, pixel_suite, page_suite, atpg_suite, burst_suite
 from .audio_suite import require, v
 
 ROOT = audio_suite.audio_wire.ROOT
 STUDIES = {'stereo-budget':(audio_suite,48231),'scan-budget':(scan_suite,49532),
            'pixel-budget':(pixel_suite,50137),'page-budget':(page_suite,50781),
-           "pin-budget":(atpg_suite,57117)}
+           'pin-budget':(atpg_suite,57117),'burst-budget':(burst_suite,65791)}
 
 
 def order(cohort):
+    if cohort.endswith('-repair'):
+        from . import rework
+        seeds = {'stereo':62289,'scan':62333,'pixel':62390,'page':62522}
+        label = cohort.removesuffix('-repair')
+        yield from rework.allocation(label+'-budget',v.read(ROOT/(cohort+'-starts.json')),seeds[label])
+        return
     suite,seed = STUDIES[cohort]
     pairs = list(zip(suite.allocation(2),suite.allocation(4),strict=True))
     Random(seed).shuffle(pairs)
@@ -31,7 +37,11 @@ def entry(cohort,d):
     elif d['schema']=='public-stop-1':
         z,r = interrupted.replay(d,set())
     else:
-        z = exchange.replay(d)
+        if 'parent_study' in d['slot']:
+            from . import episode
+            z = episode.replay(d)
+        else:
+            z = exchange.replay(d)
         r = reader.check(d,set())
     ok = z['reward']==1
     usage = ['interruption'] if r['interrupted'] else ['interaction']
