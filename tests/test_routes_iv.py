@@ -25,3 +25,17 @@ class FullDesign(TestCase):
         bad[-1]['supplement'].pop('cancel_aw')
         with self.assertRaises(ValueError):
             list(routes.allocation(bad))
+
+    def test_public_replay(self):
+        from research.phase_iv import budget,reader
+        trials = list(budget.records('router-design'))
+        self.assertEqual(len(trials),5)
+        seen,files = set(),{}
+        for row,d in trials:
+            reader.verify(dict(row,parent=None),d,seen,files)
+            self.assertEqual(d['audit']['tests'],2)
+            self.assertEqual(row['untested'],row['submitted'])
+        totals = budget.panel([r for r,_ in trials])
+        self.assertEqual(totals['rewards'],{'1':1,'0':3,'None':1})
+        self.assertEqual(len(seen),totals['requests'])
+        self.assertEqual(totals['tokens'],900847)
