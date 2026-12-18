@@ -88,11 +88,19 @@ def export(root, include, *, archived=False):
         tasks[repair['condition']]=dict(parent,**repair,activity='debug',primary='debug',
             requirements=sorted(set(parent['requirements'])|{'debug'}),
             goal='repair_full_contract',start='failed_public_candidate')
-    if 'hold' in include:
-        from . import hold
+    for cohort in ('hold','focus','trim'):
+        if cohort not in include:
+            continue
+        if cohort=='hold':
+            from . import hold
+        elif cohort=='focus':
+            from . import focus as hold
+        else:
+            from . import trim as hold
         for item,_ in hold.inventory():
             parent=tasks[item['parent']]
-            tasks[item['condition']]=dict(parent,**item,activity='debug',primary='timing',
+            tasks[item['condition']]=dict(parent,**item,activity='debug',
+                primary='debug' if cohort=='trim' else 'timing',
                 requirements=sorted(set(parent['requirements'])|{'debug'}),
                 goal='repair_full_contract',start='failed_submission')
     if not archived:
@@ -135,7 +143,7 @@ def export(root, include, *, archived=False):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    p.add_argument('--include',action='append',default=[],choices=['pilot','block1','block2','spool','pin','repeat','hold'])
+    p.add_argument('--include',action='append',default=[],choices=['pilot','block1','block2','spool','pin','repeat','hold','focus','trim'])
     p.add_argument('--archived',action='store_true',
                    help='Rebuild pre-router-review selections for historical analysis only')
     args=p.parse_args()

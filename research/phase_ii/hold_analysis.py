@@ -42,16 +42,17 @@ def trace(data):
     return steps
 
 
-def report():
-    root=study.ROOT/'hold'
+def report(cohort='hold'):
+    require(cohort in ('hold','focus'),'Unknown study')
+    root=study.ROOT/cohort
     rows=study.review(root)
     steps={r['trial']:trace(study.v.read(root/(r['trial']+'.json'))) for r in rows}
     cells={}
     for origin,group in buckets(rows,'origin').items():
-        for hint,pair in buckets(group,'hint').items():
+        for hint,pair in buckets(group,'hint' if cohort=='hold' else 'localized').items():
             require(len(pair)==2 and {z['repeat'] for z in pair}=={0,1},'Missing repetition')
             submitted=[s for r in pair for s in steps[r['trial']] if s['event']=='submit']
-            cells[origin+('-guided' if hint else '-original')]=dict(
+            cells[origin+(('-guided' if cohort=='hold' else '-localized') if hint else '-original')]=dict(
                 summary=effects.summarize(pair),
                 new_misses=sum(bool(x['extra']) for x in submitted),
                 invalid=sum(x['miss'] is None for x in submitted),
@@ -60,4 +61,7 @@ def report():
 
 
 if __name__=='__main__':
-    print(json.dumps(report(),indent=2))
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('cohort',nargs='?',default='hold',choices=('hold','focus'))
+    print(json.dumps(report(p.parse_args().cohort),indent=2))

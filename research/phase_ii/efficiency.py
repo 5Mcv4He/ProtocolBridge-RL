@@ -79,7 +79,7 @@ def report(root,items):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('cohort',choices=['pilot','block1','block2','spool','pin','repeat','hold'])
+    p.add_argument('cohort',choices=['pilot','block1','block2','spool','pin','repeat','hold','focus','trim'])
     opt=p.parse_args()
     records=study.ROOT/(opt.cohort+'-timing.jsonl')
     print(json.dumps(report(study.ROOT/opt.cohort,

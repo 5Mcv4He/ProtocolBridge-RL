@@ -195,8 +195,13 @@ def review(root):
         sources={r['condition']:r for r in pinpoint.specs(first)}
         require(study['plan_order']==pinpoint.slots(first) and study['diagnostic']==v.sha(pinpoint.__file__),
                 'Unbound intervention')
-    elif study['cohort']=='hold':
-        from . import hold
+    elif study['cohort'] in ('hold','focus','trim'):
+        if study['cohort']=='hold':
+            from . import hold
+        elif study['cohort']=='focus':
+            from . import focus as hold
+        else:
+            from . import trim as hold
         sources={r['condition']:r for r,_ in hold.inventory()}
         require(study['plan_order']==hold.slots() and study['derivation']==v.sha(hold.__file__),
                 'Unbound timing experiment')
@@ -235,7 +240,7 @@ def review(root):
         rows.append(replay(data))
     require(len(rows)==len(study['receipts'])==len({z['trial'] for z in rows}),'Duplicated trial')
     require(sum(r['tokens'] for r in rows)==study['usage']['tokens'],'Usage drift')
-    if study['cohort'] not in ('pin','hold'):
+    if study['cohort'] not in ('pin','hold','focus','trim'):
         paired(rows)
     return rows
 
@@ -246,5 +251,5 @@ if __name__=='__main__':
     p.add_argument('study',type=Path)
     args=p.parse_args()
     rows=review(args.study)
-    effects=None if 'signal' in rows[0] or 'hint' in rows[0] else paired(rows)
+    effects=None if 'signal' in rows[0] or 'hint' in rows[0] or 'origin' in rows[0] else paired(rows)
     print(json.dumps(dict(rows=rows,effects=effects),indent=2))
