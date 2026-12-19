@@ -2,6 +2,8 @@
 
 这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
+[标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。
+
 想评估证据是否充分，可以[重建任务与实验覆盖矩阵](../experiments/phase-iv5/README.md)，逐项检查历史重复、配对缺失和空奖励。
 
 [跨来源研究报告](phase-iv-report.md)汇总 17 批真实求解、不同用途的采样成本及验证器反例。

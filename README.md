@@ -6,9 +6,9 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
+[同契约设计与修复评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv5/README.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
-运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。最新研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
+运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。Phase IV 研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
 
 | 当前公开成果 | 范围 |
 | :--- | :--- |
