@@ -23,6 +23,12 @@ def schedule(name):
     if name in ('workspace','reserve'):
         from . import status
         return list(status.panel(name))
+    if name=='prior':
+        from . import revisit_iii
+        return list(revisit_iii.panel())
+    if name=='brief':
+        from . import brief
+        return list(brief.panel())
     if name=='timing':
         from . import timing
         return list(timing.panel())

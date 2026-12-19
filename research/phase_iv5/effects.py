@@ -87,3 +87,26 @@ if __name__=='__main__':
     import sys,json
     for name in sys.argv[1:]:
         print(json.dumps({name:contrast(name)}))
+
+
+def indicators(items):
+    """Two intervention bits. Every selected initial state contributes one block."""
+    from .brief import POLICIES
+    rows = []
+    for r,d in items:
+        slot = d['slot']
+        rows.append(dict(r,policy=slot['policy'],task=slot['condition'],
+                         key=(slot['spec'],slot['initial'],slot['verifier'],slot['feedback'],
+                              v.api.digest(slot['limits']))))
+    groups = report.strata(rows,['task'])
+    require(len(groups)==20 and all(Counter(z['policy'] for z in g)==Counter(POLICIES*3)
+                and len({z['key'] for z in g})==1 for g in groups.values()),
+            'Incomplete policy comparison')
+    require(Counter(g[0]['family'] for g in groups.values()).most_common()[0][1]==4
+            and len(set(r['family'] for r in rows))==5,'Task mix changed')
+    return dict(blocks=len(groups),
+                arms={k[0]:study.describe(g) for k,g in report.strata(rows,['policy']).items()},
+                contrasts={name:study.difference(rows,'policy',dict(zip(POLICIES,weights,strict=True)))
+                           for name,weights in [('counter',(-.5,.5,-.5,.5)),
+                                                ('tested',(-.5,-.5,.5,.5)),
+                                                ('interaction',(1,-1,-1,1))]})

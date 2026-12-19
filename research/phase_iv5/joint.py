@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication')
 
 
 def material(name, r, d):
@@ -21,7 +21,11 @@ def material(name, r, d):
             slot['spec']==fingerprint(d['initial']['spec.md']),'Changed start')
     family = inventory.TEAM.get(slot['kind'],slot['kind'])
     origin = slot['origin']
-    if family=='io_envelope':
+    if name=='prior':
+        from . import revisit_iii
+        family,activity,_ = revisit_iii.TRACKS[slot['study']]
+        role,ability = revisit_iii.ROLES[family]
+    elif family=='io_envelope':
         role = 'synchronous I/O'
         ability = 'signed hold, setup and mode correlation'
     elif family=='byte_walk':
@@ -39,18 +43,20 @@ def material(name, r, d):
                     'control_repair' if family=='stereo_mailbox' else
                     'pattern_generation' if origin=='blank' else
                     'pattern_repair' if family=='pin_atpg' else 'module_repair')
-    elif file.endswith('.json'):
+    elif name!='prior' and file.endswith('.json'):
         activity = origin
         ability = dict(detect='fault activation',isolate='signature separation',
                        minimum='minimum signature separation',predict='response projection',
                        cover='pin coverage',compact='test compaction',
                        joint='compaction and response projection')[origin]
-    else:
+    elif name!='prior':
         activity = dict(design='implementation',scaffold='completion',
                         compound='multi_repair').get(origin,'single_repair')
     config = delivery.configuration(slot,file)
-    if slot.get('policy')=='counts':
+    if slot.get('policy') in ('counts','remaining','checked','both'):
         config = v.api.digest([config,slot['policy'],slot['adapter']])
+    if name=='prior':
+        config = v.api.digest([slot['condition'],slot['feedback'],slot['limits'],'direct'])
     group = 'io_patch_av4_i_00' if name=='timing' else family
     task = dict(task=r['task'],keep_together=group,file=file)
     record = dict(r,candidate=r.get('candidate',False),cohort=name,trace=d['trace'],submission=d.get('submission'))
@@ -70,6 +76,9 @@ def material(name, r, d):
     if name=='missing':
         row.update(reference=slot['reference'],test_policy=slot['test_policy'])
     parents = {slot['parent']} if name=='trailer' else {slot['parent_trial']} if slot.get('parent_trial') else set()
+    if name=='prior':
+        row.update(reference_trial=slot['reference_trial'],study=slot['study'])
+        parents.add(slot['reference_trial'])
     return row,(task,record,'followup',d['initial'],parents)
 
 
@@ -138,6 +147,12 @@ def main():
                                      extra=additions(args.cohorts))
     by_trial = {r['trial']:r for r in rows}
     for r in rows:
+        if r['phase']=='IV.5' and r['cohort']=='prior':
+            base = by_trial[r['reference_trial']]
+            require(base['status']=='open-study' and base['phase']=='III' and
+                    all(r[k]==base[k] for k in ('condition','config','task','initial','verifier',
+                                                 'spec','file','feedback','limits','joint')),
+                    'Changed historical comparison')
         if r['phase']=='IV.5' and r['cohort']=='trailer':
             parent = by_trial[r['trial'].split('-',2)[2]]
             require(parent['reward']==0 and parent['task']==r['task'] and

@@ -52,3 +52,15 @@ python3 -m research.phase_iv5.effects repeat
 ~~~
 
 `joint.json` 分列阶段新增、合并总计和原配置的新覆盖。`summary.json` 中的 current、starts 和 null_stops 专门保留原库存的基线。用 `revisit.jsonl` 比较相同配置的历史与新成绩。新批次单列，不假定服务别名跨时间对应同一权重。保守来源合并仍覆盖规格、初稿、编辑、提交和已知父子关系。共享空文件也会带来连接，不能把每个工程族视为一个可独立切分的统计样本。
+
+## 复算版本提示对照与更新补测队列
+
+~~~sh
+python3 -m research.phase_iv5.effects workspace reserve
+python3 -m research.phase_iv5.joint combined study released updated --cohorts pilot matched-r1 controller patterns capacity cones repeat workspace reserve
+python3 -m research.phase_iv5.frontier updated/trials.jsonl proposals --tokens 3500000 --seconds 4000 --grade-seconds 800
+~~~
+
+从联合台账读入已运行条件，分别输出基准、研究及数据生产三种备选方案。三个方案独立使用给定预算，不能相加执行。每种只选同一设计的一种配置，默认每个保守隔离组最多两项。按历史单项最高耗量乘以新增次数，分别核算报告 Token、求解秒数及评分秒数。求解时间已包含评分，二者不可相加。预测不保证封顶。
+
+`review.jsonl` 区分需要审查奖励、调查中断、拆解持续失败、挑战持续成功和可估算补测的条件。已暂停、保留、缺少成本记录以及其他模型的条件均不自动排入补测。`choices.json` 绑定输入摘要、历史试次及方法版本，作为冻结新实验之前的建议，不授予模型调用权限。新增数据经复核后重新生成联合台账，再对新目录执行相同命令。
