@@ -174,8 +174,9 @@ def main():
     from . import effects
     if 'repeat' in args.cohorts:
         report.write(args.out/'revisit.jsonl',effects.revisit(rows))
-    from . import eligibility
+    from . import eligibility,historical
     result = assess(rows)
+    v.save(args.out/'paired.json',historical.panel(rows))
     result['eligibility'],decisions = eligibility.review(rows,totals)
     report.write(args.out/'eligibility.jsonl',decisions)
     result['stability'] = effects.repeatability([r for r in rows if r['phase']=='IV.5'])

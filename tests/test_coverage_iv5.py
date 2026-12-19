@@ -37,3 +37,18 @@ class Coverage(TestCase):
         self.assertEqual(len({z['config'] for z in missing}),29)
         self.assertEqual(sum(len(z['stops']) for z in missing),38)
         self.assertTrue(all(z['null']==z['records'] and not z['failed'] for z in missing))
+
+    def test_primary_sensitivity(self):
+        from research.phase_iv5 import historical
+        data = json.loads((ROOT/'paired.json').read_text())
+        self.assertEqual(sum(x['pairs'] for x in data['activities'].values()),429)
+        for label in ('all','outside_router_hold','complete_traces_outside_hold'):
+            panel = data[label]
+            self.assertEqual(sum(panel['first'].values()),panel['pairs'])
+            self.assertEqual(sum(panel['outcome'].values()),panel['pairs'])
+            for r in panel['models'].values():
+                self.assertEqual(sum(z['success'] for z in r['first'].values()),r['success'])
+        self.assertEqual(data['all']['first']['PASS/PASS'],121)
+        self.assertEqual(data['complete_traces_outside_hold']['pairs'],413)
+        with self.assertRaises(ValueError):
+            historical.panel([])
