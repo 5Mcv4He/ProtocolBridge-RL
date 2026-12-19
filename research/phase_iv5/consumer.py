@@ -20,6 +20,18 @@ def schedule(name):
         # independently rechecked gate has a separate seal. Do not relabel old runs.
         bank = '5327676c91e40fb7bba96e8c73aec79f457ba468e22eca74977287f55e6c52d8'
         return [dict(s,bank=bank) for s in width.allocate(name,width.STARTS,1,491)]
+    if name in ('workspace','reserve'):
+        from . import status
+        return list(status.panel(name))
+    if name=='repeat':
+        from . import refresh
+        return list(refresh.panel())
+    if name=='progress':
+        from . import progress
+        return list(progress.panel())
+    if name=='cones':
+        from . import faults
+        return list(faults.panel())
     if name=='patterns':
         from . import diagnosis
         return list(diagnosis.panel())

@@ -5,7 +5,7 @@ import json
 import tempfile
 
 from research.phase_iii import observe
-from . import matched, consumer, width, diagnosis
+from . import matched, consumer, width, diagnosis, faults
 from .matched import v, require
 
 
@@ -14,6 +14,8 @@ def slots(track):
         return list(matched.panel('matched-r1',[1,2,4,6],3,461))
     if track=='width':
         return list(width.allocate('controller',width.STARTS,1,491))
+    if track=='faults':
+        return list(faults.panel())
     if track=='diagnosis':
         return list(diagnosis.panel())
     raise ValueError('Unknown track')
@@ -22,7 +24,7 @@ def slots(track):
 def bind(track,trial,destination,prefix=None):
     slot = next((s for s in slots(track) if s['trial']==trial),None)
     require(slot is not None,'Unknown trial')
-    module = dict(standard=matched,width=width,diagnosis=diagnosis)[track]
+    module = dict(standard=matched,width=width,diagnosis=diagnosis,faults=faults)[track]
     return slot,module.materialize(slot,destination,prefix)
 
 
@@ -62,7 +64,7 @@ def baseline():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('command',choices=['list','start','evaluate','baseline'])
-    cli.add_argument('--track',choices=['standard','width','diagnosis'],default='standard')
+    cli.add_argument('--track',choices=['standard','width','diagnosis','faults'],default='standard')
     cli.add_argument('--trial')
     for name in ('out','src','prefix'):
         cli.add_argument('--'+name,type=Path)
