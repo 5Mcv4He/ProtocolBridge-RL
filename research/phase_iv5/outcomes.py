@@ -18,6 +18,34 @@ def industrial():
                              compile=round(sum(r['compile_seconds'] for r in rows),4),
                              simulation=round(sum(r['run_seconds'] for r in rows),4),
                              reporting=round(sum(r.get('report_seconds',0) for r in rows),4))
+    from task_families.pin_atpg import stil
+    from . import faults
+    from .matched import fingerprint
+    docs = {}
+    for name in ('cones','progress'):
+        for r,d in consumer.read(name,set()):
+            if name=='cones' and r['activity']=='cover' and r['reward']==1:
+                docs[r['trial']] = (r,d)
+            if name=='progress' and r['activity']=='compact' and r['reward'] is not None:
+                if not any(t['activity']=='compact' and t['task']==r['task'] for t,_ in docs.values()):
+                    docs[r['trial']] = (r,d)
+    tests = v.read(consumer.ROOT/'tester.json')
+    require(len(tests)==len(docs)==28,'Incomplete industrial pin study')
+    for test in tests:
+        r,d = docs.pop(test['trial'])
+        p = faults.a.inventory()[r['task']]
+        vectors = faults.decode(p,'compact',d['submission'])
+        _,m,n = preservation.oracle(r['task'])
+        detected = set().union(*(m[x] for x,_ in vectors))
+        emitted = stil.emit(p.pins,p.outputs,vectors)
+        require(test['task']==p.name and test['netlist']==fingerprint(p.netlist())
+                and test['source']==r['source'] and test['artifact']==fingerprint(emitted)
+                and test['patterns']==len(vectors) and test['detected']==len(detected)
+                and test['total']==len(p.sites) and test['reward']==r['reward']==int(
+                    len(detected)==len(p.sites) and len(vectors)<=n*(2 if r['activity']=='cover' else 1))
+                and test['exit']==test['failed']==test['mismatches']==0,'Disputed industrial pin run')
+    tables['tester'] = dict(jobs=len(tests),success=sum(r['reward'] for r in tests),
+                            elapsed=round(sum(r['seconds'] for r in tests),4))
     for label in ('timing-measured','timing-submissions'):
         path = consumer.ROOT/(label+'.json')
         if not path.exists() and label=='timing-submissions':
