@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived',guide='adaptive')
 
 
 def material(name, r, d):
@@ -33,7 +33,7 @@ def material(name, r, d):
         ability = 'sparse lane mapping, downstream wait, error and readback'
     else:
         role,ability,_ = suite.CAPABILITIES[FAMILY[family]]
-    if name=='timing':
+    if name in ('timing','guide'):
         activity = ('timing_constraints' if origin=='blank' else
                     'completion' if origin in ('inputs','outputs') else 'constraint_debug')
     elif name=='trim':
@@ -57,11 +57,11 @@ def material(name, r, d):
         activity = dict(design='implementation',scaffold='completion',
                         compound='multi_repair').get(origin,'single_repair')
     config = delivery.configuration(slot,file)
-    if slot.get('policy') in ('counts','remaining','checked','both','fault_map','event'):
+    if slot.get('policy') in ('counts','remaining','checked','both','fault_map','event','labels'):
         config = v.api.digest([config,slot['policy'],slot['adapter']])
     if name=='prior':
         config = v.api.digest([slot['condition'],slot['feedback'],slot['limits'],'direct'])
-    group = 'io_patch_av4_i_00' if name=='timing' else family
+    group = 'io_patch_av4_i_00' if name in ('timing','guide') else family
     task = dict(task=r['task'],keep_together=group,file=file)
     record = dict(r,candidate=r.get('candidate',False),cohort=name,trace=d['trace'],submission=d.get('submission'))
     reserve = name=='reserve'

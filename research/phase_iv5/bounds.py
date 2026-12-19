@@ -54,3 +54,78 @@ def report(items=None):
             for meaning in {reason for _,_,_,reason in defects}:
                 causes[k][meaning] += 1
     return dict(by_group=dict(summary),overlapping_errors=dict(causes))
+
+
+def guidance_results(items):
+    from . import guidance,study
+    from .report import strata
+    from .matched import fingerprint
+    targets = {p.name:p for p in timing.design.targets()}
+    rows = []
+    outcomes = defaultdict(Counter)
+    for r,d in items:
+        s = d['slot']
+        p = targets[s['task']]
+        policy = s['policy']
+        text = d['initial']['constraints.json']
+        with_rules = policy in ('rules','both')
+        require(d['initial']['spec.md']==p.spec()+(guidance.GUIDE if with_rules else '')
+                and text==p.start(s['origin']),'Unmatched inputs')
+        observed = False
+        for e in d['trace']:
+            if not e['executed']:
+                continue
+            if e['action']['tool']=='edit':
+                text = e['action']['content']
+            if e['action']['tool']=='test':
+                z = e['observation']
+                expected = (guidance.labels(p,text) if policy in ('labels','both')
+                            and z['status']=='FAIL' else None)
+                require(z.get('nontight_or_unsafe_bounds')==expected and
+                        z['source_sha256']==fingerprint(text),'Changed label exposure')
+                observed |= bool(expected and e['observation_delivered'])
+        key = s['origin']+'/'+policy
+        c = outcomes[key]
+        c['received_labels'] += observed
+        if 'submission' in d:
+            errors = inspect(p,d['submission'])
+            require(text==d['submission'] and r['reward']==(None if errors is None else int(not errors)),
+                    'Inconsistent timing result')
+            if errors is not None:
+                c['valid'] += 1
+                c['correct_fields'] += 8-len(errors)
+                if s['origin']=='hold':
+                    c['lost_correct'] += any((a,b)!=('output','hold') for a,_,b,_ in errors)
+        rows.append(dict(r,policy=policy,block=s['block'],judge=s['verifier'],
+                         family=p.name.split('_')[1],task=s['block']))
+    cells = strata(rows,['block'])
+    require(len(cells)==12 and all(Counter(z['policy'] for z in g)==Counter(guidance.POLICIES*5)
+            and len({(z['judge'],str(sorted(z['limits'].items()))) for z in g})==1
+            for g in cells.values()),'Changed cells')
+    for (origin,policy),group in strata(rows,['activity','policy']).items():
+        outcomes[origin+'/'+policy].update({k:v for k,v in study.describe(group).items()
+                                           if k in ('records','success','failed','submitted','null',
+                                                    'untested','tokens','repair')})
+    return dict(cells=dict(outcomes),contrasts={
+        k:study.difference(rows,'policy',dict(zip(guidance.POLICIES,weights,strict=True)))
+        for k,weights in [('labels',(-.5,.5,-.5,.5)),('rules',(-.5,-.5,.5,.5)),
+                          ('interaction',(1,-1,-1,1))]})
+
+
+def confirm_measured(items,checks):
+    """First valid blank and hold submission per profile in frozen order, including failures."""
+    first = {}
+    for r,d in items:
+        if r['activity'] in ('blank','hold') and r['reward'] is not None:
+            first.setdefault((r['task'],r['activity']),(r,d))
+    require(len(first)==len(checks)==12,'Missing industrial submissions')
+    for x in checks:
+        r,d = first.pop((x['task'],x['origin']))
+        raw = d['submission'].encode()
+        from .matched import fingerprint
+        require(x['trial']==r['trial'] and x['role']=='terminal'
+                and x['artifact']==r['source']==fingerprint(d['submission'])
+                and x['reward']==r['reward'] and x['measured']==timing.check.jobs.parse(raw)
+                and x['sdc']==fingerprint(timing.check.jobs.render(raw).decode())
+                and len(x['logs'])==2 and x['checks']==8,'Changed applied delay')
+    return len(checks)

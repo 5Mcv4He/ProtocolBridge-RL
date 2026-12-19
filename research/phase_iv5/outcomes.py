@@ -90,7 +90,10 @@ def release(names):
             schedule[name] = edges.analyze(items)
         if name=='brief':
             schedule[name] = effects.indicators(items)
+        if name=='guide':
+            schedule[name] = bounds.guidance_results(items)
         if name=='timing':
+            bounds.confirm_measured(items,v.read(consumer.ROOT/'timing-submissions.json'))
             schedule[name] = bounds.report(items)
         if name=='capacity':
             schedule[name] = study.factorial(rows)
