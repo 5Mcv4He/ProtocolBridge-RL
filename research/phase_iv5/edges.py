@@ -95,3 +95,39 @@ def analyze(items):
                 stats.update(change=mean(diff),leave_one_design_out=[min(leave),max(leave)])
             entries.setdefault(name,{})[policy] = stats
     return entries
+
+
+def paired_history(folder,items):
+    """Earlier public releases are immutable. Do not silently pool versions."""
+    from .inventory import legacy,sources
+    previous = {}
+    studies = {}
+    for _,doc in items:
+        slot = doc['slot']
+        previous[slot['reference_trial']] = slot
+        studies[slot['reference_trial']] = slot['study']
+    require(len(previous)==72 and len(items)==288,'Wrong comparison panel')
+    require(Counter(d['slot']['reference_trial'] for _,d in items)==
+            Counter({key:4 for key in previous}),'Uneven replication')
+    old = []
+    for _,doc in legacy.load(folder,sources.PIN):
+        key = doc['slot']['trial']
+        if key not in previous:
+            continue
+        ref = previous[key]
+        require(all(doc['slot'][k]==ref[k] for k in
+                    ('spec','task','initial','feedback','limits','verifier','condition')),
+                'Stale prior configuration')
+        old.append((studies[key],doc))
+    require(len(old)==72 and {d['slot']['trial'] for _,d in old}==set(previous),
+            'Missing historical starting points')
+    def evaluate(documents):
+        comparisons = Counter()
+        outcomes = defaultdict(Counter)
+        for name,d in documents:
+            comparisons.update(behavior(name,d))
+            r = d['audit']['reward']
+            outcomes[name]['success' if r==1 else 'failure' if r==0 else 'null'] += 1
+        return dict(edits=comparisons,counts=dict(outcomes))
+    return dict(historical=evaluate(old),
+                fresh=evaluate((d['slot']['study'],d) for _,d in items))

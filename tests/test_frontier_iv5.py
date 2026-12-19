@@ -76,3 +76,21 @@ class Prompts(TestCase):
         event['current_public_tested'] = not event['current_public_tested']
         with self.assertRaises(ValueError):
             effects.prompt_receipts(d)
+
+
+class HistoricalPanel(TestCase):
+    def test_regraded_edits(self):
+        from research.phase_iv5 import edges
+        rows = list(consumer.read('prior',set()))
+        self.assertEqual(len({d['slot']['reference_trial'] for r,d in rows}),72)
+        results = edges.analyze(rows)
+        events = Counter()
+        for groups in results.values():
+            for z in groups.values():
+                events.update(z['edits'])
+        self.assertEqual(events['valid_pairs'],750)
+        self.assertEqual(events['first_resolved'],339)
+        self.assertEqual(events['first_resolved_and_damage'],184)
+        self.assertEqual(events['compared_deliveries'],200)
+        with self.assertRaises(ValueError):
+            edges.analyze(rows[:-1])
