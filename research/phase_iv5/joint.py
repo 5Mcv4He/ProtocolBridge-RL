@@ -174,7 +174,10 @@ def main():
     from . import effects
     if 'repeat' in args.cohorts:
         report.write(args.out/'revisit.jsonl',effects.revisit(rows))
+    from . import eligibility
     result = assess(rows)
+    result['eligibility'],decisions = eligibility.review(rows,totals)
+    report.write(args.out/'eligibility.jsonl',decisions)
     result['stability'] = effects.repeatability([r for r in rows if r['phase']=='IV.5'])
     result['edit_audit'] = preservation.summary([n for n in args.cohorts
                                                 if n in ('patterns','cones','progress')])

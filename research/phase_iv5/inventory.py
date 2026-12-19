@@ -152,6 +152,7 @@ def collect(base, study, released, manifest=None, extra=()):
     require(len({r['trial'] for r in rows}) == len(rows), 'Repeated identifier')
     for r in rows:
         r['joint'] = groups.get(r['trial'],{}).get('joint')
+        r['inherited'] = groups.get(r['trial'],{}).get('inherited')
     configs = {r['config'] for r in rows if r['status']=='current'}
     require(configs==set(suite.catalog(suite.CURRENT)), 'Incomplete suite')
     return rows, totals

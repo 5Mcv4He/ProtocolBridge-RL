@@ -41,3 +41,23 @@ class Frontier(TestCase):
         self.assertEqual(len({s['trial'] for s in slots}),240)
         self.assertEqual(Counter(s['policy'] for s in slots),Counter(brief.POLICIES*60))
         self.assertFalse({s['task'] for s in slots}&{s['task'] for s in consumer.schedule('reserve')})
+
+
+class Eligibility(TestCase):
+    def test_keep_conservative_split(self):
+        from research.phase_iv5 import eligibility
+        rows = [dict(item(key,key),phase='fixture',source=key,inherited=key,joint='a',
+                     submitted=True) for key in 'abcd']
+        rows[0].update(status='archived')
+        rows[1].update(study_role='reserved')
+        totals = dict(sessions=4,groups_before=4,detached=[('b','a')],
+                      collisions=[dict(bytes=10,groups=['a','c']),dict(bytes=0,groups=['d','a'])])
+        report,decisions = eligibility.review(rows,totals)
+        self.assertEqual(report['positive_for_review'],2)
+        self.assertEqual(report['sensitivity']['plus_nontrivial']['groups'],2)
+        self.assertEqual(report['sensitivity']['all']['groups'],1)
+        self.assertEqual(report['outside_reserve'],0)
+        self.assertTrue(decisions[0]['original_flag'])
+        rows[2]['joint']='other'
+        with self.assertRaises(ValueError):
+            eligibility.review(rows,totals)
