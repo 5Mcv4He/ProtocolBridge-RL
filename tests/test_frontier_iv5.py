@@ -61,3 +61,18 @@ class Eligibility(TestCase):
         rows[2]['joint']='other'
         with self.assertRaises(ValueError):
             eligibility.review(rows,totals)
+
+
+class Prompts(TestCase):
+    def test_public_evidence(self):
+        rows = list(consumer.read('brief',set()))
+        data = effects.indicators(rows)
+        self.assertEqual(data['blocks'],20)
+        self.assertEqual(sum(data['delivered'].values()),2105)
+        self.assertAlmostEqual(data['contrasts']['counter']['equal_weight']['untested']['estimate'],.1)
+        self.assertAlmostEqual(data['contrasts']['tested']['equal_weight']['untested']['estimate'],0)
+        d = next(d for _,d in rows if d['slot']['policy']=='checked')
+        event = d['trace'][0]['observation']
+        event['current_public_tested'] = not event['current_public_tested']
+        with self.assertRaises(ValueError):
+            effects.prompt_receipts(d)

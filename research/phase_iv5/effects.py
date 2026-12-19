@@ -90,13 +90,43 @@ if __name__=='__main__':
         print(json.dumps({name:contrast(name)}))
 
 
+def prompt_receipts(d):
+    """Validate state against visible revision history, not the terminal outcome."""
+    from .matched import fingerprint
+    s = d['slot']
+    tested = set()
+    version = s['initial']
+    checks = 0
+    delivered = 0
+    counters = s['policy'] in ('remaining','both')
+    flag = s['policy'] in ('checked','both')
+    for index,e in enumerate(d['trace'],1):
+        z,a = e['observation'],e['action']
+        require(index==e['action_index'],'Action order changed')
+        if e['executed'] and a['tool']=='edit':
+            version = fingerprint(a['content'])
+        if e['executed'] and a['tool']=='test':
+            require(z['source_sha256']==version,'Unbound check')
+            checks += 1
+            tested.add(version)
+        require(('actions_left' in z)==('tests_left' in z)==counters
+                and ('current_public_tested' in z)==flag,'Condition crossover')
+        if counters:
+            require(z['actions_left']==s['limits']['actions']-index
+                    and z['tests_left']==s['limits']['tests']-checks,'Counter drift')
+        if flag:
+            require(z['current_public_tested'] is (version in tested),'Wrong revision')
+        delivered += e['observation_delivered']
+    return delivered
+
+
 def indicators(items):
     """Two intervention bits. Every selected initial state contributes one block."""
     from .brief import POLICIES
     rows = []
     for r,d in items:
         slot = d['slot']
-        rows.append(dict(r,policy=slot['policy'],task=slot['condition'],
+        rows.append(dict(r,policy=slot['policy'],task=slot['condition'],delivered=prompt_receipts(d),
                          key=(slot['spec'],slot['initial'],slot['verifier'],slot['feedback'],
                               v.api.digest(slot['limits']))))
     groups = report.strata(rows,['task'])
@@ -106,6 +136,8 @@ def indicators(items):
     require(Counter(g[0]['family'] for g in groups.values()).most_common()[0][1]==4
             and len(set(r['family'] for r in rows))==5,'Task mix changed')
     return dict(blocks=len(groups),
+                delivered={k[0]:sum(x['delivered'] for x in g)
+                           for k,g in report.strata(rows,['policy']).items()},
                 arms={k[0]:study.describe(g) for k,g in report.strata(rows,['policy']).items()},
                 contrasts={name:study.difference(rows,'policy',dict(zip(POLICIES,weights,strict=True)))
                            for name,weights in [('counter',(-.5,.5,-.5,.5)),
