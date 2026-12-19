@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived',guide='adaptive',distance='adaptive')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived',guide='adaptive',distance='adaptive',terms='adaptive')
 
 
 def material(name, r, d):
@@ -33,7 +33,7 @@ def material(name, r, d):
         ability = 'sparse lane mapping, downstream wait, error and readback'
     else:
         role,ability,_ = suite.CAPABILITIES[FAMILY[family]]
-    if name in ('timing','guide'):
+    if name in ('timing','guide','terms'):
         activity = ('timing_constraints' if origin=='blank' else
                     'completion' if origin in ('inputs','outputs') else 'constraint_debug')
     elif name in ('trim','distance'):
@@ -61,7 +61,7 @@ def material(name, r, d):
         config = v.api.digest([config,slot['policy'],slot['adapter']])
     if name=='prior':
         config = v.api.digest([slot['condition'],slot['feedback'],slot['limits'],'direct'])
-    group = 'io_patch_av4_i_00' if name in ('timing','guide') else family
+    group = 'io_patch_av4_i_00' if name in ('timing','guide','terms') else family
     task = dict(task=r['task'],keep_together=group,file=file)
     record = dict(r,candidate=r.get('candidate',False),cohort=name,trace=d['trace'],submission=d.get('submission'))
     reserve = name=='reserve'
@@ -77,6 +77,8 @@ def material(name, r, d):
                spec=slot['spec'],file=file,tests=d['audit']['tests'],actions=len(d['trace']),
                feedback=slot.get('policy',slot['feedback']),complexity=None,
                candidate=record['candidate'],usage=usage,exclude=['reserved'] if reserve else [])
+    if name=='terms':
+        row.update(display=slot['display'])
     if name=='distance':
         row.update(distance=slot['distance'],matched_pair=slot['pair'])
     if name=='missing':

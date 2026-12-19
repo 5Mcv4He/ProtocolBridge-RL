@@ -14,7 +14,7 @@ def slots(track):
         return list(matched.panel('matched-r1',[1,2,4,6],3,461))
     if track=='width':
         return list(width.allocate('controller',width.STARTS,1,491))
-    if track in ('trailer','timing','trim','sweep','guide','distance'):
+    if track in ('trailer','timing','trim','sweep','guide','distance','terms'):
         return consumer.schedule(track)
     if track=='faults':
         return list(faults.panel())
@@ -34,10 +34,10 @@ def guided(slot,root,prefix=None):
 def bind(track,trial,destination,prefix=None):
     slot = next((s for s in slots(track) if s['trial']==trial),None)
     require(slot is not None,'Unknown trial')
-    from . import trailer,timing,trim,sweep,distance
+    from . import trailer,timing,trim,sweep,distance,terms
     if track=='guide':
         return slot,guided(slot,destination,prefix)
-    module = dict(distance=distance,timing=timing,trailer=trailer,standard=matched,width=width,trim=trim,
+    module = dict(terms=terms,distance=distance,timing=timing,trailer=trailer,standard=matched,width=width,trim=trim,
                   sweep=sweep,diagnosis=diagnosis,faults=faults)[track]
     return slot,module.materialize(slot,destination,prefix)
 
@@ -60,7 +60,7 @@ def run(track,trial,root,send,prefix=None):
     job = root/'attempt'
     job.mkdir()
     from . import trim,sweep,guidance
-    adapter = dict(distance=trim,trim=trim,sweep=sweep,guide=guidance).get(track)
+    adapter = dict(terms=guidance,distance=trim,trim=trim,sweep=sweep,guide=guidance).get(track)
     driver = adapter.adapters()[0] if adapter else observe
     driver.run(job,meta,files,grader.grade,slot,send)
     terminal = v.read(job/'terminal.json')
@@ -81,7 +81,7 @@ def baseline():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('command',choices=['list','start','evaluate','baseline'])
-    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing','trim','sweep','guide','distance'],default='standard')
+    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing','trim','sweep','guide','distance','terms'],default='standard')
     cli.add_argument('--trial')
     for name in ('out','src','prefix'):
         cli.add_argument('--'+name,type=Path)

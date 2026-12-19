@@ -100,6 +100,8 @@ def release(names):
             schedule[name] = edges.analyze(items)
         if name=='brief':
             schedule[name] = effects.indicators(items)
+        if name=='terms':
+            schedule[name] = bounds.guidance_results(items,substitute=True)
         if name=='guide':
             schedule[name] = bounds.guidance_results(items)
             checks = v.read(consumer.ROOT/'guide-submissions.json')

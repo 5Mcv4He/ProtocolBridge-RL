@@ -23,6 +23,9 @@ def schedule(name):
     if name in ('workspace','reserve'):
         from . import status
         return list(status.panel(name))
+    if name=='terms':
+        from . import terms
+        return list(terms.panel())
     if name=='guide':
         from . import guidance
         return list(guidance.panel())

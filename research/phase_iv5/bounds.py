@@ -56,8 +56,12 @@ def report(items=None):
     return dict(by_group=dict(summary),overlapping_errors=dict(causes))
 
 
-def guidance_results(items):
-    from . import guidance,study
+def guidance_results(items,*,substitute=False):
+    from . import guidance,study,terms
+    arms = terms.FORMS if substitute else guidance.POLICIES
+    contrasts = ([('substitution',(-1,0,1)),('names',(-1,1,0))] if substitute else
+                 [('labels',(-.5,.5,-.5,.5)),('rules',(-.5,-.5,.5,.5)),
+                  ('interaction',(1,-1,-1,1))])
     from .report import strata
     from .matched import fingerprint
     targets = {p.name:p for p in timing.design.targets()}
@@ -69,8 +73,11 @@ def guidance_results(items):
         policy = s['policy']
         text = d['initial']['constraints.json']
         with_rules = policy in ('rules','both')
-        require(d['initial']['spec.md']==p.spec()+(guidance.GUIDE if with_rules else '')
-                and text==p.start(s['origin']),'Unmatched inputs')
+        spec = p.spec()+(guidance.GUIDE if with_rules else '')
+        if substitute:
+            require(policy=='both' and not p.name.endswith('_ideal'),'Unexpected help')
+            spec = terms.specification(p,s['display'])
+        require(d['initial']['spec.md']==spec and text==p.start(s['origin']),'Unmatched inputs')
         observed = False
         for e in d['trace']:
             if not e['executed']:
@@ -84,6 +91,8 @@ def guidance_results(items):
                 require(z.get('nontight_or_unsafe_bounds')==expected and
                         z['source_sha256']==fingerprint(text),'Changed label exposure')
                 observed |= bool(expected and e['observation_delivered'])
+        if substitute:
+            policy = s['display']
         key = s['origin']+'/'+policy
         c = outcomes[key]
         c['received_labels'] += observed
@@ -99,7 +108,7 @@ def guidance_results(items):
         rows.append(dict(r,policy=policy,block=s['block'],judge=s['verifier'],
                          family=p.name.split('_')[1],task=s['block']))
     cells = strata(rows,['block'])
-    require(len(cells)==12 and all(Counter(z['policy'] for z in g)==Counter(guidance.POLICIES*5)
+    require(len(cells)==(8 if substitute else 12) and all(Counter(z['policy'] for z in g)==Counter(arms*5)
             and len({(z['judge'],str(sorted(z['limits'].items()))) for z in g})==1
             for g in cells.values()),'Changed cells')
     for (origin,policy),group in strata(rows,['activity','policy']).items():
@@ -107,9 +116,8 @@ def guidance_results(items):
                                            if k in ('records','success','failed','submitted','null',
                                                     'untested','tokens','repair')})
     return dict(cells=dict(outcomes),contrasts={
-        k:study.difference(rows,'policy',dict(zip(guidance.POLICIES,weights,strict=True)))
-        for k,weights in [('labels',(-.5,.5,-.5,.5)),('rules',(-.5,-.5,.5,.5)),
-                          ('interaction',(1,-1,-1,1))]})
+        k:study.difference(rows,'policy',dict(zip(arms,weights,strict=True)))
+        for k,weights in contrasts})
 
 
 def guided_sample(items):

@@ -88,3 +88,32 @@ class TimingDelivery(unittest.TestCase):
             delivery = files[m['deliverable']]
             receipt = g.grade(delivery,root/'result','public')
             self.assertEqual(receipt,callback(g,root/'result','public',receipt['source_sha256']))
+
+
+class Representation(unittest.TestCase):
+    def test_endpoint_equivalence(self):
+        from research.phase_iv5 import terms,guidance
+        self.assertEqual(len(list(terms.panel())),120)
+        for p in timing.design.targets():
+            fields = {}
+            for port,group in zip('abyz',zip(*p.modes,strict=True),strict=True):
+                cases = [terms.expressions(port,w) for w in group]
+                fields[port] = [min(sum(left) for left,_ in cases),max(sum(right) for _,right in cases)]
+            for role in ('public','terminal','heldout'):
+                self.assertEqual(timing.check.margins(p,fields,role),dict.fromkeys('abyz',[0,0]))
+            self.assertEqual(terms.specification(p,'table'),p.spec()+guidance.GUIDE)
+            self.assertEqual(terms.specification(p,'names').count('wire_max='),len(p.modes)*4)
+            with self.assertRaises(ValueError):
+                terms.specification(p,'answer')
+
+    def test_timing_samples(self):
+        from research.phase_iv5 import bounds,consumer
+        from research.phase_iv5.matched import v
+        data = list(consumer.read('guide',set()))
+        checks = v.read(consumer.ROOT/'guide-submissions.json')
+        self.assertEqual(bounds.confirm_measured(data,checks,guided=True),8)
+        report = bounds.guidance_results(data)
+        self.assertEqual(sum(x['success'] for x in report['cells'].values()),9)
+        self.assertTrue(all(r['task'].endswith('ideal') for r,d in data if r['reward']==1))
+        with self.assertRaises(ValueError):
+            bounds.confirm_measured(data,checks[:-1],guided=True)
