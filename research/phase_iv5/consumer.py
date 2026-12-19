@@ -23,6 +23,9 @@ def schedule(name):
     if name in ('workspace','reserve'):
         from . import status
         return list(status.panel(name))
+    if name=='timing':
+        from . import timing
+        return list(timing.panel())
     if name=='missing':
         from . import missing
         return list(missing.panel())

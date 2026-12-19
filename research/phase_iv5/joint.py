@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration')
 
 
 def material(name, r, d):
@@ -21,12 +21,18 @@ def material(name, r, d):
             slot['spec']==fingerprint(d['initial']['spec.md']),'Changed start')
     family = inventory.TEAM.get(slot['kind'],slot['kind'])
     origin = slot['origin']
-    if family=='byte_walk':
+    if family=='io_envelope':
+        role = 'synchronous I/O'
+        ability = 'signed hold, setup and mode correlation'
+    elif family=='byte_walk':
         role = 'command to byte-peripheral master'
         ability = 'sparse lane mapping, downstream wait, error and readback'
     else:
         role,ability,_ = suite.CAPABILITIES[FAMILY[family]]
-    if name=='trailer':
+    if name=='timing':
+        activity = ('timing_constraints' if origin=='blank' else
+                    'completion' if origin in ('inputs','outputs') else 'constraint_debug')
+    elif name=='trailer':
         activity = 'failure_repair'
     elif name in ('repeat','missing'):
         activity = ('implementation' if origin=='design' else 'failure_repair' if origin=='model_failure' else
@@ -45,7 +51,8 @@ def material(name, r, d):
     config = delivery.configuration(slot,file)
     if slot.get('policy')=='counts':
         config = v.api.digest([config,slot['policy'],slot['adapter']])
-    task = dict(task=r['task'],keep_together=family,file=file)
+    group = 'io_patch_av4_i_00' if name=='timing' else family
+    task = dict(task=r['task'],keep_together=group,file=file)
     record = dict(r,candidate=r.get('candidate',False),cohort=name,trace=d['trace'],submission=d.get('submission'))
     reserve = name=='reserve'
     if reserve:
