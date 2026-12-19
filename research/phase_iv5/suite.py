@@ -14,6 +14,8 @@ def slots(track):
         return list(matched.panel('matched-r1',[1,2,4,6],3,461))
     if track=='width':
         return list(width.allocate('controller',width.STARTS,1,491))
+    if track=='trailer':
+        return consumer.schedule(track)
     if track=='faults':
         return list(faults.panel())
     if track=='diagnosis':
@@ -24,7 +26,8 @@ def slots(track):
 def bind(track,trial,destination,prefix=None):
     slot = next((s for s in slots(track) if s['trial']==trial),None)
     require(slot is not None,'Unknown trial')
-    module = dict(standard=matched,width=width,diagnosis=diagnosis,faults=faults)[track]
+    from . import trailer
+    module = dict(trailer=trailer,standard=matched,width=width,diagnosis=diagnosis,faults=faults)[track]
     return slot,module.materialize(slot,destination,prefix)
 
 
@@ -64,7 +67,7 @@ def baseline():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('command',choices=['list','start','evaluate','baseline'])
-    cli.add_argument('--track',choices=['standard','width','diagnosis','faults'],default='standard')
+    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer'],default='standard')
     cli.add_argument('--trial')
     for name in ('out','src','prefix'):
         cli.add_argument('--'+name,type=Path)

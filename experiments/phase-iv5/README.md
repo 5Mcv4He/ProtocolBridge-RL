@@ -43,3 +43,12 @@ python3 -m research.phase_iv5.preservation patterns cones
 ~~~
 
 六组共 554 次启动，553 条完整交互，438 份提交，148 次成功、281 次失败、125 次未判定。4,112 个模型请求报告 12,845,348 Token。28 条完整修复链与成功记录重叠。不同实验检验不同问题，合计只用于核账。
+
+## 合并补测和历史来源
+
+~~~sh
+python3 -m research.phase_iv5.joint combined study released combined-audit --cohorts pilot matched-r1 controller patterns capacity cones repeat
+python3 -m research.phase_iv5.effects repeat
+~~~
+
+`joint.json` 分列阶段新增、合并总计和原配置的新覆盖。`summary.json` 中的 current、starts 和 null_stops 专门保留原库存的基线。用 `revisit.jsonl` 比较相同配置的历史与新成绩。新批次单列，不假定服务别名跨时间对应同一权重。保守来源合并仍覆盖规格、初稿、编辑、提交和已知父子关系。共享空文件也会带来连接，不能把每个工程族视为一个可独立切分的统计样本。

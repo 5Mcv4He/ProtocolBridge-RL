@@ -1,0 +1,89 @@
+"""Block-level effects, all starts as denominator. Interruption never counts as delivery."""
+from collections import Counter
+from math import comb
+from statistics import mean
+from . import report,study,consumer
+from .matched import require,v
+
+
+def contrast(name,items=None):
+    if items is None:
+        items = consumer.read(name,set())
+    metrics = ('success','submitted','untested','repair','tokens')
+    data = []
+    for r,d in items:
+        s = d['slot']
+        arm = dict(workspace=s['limits']['status'],reserve=s['limits']['status'],
+                   repeat=s['limits']['tests']==4,missing=s.get('test_policy')=='half',
+                   progress=s.get('policy')=='counts')[name]
+        # The historical null follow-up includes different original budgets on the same start.
+        block = s.get('reference',s['condition'])
+        data.append(dict(r,arm=int(arm),block=block,version=s['initial'],
+                         verifier=s['verifier'],spec=s['spec'],feedback=s['feedback']))
+    blocks = report.strata(data,['family','task','block'])
+    effects = {}
+    paired = Counter()
+    for (family,task,b),g in blocks.items():
+        for field in ('version','verifier','spec','feedback'):
+            require(len({z[field] for z in g})==1,'Mismatched '+field)
+        arms = report.strata(g,['arm'])
+        require(set(arms)=={(0,),(1,)} and len(arms[0,])==len(arms[1,]),'Incomplete pair')
+        x,y = [study.describe(arms[j,]) for j in range(2)]
+        paired['same' if x['success']==y['success'] else
+               'improved' if x['success']<y['success'] else 'worse'] += 1
+        effects[b] = dict(family=family,task=task,
+                          **{m:(y[m]-x[m])/x['records'] for m in metrics})
+    require(len(effects)==len(blocks),'Repeated condition key')
+    estimates = {}
+    for m in metrics:
+        groups = report.strata(effects.values(),['family'])
+        families = {k[0]:mean(mean(z[m] for z in h) for h in report.strata(g,['task']).values())
+                    for k,g in groups.items()}
+        loo = [mean(y for j,y in families.items() if j!=k) for k in families] if len(groups)>1 else []
+        estimates[m] = dict(by_family=families,equal_weight=mean(families.values()),
+                            leave_one_out=[min(loo),max(loo)] if loo else None)
+    return dict(blocks=len(blocks),direction=paired,
+                arms={k[0]:study.describe(g) for k,g in report.strata(data,['arm']).items()},
+                effects=estimates)
+
+
+def repeatability(rows):
+    values = {}
+    for (name,),g in report.strata(rows,['cohort']).items():
+        if name in ('pilot','controller','missing'):
+            continue
+        groups = report.strata(g,['config','model'])
+        table = Counter()
+        result = {}
+        for z in groups.values():
+            c = report.counts(z)
+            k = 'mixed' if c['success'] and c['failed'] else (
+                'only_null' if c['null']==len(z) else 'all_success' if c['success']==len(z)
+                else 'all_failure' if c['failed']==len(z) else 'partial')
+            table[k] += 1
+        for k in (1,2,3,4,5,10):
+            eligible = [z for z in groups.values() if len(z)>=k]
+            if eligible:
+                scores = [1-comb(len(z)-sum(x['reward']==1 for x in z),k)/comb(len(z),k)
+                          for z in eligible]
+                result[k] = dict(configurations=len(scores),mean=mean(scores))
+        values[name] = dict(states=table,pass_at=result)
+    return values
+
+
+def revisit(rows):
+    prior = {r['trial']:r for r in rows if r['phase'] in ('IV','IV-extra')}
+    fresh = [r for r in rows if r['phase']=='IV.5' and r['cohort']=='repeat']
+    output = []
+    for (key,),g in report.strata(fresh,['config']).items():
+        old = [r for r in prior.values() if r.get('config')==key and r['status']=='current']
+        require(old and len(g)==4,'Missing paired history')
+        output.append(dict(config=key,family=g[0]['family'],task=g[0]['task'],prior=report.counts(old),
+                           fresh=report.counts(g),tests=g[0]['limits']['tests']))
+    return output
+
+
+if __name__=='__main__':
+    import sys,json
+    for name in sys.argv[1:]:
+        print(json.dumps({name:contrast(name)}))

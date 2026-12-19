@@ -23,9 +23,15 @@ def schedule(name):
     if name in ('workspace','reserve'):
         from . import status
         return list(status.panel(name))
+    if name=='missing':
+        from . import missing
+        return list(missing.panel())
     if name=='repeat':
         from . import refresh
         return list(refresh.panel())
+    if name=='trailer':
+        from . import trailer
+        return list(trailer.panel())
     if name=='progress':
         from . import progress
         return list(progress.panel())

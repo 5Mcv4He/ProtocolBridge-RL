@@ -115,7 +115,7 @@ def normalize(t, r, phase, visible, slot, stop):
                 edits=sum(e['executed'] and e['action']['tool']=='edit' for e in r['trace']))
 
 
-def collect(base, study, released, manifest=None):
+def collect(base, study, released, manifest=None, extra=()):
     rows = list(history(manifest))
     samples = []
     for t,r in lineage.consumer.load(base,lineage.PRIOR):
@@ -144,8 +144,11 @@ def collect(base, study, released, manifest=None):
             if len(known)==1:
                 row['domain'],row['role'],row['capability'] = next(iter(known))
                 row['mapping'] = 'family_inferred'
-    totals, groups = lineage.reconcile(samples)
     require(len(rows)==5008 and sum(r['reviewed'] for r in rows)==4930,'Changed history')
+    for observation, evidence in extra:
+        rows.append(observation)
+        samples.append(evidence)
+    totals, groups = lineage.reconcile(samples)
     require(len({r['trial'] for r in rows}) == len(rows), 'Repeated identifier')
     for r in rows:
         r['joint'] = groups.get(r['trial'],{}).get('joint')
