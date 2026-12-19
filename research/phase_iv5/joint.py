@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived',guide='adaptive')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived',guide='adaptive',distance='adaptive')
 
 
 def material(name, r, d):
@@ -36,7 +36,7 @@ def material(name, r, d):
     if name in ('timing','guide'):
         activity = ('timing_constraints' if origin=='blank' else
                     'completion' if origin in ('inputs','outputs') else 'constraint_debug')
-    elif name=='trim':
+    elif name in ('trim','distance'):
         activity = dict(blank='pattern_generation',rewrite='pattern_repair',
                         trim='subsequence_compaction')[origin]
         ability = 'detect all pin faults at minimum test length'
@@ -77,6 +77,8 @@ def material(name, r, d):
                spec=slot['spec'],file=file,tests=d['audit']['tests'],actions=len(d['trace']),
                feedback=slot.get('policy',slot['feedback']),complexity=None,
                candidate=record['candidate'],usage=usage,exclude=['reserved'] if reserve else [])
+    if name=='distance':
+        row.update(distance=slot['distance'],matched_pair=slot['pair'])
     if name=='missing':
         row.update(reference=slot['reference'],test_policy=slot['test_policy'])
     parents = {slot['parent']} if name=='trailer' else {slot['parent_trial']} if slot.get('parent_trial') else set()

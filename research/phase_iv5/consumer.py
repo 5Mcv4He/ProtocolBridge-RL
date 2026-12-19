@@ -29,6 +29,9 @@ def schedule(name):
     if name=='sweep':
         from . import sweep
         return list(sweep.panel())
+    if name=='distance':
+        from . import distance
+        return list(distance.panel())
     if name=='trim':
         from . import trim
         return list(trim.panel())
@@ -65,7 +68,7 @@ def schedule(name):
 
 
 def measure(doc, seen):
-    if doc['schema']=='truncated-before-test-2':
+    if doc['schema'] in ('truncated-before-test-2','interrupted-pin-map-1'):
         _,r = truncated.replay(doc,seen)
     else:
         r = reader.check(doc,seen)

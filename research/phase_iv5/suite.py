@@ -14,7 +14,7 @@ def slots(track):
         return list(matched.panel('matched-r1',[1,2,4,6],3,461))
     if track=='width':
         return list(width.allocate('controller',width.STARTS,1,491))
-    if track in ('trailer','timing','trim','sweep'):
+    if track in ('trailer','timing','trim','sweep','guide','distance'):
         return consumer.schedule(track)
     if track=='faults':
         return list(faults.panel())
@@ -23,11 +23,21 @@ def slots(track):
     raise ValueError('Unknown track')
 
 
+def guided(slot,root,prefix=None):
+    """The frozen guide builder returns a bound method. The common auditor passes the judge."""
+    from . import guidance
+    meta,files,judge,bound = guidance.materialize(slot,root,prefix)
+    require(bound.__self__ is judge and bound.__func__ is type(judge).replay,'Wrong replay binding')
+    return meta,files,judge,type(judge).replay
+
+
 def bind(track,trial,destination,prefix=None):
     slot = next((s for s in slots(track) if s['trial']==trial),None)
     require(slot is not None,'Unknown trial')
-    from . import trailer,timing,trim,sweep
-    module = dict(timing=timing,trailer=trailer,standard=matched,width=width,trim=trim,
+    from . import trailer,timing,trim,sweep,distance
+    if track=='guide':
+        return slot,guided(slot,destination,prefix)
+    module = dict(distance=distance,timing=timing,trailer=trailer,standard=matched,width=width,trim=trim,
                   sweep=sweep,diagnosis=diagnosis,faults=faults)[track]
     return slot,module.materialize(slot,destination,prefix)
 
@@ -49,8 +59,9 @@ def run(track,trial,root,send,prefix=None):
     slot,(meta,files,grader,replay) = bind(track,trial,root/'public',prefix)
     job = root/'attempt'
     job.mkdir()
-    from . import trim,sweep
-    driver = dict(trim=trim,sweep=sweep)[track].adapters()[0] if track in ('trim','sweep') else observe
+    from . import trim,sweep,guidance
+    adapter = dict(distance=trim,trim=trim,sweep=sweep,guide=guidance).get(track)
+    driver = adapter.adapters()[0] if adapter else observe
     driver.run(job,meta,files,grader.grade,slot,send)
     terminal = v.read(job/'terminal.json')
     if v.read(job/'stop.json')['submitted']:
@@ -70,7 +81,7 @@ def baseline():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('command',choices=['list','start','evaluate','baseline'])
-    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing','trim','sweep'],default='standard')
+    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing','trim','sweep','guide','distance'],default='standard')
     cli.add_argument('--trial')
     for name in ('out','src','prefix'):
         cli.add_argument('--'+name,type=Path)

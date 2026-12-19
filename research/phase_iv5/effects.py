@@ -43,6 +43,12 @@ def contrast(name,items=None):
         loo = [mean(y for j,y in families.items() if j!=k) for k in families] if len(groups)>1 else []
         estimates[m] = dict(by_family=families,equal_weight=mean(families.values()),
                             leave_one_out=[min(loo),max(loo)] if loo else None)
+        if len(groups)==1:
+            tasks = [mean(z[m] for z in g)
+                     for g in report.strata(effects.values(),['task']).values()]
+            if len(tasks)>1:
+                leave = [(sum(tasks)-z)/(len(tasks)-1) for z in tasks]
+                estimates[m]['leave_one_task_out'] = [min(leave),max(leave)]
     return dict(blocks=len(blocks),direction=paired,
                 arms={k[0]:study.describe(g) for k,g in report.strata(data,['arm']).items()},
                 effects=estimates)

@@ -112,15 +112,31 @@ def guidance_results(items):
                           ('interaction',(1,-1,-1,1))]})
 
 
-def confirm_measured(items,checks):
+def guided_sample(items):
+    """First judged file per design and outcome, in frozen order. No success-rate inference."""
+    cases = {}
+    for row,doc in items:
+        if row['reward'] is not None:
+            cases.setdefault((row['task'],row['reward']),(row,doc))
+    require({k for k,_ in cases}=={p.name for p in timing.design.targets()},
+            'Incomplete guide measurement panel')
+    return cases
+
+
+def confirm_measured(items,checks,*,guided=False):
     """First valid blank and hold submission per profile in frozen order, including failures."""
     first = {}
     for r,d in items:
         if r['activity'] in ('blank','hold') and r['reward'] is not None:
             first.setdefault((r['task'],r['activity']),(r,d))
-    require(len(first)==len(checks)==12,'Missing industrial submissions')
+    if guided:
+        first = guided_sample(items)
+    require(len(first)==len(checks) and (guided or len(first)==12),'Missing industrial submissions')
     for x in checks:
-        r,d = first.pop((x['task'],x['origin']))
+        key = (x['task'],x['reward'] if guided else x['origin'])
+        require(key in first,'Repeated or missing industrial sample')
+        r,d = first.pop(key)
+        require(r['activity']==x['origin'],'Wrong starting point')
         raw = d['submission'].encode()
         from .matched import fingerprint
         require(x['trial']==r['trial'] and x['role']=='terminal'

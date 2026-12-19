@@ -78,3 +78,13 @@ class TimingDelivery(unittest.TestCase):
                 guidance.materialize(s,Path(root))
             with self.assertRaises(ValueError):
                 guidance.materialize(dict(s,policy='unsupported'),Path(root))
+
+    def test_guide_audit_callback(self):
+        from research.phase_iv5 import suite
+        slot = suite.slots('guide')[0]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _,(m,files,g,callback) = suite.bind('guide',slot['trial'],root)
+            delivery = files[m['deliverable']]
+            receipt = g.grade(delivery,root/'result','public')
+            self.assertEqual(receipt,callback(g,root/'result','public',receipt['source_sha256']))

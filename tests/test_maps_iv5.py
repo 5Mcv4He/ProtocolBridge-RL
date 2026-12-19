@@ -63,3 +63,56 @@ class Maps(TestCase):
         self.assertEqual([stats['arms'][i]['success'] for i in (0,1)],[14,7])
         for _,d in rows:
             preservation.audit(d)
+
+    def test_incomplete_response_after_real_test(self):
+        from research.phase_iv5 import truncated
+        with (consumer.ROOT/'trim.jsonl').open() as f:
+            d = next(json.loads(line) for line in f if 'interrupted-pin-map-1' in line)
+        result = consumer.measure(d,set())
+        self.assertEqual((result['attempted'],result['first'],result['reviewed']),(1,'FAIL',False))
+        self.assertIsNone(result['reward'])
+        self.assertFalse(result['submitted'])
+        self.assertEqual(maps.inspect(d)['received_maps'],1)
+        d['public']['public-04']['reward'] = 1
+        with self.assertRaises(ValueError):
+            truncated.replay(d,set())
+
+
+class Distance(TestCase):
+    def test_pairs(self):
+        from research.phase_iv5 import distance,compaction,outcomes
+        bank = distance.screens()
+        self.assertEqual(sum(map(len,bank.values())),10)
+        self.assertEqual(len(distance.catalog()),20)
+        for circuit,pairs in bank.items():
+            for easy,hard,answer in pairs.values():
+                self.assertEqual(sum(a!=b for a,b in zip(easy,hard,strict=True)),1)
+                self.assertTrue(set(answer)<=set(json.loads(easy)))
+                self.assertFalse(set(answer)<=set(json.loads(hard)))
+        rows = {r['trial']:(r,dict(submission=s)) for r,s in compaction.deletions()}
+        samples = v.read(consumer.ROOT/'deletion-tmax.json')
+        self.assertEqual(outcomes.check_tester(dict(rows),samples)['success'],10)
+        samples[1]['detected'] += 1
+        with self.assertRaises(ValueError):
+            outcomes.check_tester(dict(rows),samples)
+
+
+class SweepResult(TestCase):
+    def test_deliveries_and_observations(self):
+        studies = ['missing','brief','sweep']
+        supplement = v.read(consumer.ROOT/'bit-audit-followup.json')
+        earlier = v.read(consumer.ROOT/'bit-audit.json')
+        self.assertEqual(len({x['trial'] for x in earlier+supplement}),177)
+        keyed = {x['trial']:x for x in supplement}
+        for name in studies:
+            items = list(consumer.read(name,set()))
+            for r,d in items:
+                if r['trial'] in keyed:
+                    check = keyed.pop(r['trial'])
+                    self.assertEqual((r['reward'],r['source'],v.sha(Path(bit_walk.__file__))),
+                                     (1,check['sha'],check['judge']))
+                    self.assertEqual(check['result'],dict(status='pass',observations=34))
+        self.assertFalse(keyed)
+        x = maps.observations(items)
+        self.assertEqual(x['exposures']['received'],22)
+        self.assertEqual(sum(r['public_gap'] for r,d in items),0)
