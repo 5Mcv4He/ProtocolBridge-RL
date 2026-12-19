@@ -11,7 +11,7 @@ FAMILY = dict(stereo_mailbox='stereo',scan_shadow='scan',display_boundary='pixel
               page_acyclic='page',pin_atpg='pin',burst_audit='burst')
 ROLES = dict(pilot='pilot',controller='calibration',patterns='calibration',
              cones='decomposition',capacity='adaptive',**{'matched-r1':'benchmark'},
-             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication')
+             repeat='calibration',workspace='research',reserve='reserved',progress='research',trailer='derived',missing='calibration',timing='timing_calibration',brief='adaptive',prior='historical_replication',trim='adaptive',sweep='derived')
 
 
 def material(name, r, d):
@@ -36,7 +36,11 @@ def material(name, r, d):
     if name=='timing':
         activity = ('timing_constraints' if origin=='blank' else
                     'completion' if origin in ('inputs','outputs') else 'constraint_debug')
-    elif name=='trailer':
+    elif name=='trim':
+        activity = dict(blank='pattern_generation',rewrite='pattern_repair',
+                        trim='subsequence_compaction')[origin]
+        ability = 'detect all pin faults at minimum test length'
+    elif name in ('trailer','sweep'):
         activity = 'failure_repair'
     elif name in ('repeat','missing'):
         activity = ('implementation' if origin=='design' else 'failure_repair' if origin=='model_failure' else
@@ -53,7 +57,7 @@ def material(name, r, d):
         activity = dict(design='implementation',scaffold='completion',
                         compound='multi_repair').get(origin,'single_repair')
     config = delivery.configuration(slot,file)
-    if slot.get('policy') in ('counts','remaining','checked','both'):
+    if slot.get('policy') in ('counts','remaining','checked','both','fault_map','event'):
         config = v.api.digest([config,slot['policy'],slot['adapter']])
     if name=='prior':
         config = v.api.digest([slot['condition'],slot['feedback'],slot['limits'],'direct'])
@@ -76,6 +80,8 @@ def material(name, r, d):
     if name=='missing':
         row.update(reference=slot['reference'],test_policy=slot['test_policy'])
     parents = {slot['parent']} if name=='trailer' else {slot['parent_trial']} if slot.get('parent_trial') else set()
+    if name in ('trim','sweep'):
+        row.update(parent_trial=slot['parent_trial'])
     if name=='prior':
         row.update(reference_trial=slot['reference_trial'],study=slot['study'])
         parents.add(slot['reference_trial'])
@@ -147,14 +153,19 @@ def main():
                                      extra=additions(args.cohorts))
     by_trial = {r['trial']:r for r in rows}
     for r in rows:
+        if r['phase']=='IV.5' and r['cohort']=='trim' and r['origin']!='blank':
+            parent = by_trial[r['parent_trial']]
+            require(parent['reward']==1 and parent['task']==r['task'] and
+                    parent['source']==r['initial'] and parent['joint']==r['joint'],
+                    'Unverified overlong test')
         if r['phase']=='IV.5' and r['cohort']=='prior':
             base = by_trial[r['reference_trial']]
             require(base['status']=='open-study' and base['phase']=='III' and
                     all(r[k]==base[k] for k in ('condition','config','task','initial','verifier',
                                                  'spec','file','feedback','limits','joint')),
                     'Changed historical comparison')
-        if r['phase']=='IV.5' and r['cohort']=='trailer':
-            parent = by_trial[r['trial'].split('-',2)[2]]
+        if r['phase']=='IV.5' and r['cohort'] in ('trailer','sweep'):
+            parent = by_trial[r['parent_trial'] if r['cohort']=='sweep' else r['trial'].split('-',2)[2]]
             require(parent['reward']==0 and parent['task']==r['task'] and
                     parent['source']==r['initial'] and parent['joint']==r['joint'],
                     'Unverified repair origin')

@@ -14,7 +14,7 @@ def slots(track):
         return list(matched.panel('matched-r1',[1,2,4,6],3,461))
     if track=='width':
         return list(width.allocate('controller',width.STARTS,1,491))
-    if track in ('trailer','timing'):
+    if track in ('trailer','timing','trim','sweep'):
         return consumer.schedule(track)
     if track=='faults':
         return list(faults.panel())
@@ -26,8 +26,9 @@ def slots(track):
 def bind(track,trial,destination,prefix=None):
     slot = next((s for s in slots(track) if s['trial']==trial),None)
     require(slot is not None,'Unknown trial')
-    from . import trailer,timing
-    module = dict(timing=timing,trailer=trailer,standard=matched,width=width,diagnosis=diagnosis,faults=faults)[track]
+    from . import trailer,timing,trim,sweep
+    module = dict(timing=timing,trailer=trailer,standard=matched,width=width,trim=trim,
+                  sweep=sweep,diagnosis=diagnosis,faults=faults)[track]
     return slot,module.materialize(slot,destination,prefix)
 
 
@@ -48,7 +49,9 @@ def run(track,trial,root,send,prefix=None):
     slot,(meta,files,grader,replay) = bind(track,trial,root/'public',prefix)
     job = root/'attempt'
     job.mkdir()
-    observe.run(job,meta,files,grader.grade,slot,send)
+    from . import trim,sweep
+    driver = dict(trim=trim,sweep=sweep)[track].adapters()[0] if track in ('trim','sweep') else observe
+    driver.run(job,meta,files,grader.grade,slot,send)
     terminal = v.read(job/'terminal.json')
     if v.read(job/'stop.json')['submitted']:
         source = v.sha(job/'session/submission'/meta['deliverable'])
@@ -67,7 +70,7 @@ def baseline():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('command',choices=['list','start','evaluate','baseline'])
-    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing'],default='standard')
+    cli.add_argument('--track',choices=['standard','width','diagnosis','faults','trailer','timing','trim','sweep'],default='standard')
     cli.add_argument('--trial')
     for name in ('out','src','prefix'):
         cli.add_argument('--'+name,type=Path)

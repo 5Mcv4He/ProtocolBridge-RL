@@ -23,6 +23,12 @@ def schedule(name):
     if name in ('workspace','reserve'):
         from . import status
         return list(status.panel(name))
+    if name=='sweep':
+        from . import sweep
+        return list(sweep.panel())
+    if name=='trim':
+        from . import trim
+        return list(trim.panel())
     if name=='prior':
         from . import revisit_iii
         return list(revisit_iii.panel())

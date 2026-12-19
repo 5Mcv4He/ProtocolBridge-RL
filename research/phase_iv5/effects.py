@@ -15,6 +15,7 @@ def contrast(name,items=None):
         s = d['slot']
         arm = dict(workspace=s['limits']['status'],reserve=s['limits']['status'],
                    repeat=s['limits']['tests']==4,missing=s.get('test_policy')=='half',
+                   trim=s.get('policy')=='fault_map',sweep=s.get('policy')=='event',
                    progress=s.get('policy')=='counts')[name]
         # The historical null follow-up includes different original budgets on the same start.
         block = s.get('reference',s['condition'])

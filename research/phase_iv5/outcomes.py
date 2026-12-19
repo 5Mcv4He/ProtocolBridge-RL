@@ -1,6 +1,6 @@
 """Recompute portable outcomes, resource accounts and prospective comparisons."""
 from collections import Counter
-from . import bounds
+from . import bounds,edges,maps
 import json
 
 from . import joint,consumer,study,report,effects,preservation
@@ -9,7 +9,7 @@ from .matched import v,require
 
 def industrial():
     tables = {}
-    for label in ('vcs-one','bridge-vcs','submission-vcs','pin-vcs','tail-vcs','code-coverage'):
+    for label in ('vcs-one','bridge-vcs','submission-vcs','pin-vcs','tail-vcs','code-coverage','bit-vcs'):
         rows = v.read(consumer.ROOT/(label+'.json'))
         require(all(r.get('compile_exit',0)==r.get('run_exit',0)==0 for r in rows),
                 'Unsuccessful tool')
@@ -56,6 +56,10 @@ def release(names):
                              cost=meta['cost'],sha256=meta['sha256'],role=joint.ROLES[name])
         if name in ('workspace','reserve','progress','repeat','missing'):
             schedule[name] = effects.contrast(name,items)
+        if name in ('trim','sweep'):
+            schedule[name] = (maps.analyze if name=='trim' else maps.observations)(items)
+        if name=='prior':
+            schedule[name] = edges.analyze(items)
         if name=='brief':
             schedule[name] = effects.indicators(items)
         if name=='timing':

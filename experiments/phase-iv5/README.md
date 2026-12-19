@@ -64,3 +64,5 @@ python3 -m research.phase_iv5.frontier updated/trials.jsonl proposals --tokens 3
 从联合台账读入已运行条件，分别输出基准、研究及数据生产三种备选方案。三个方案独立使用给定预算，不能相加执行。每种只选同一设计的一种配置，默认每个保守隔离组最多两项。按历史单项最高耗量乘以新增次数，分别核算报告 Token、求解秒数及评分秒数。求解时间已包含评分，二者不可相加。预测不保证封顶。
 
 `review.jsonl` 区分需要审查奖励、调查中断、拆解持续失败、挑战持续成功和可估算补测的条件。已暂停、保留、缺少成本记录以及其他模型的条件均不自动排入补测。`choices.json` 绑定输入摘要、历史试次及方法版本，作为冻结新实验之前的建议，不授予模型调用权限。新增数据经复核后重新生成联合台账，再对新目录执行相同命令。
+
+可用 `python3 -m research.phase_iv5.effects progress` 重算故障计数实验，用 `python3 -m research.phase_iv5.preservation patterns cones progress` 独立复核全部可比较的输入修改。逐位检查和有序删减的规格、条件及命令见[工程对照说明](../../docs/paired-engineering.md)。新增候选通过控制检验与真实模型交付分别计数。
