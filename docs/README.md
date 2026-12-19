@@ -4,7 +4,7 @@
 
 [标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。
 
-想评估证据是否充分，可以[重建任务与实验覆盖矩阵](../experiments/phase-iv5/README.md)，逐项检查历史重复、配对缺失和空奖励。
+想评估证据是否充分，可以[重建任务与实验覆盖矩阵](../experiments/phase-iv5/README.md)，逐项检查历史重复、配对缺失和空奖励。也可直接读取[分批结果](../experiments/phase-iv5/outcomes.json)、[等权口径](../experiments/phase-iv5/balance.json)和[补测方案](../experiments/phase-iv5/choices.json)。
 
 [跨来源研究报告](phase-iv-report.md)汇总 17 批真实求解、不同用途的采样成本及验证器反例。
 

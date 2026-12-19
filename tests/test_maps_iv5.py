@@ -116,3 +116,14 @@ class SweepResult(TestCase):
         x = maps.observations(items)
         self.assertEqual(x['exposures']['received'],22)
         self.assertEqual(sum(r['public_gap'] for r,d in items),0)
+
+
+class ControlledReplacement(TestCase):
+    def test_distance_scope(self):
+        from research.phase_iv5 import compaction
+        items = list(consumer.read('distance',set()))
+        result = compaction.analyze(items)
+        self.assertEqual(sum(x['success'] for x in result['arms'].values()),28)
+        self.assertEqual(sum(x['introduced_new_patterns'] for x in result['paths'].values()),27)
+        with self.assertRaises(ValueError):
+            compaction.analyze(items[:-1])

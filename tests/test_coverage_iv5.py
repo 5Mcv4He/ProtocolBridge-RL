@@ -52,3 +52,55 @@ class Coverage(TestCase):
         self.assertEqual(data['complete_traces_outside_hold']['pairs'],413)
         with self.assertRaises(ValueError):
             historical.panel([])
+
+    def test_contract_features(self):
+        from research.phase_iv5 import structure
+        bank = structure.catalog()
+        self.assertEqual(bank['io_envelope']['links_0_modes']['modes'],2)
+        self.assertFalse(bank['io_envelope']['links_1_ideal']['clock_offset'])
+        rows = [dict(phase='III',trial='r',family='sampled_receiver',task='sampled_spill_v1',
+                     joint='joint')]
+        rows.append(dict(rows[0],trial='z',task='patch',cohort='patch-study',origin='r'))
+        structure.enrich(rows)
+        self.assertEqual(rows[0]['engineering_object'],rows[1]['engineering_object'])
+        self.assertEqual(rows[0]['complexity'],rows[1]['complexity'])
+        rows[1]['joint'] = 'other'
+        with self.assertRaises(ValueError):
+            structure.enrich(rows)
+
+    def test_weighted_summary(self):
+        from research.phase_iv5 import structure
+        source = json.loads((ROOT/'balance.json').read_text())
+        result = json.loads((ROOT/'outcomes.json').read_text())
+        self.assertEqual(source['launches'].items() <= result['totals'].items(),True)
+        self.assertEqual(sum(c['records'] for c in source['by_role'].values()),3382)
+        self.assertEqual(source['first_observed_configs'],669)
+        with self.assertRaises(ValueError):
+            structure.balance([dict(trial='duplicate',phase='IV.5')]*2)
+
+class IndustrialLink(TestCase):
+    def test_submission_identity(self):
+        from research.phase_iv5.participation import link
+        manifest = json.loads((ROOT/'industrial-sample.json').read_text())
+        tables = {}
+        rows = []
+        for item in manifest['linked']:
+            row = {k:item[k] for k in ('trial','phase','task','family')}
+            row.update(source=item['digest'],submitted=True)
+            for job in item['jobs']:
+                name = job['file']
+                if name not in tables:
+                    tables[name] = json.loads((ROOT/(name+'.json')).read_text())
+                record = tables[name][job['index']]
+                if 'reward' in record:
+                    row['reward'] = record['reward']
+            rows.append(row)
+        report = link(rows)
+        for key in ('observations','linked','current_submissions','distinct_files','current_tasks'):
+            self.assertEqual(report[key],manifest[key])
+        with self.assertRaises(ValueError):
+            link(rows+rows[:1])
+        with self.assertRaises(ValueError):
+            link(rows[1:])
+        with self.assertRaises(ValueError):
+            link([dict(rows[0],source='bad')]+rows[1:])

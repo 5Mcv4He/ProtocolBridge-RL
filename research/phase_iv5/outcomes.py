@@ -54,7 +54,7 @@ def industrial():
     tables['tester'] = check_tester(docs,tests)
     cohort = {row['trial']:(row,dict(submission=text)) for row,text in compaction.deletions()}
     tables['deletion_controls'] = check_tester(cohort,v.read(consumer.ROOT/'deletion-tmax.json'))
-    for label in ('timing-measured','timing-submissions','guide-submissions'):
+    for label in ('timing-measured','timing-submissions','guide-submissions','terms-submissions'):
         path = consumer.ROOT/(label+'.json')
         if not path.exists() and label!='timing-measured':
             continue
@@ -102,6 +102,8 @@ def release(names):
             schedule[name] = effects.indicators(items)
         if name=='terms':
             schedule[name] = bounds.guidance_results(items,substitute=True)
+            checks = v.read(consumer.ROOT/'terms-submissions.json')
+            bounds.confirm_measured(items,checks,guided=True,nonideal=True)
         if name=='guide':
             schedule[name] = bounds.guidance_results(items)
             checks = v.read(consumer.ROOT/'guide-submissions.json')

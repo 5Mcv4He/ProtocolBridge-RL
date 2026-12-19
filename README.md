@@ -8,6 +8,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv5/README.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
+想比较同一设计的不同起点，可以运行 `python3 -m research.phase_iv5.suite baseline`。在相同的四类工程任务上，给出模块接口时成功 5/48，给出部分实现和缺口提示时为 20/48。两者共享评分要求，模型需要独立完成的工作量不同。
+
 运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。Phase IV 研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
 
 | 当前公开成果 | 范围 |
@@ -16,12 +18,13 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
 | 新准入任务池 | 53 份在旧入口来源匹配。[引脚复验](experiments/phase-ii/README.md)发现历史成功稿出现反例，现行入口暂停 5 份路由，开放 48 份。另有[五份修订路由完整设计](experiments/phase-iv/README.md#五份完整设计的实际交付)单独验收。22 份单目标 AHB 仅在新版预检下恢复。两份组合桥已完成[复位观测修正与独立复验](experiments/rollout-calibration-v2/reset-observation.md)，旧包继续暂停 |
 | 验证工程活动 | [77 个活动入口](experiments/activity-v4/README.md)包括 43 个诊断条件、十一个序列派生起点、串行接收覆盖与[换向断言](experiments/activity-v4/README.md#总线已经交还了吗)、读回检查、十一座桥的受限修复及板级时序约束补全与修复 |
-| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放；VCS、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
+| 工业资源 | AMBA、UART、I²C、RFFE、SWD 五类有限任务级 VIP，另有 SPMI 扩展读写实测引脚回放。另有 [TetraMAX 故障检出复核](experiments/phase-iv5/tester.json)、[VCS 与 URG 覆盖观测](experiments/phase-iv5/code-coverage.json)、DC、Formality 及 [PrimeTime 端口约束差分检查](experiments/activity-v4/README.md#观察哪些约束确实作用在时序路径上) |
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
 | Phase II 研究 | [九批 DeepSeek 求解](docs/revision-study.md)共 124 次，122 条完整轨迹、109 次二值判定、50 次成功、15 条严格修复链。与此前封存库存合计 1,463 条研究记录、1,399 条完整工具轨迹 |
 | [Phase III 工程与反馈研究](docs/engineering-evidence.md) | 1,598 次 DeepSeek 启动，1,597 条完整轨迹，427 份正确交付，含 197 条复验修复链。[开放套件](docs/task-catalog.md#开放工程复验)可重建 444 个规格起点。当时累计封存 3,061 条研究记录、2,996 条完整工具轨迹 |
 | [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。当时累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
-| [Phase IV 配置补测](experiments/phase-iv/README.md#配置覆盖补测) | 216 个未运行配置和 90 个仅有空奖励的配置各启动一次，另有一次中断后独立补测。当前 1,471 个开放配置均运行过，1,442 个有二值结果。累计 5,008 条研究记录和 4,930 条完整交互 |
+| [Phase IV 配置补测](experiments/phase-iv/README.md#配置覆盖补测) | 216 个未运行配置和 90 个仅有空奖励的配置各启动一次，另有一次中断后独立补测。当时 1,471 个配置中 1,442 个有二值结果 |
+| [系统性能力评测](experiments/phase-iv5/README.md) | 追加 3,382 次 DeepSeek 求解，793 次成功、2,145 次失败、444 次未判定。原配置中 1,465 个取得二值结果。全项目累计 8,390 条研究记录、8,310 条完整交互 |
 
 [从一个补丁理解新任务怎样产生](experiments/phase-iii/README.md#找出补丁引入的最近回归)。模型修掉了测试指出的错误，是否也破坏了别的输入？项目将修改前后的两份真实电路交给下一次求解，要求只改变尽量少的引脚就能复现新错误。枚举和独立逻辑检查验证答案，允许存在多种同样短的解。
 
@@ -337,7 +340,7 @@ python3 -m research.phase_iii.suite prepare logic-study logic-0-00-1 work-exampl
 
 ### 查询历史任务与新任务池
 
-以下查询、历史基线核对和单元测试不启动商业仿真或模型：
+以下查询、历史基线核对和单元测试不启动商业仿真或模型。请在独立的完整 Git 克隆根目录运行。早期路由、队列和组合任务生成器需要从历史提交提取文件。浅克隆可能缺少对应版本，把源码副本嵌在另一份仓库中也可能提取到空归档。
 
 ```bash
 git clone https://github.com/5Mcv4He/ProtocolBridge-RL.git
@@ -347,6 +350,8 @@ python3 -m environment.artifact_task.cli_v4 list # 24 个有限交付
 python3 -m environment.check_baseline
 python3 -m unittest discover -s tests -v
 ```
+
+要启用可选的开放工具测试，可将 `PB_IV` 和 `PB_VL` 分别设为 Icarus Verilog 和 Verilator 的安装前缀，`PB_SAT_BIN` 指向 Yosys 可执行文件。未配置时请检查测试输出中的跳过项。
 
 另七个历史生成 X2P 契约通过 `scripts/tasks.py --package PACKAGE list` 查询。新的跨域实例需要匹配的可信本地任务包、准入与配置索引；当前质量审查另行限制可采样范围：
 

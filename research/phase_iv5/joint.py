@@ -173,7 +173,10 @@ def main():
             require(parent['reward']==0 and parent['task']==r['task'] and
                     parent['source']==r['initial'] and parent['joint']==r['joint'],
                     'Unverified repair origin')
+    from . import structure
+    structure.enrich(rows)
     report.build(rows,totals,args.out)
+    report.write(args.out/'dimensions.jsonl',structure.matrix(rows))
     report.write(args.out/'queue.jsonl',gaps(rows))
     from . import effects
     if 'repeat' in args.cohorts:

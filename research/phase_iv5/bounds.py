@@ -103,6 +103,14 @@ def guidance_results(items,*,substitute=False):
             if errors is not None:
                 c['valid'] += 1
                 c['correct_fields'] += 8-len(errors)
+                if substitute and len(p.modes)>1:
+                    actual = timing.check.jobs.parse(text.encode())
+                    for side,port,phase,_ in errors:
+                        i = 'abyz'.index(port)
+                        j = int(phase=='setup')
+                        matches = any(actual[port][j]==m[i].budget(side=='output')[j]
+                                      for m in p.modes)
+                        c['wrong_matches_one_mode' if matches else 'wrong_outside_modes'] += 1
                 if s['origin']=='hold':
                     c['lost_correct'] += any((a,b)!=('output','hold') for a,_,b,_ in errors)
         rows.append(dict(r,policy=policy,block=s['block'],judge=s['verifier'],
@@ -120,25 +128,26 @@ def guidance_results(items,*,substitute=False):
         for k,weights in contrasts})
 
 
-def guided_sample(items):
+def guided_sample(items,*,nonideal=False):
     """First judged file per design and outcome, in frozen order. No success-rate inference."""
     cases = {}
     for row,doc in items:
         if row['reward'] is not None:
             cases.setdefault((row['task'],row['reward']),(row,doc))
-    require({k for k,_ in cases}=={p.name for p in timing.design.targets()},
+    expected = {p.name for p in timing.design.targets() if not nonideal or not p.name.endswith('_ideal')}
+    require({k for k,_ in cases}==expected,
             'Incomplete guide measurement panel')
     return cases
 
 
-def confirm_measured(items,checks,*,guided=False):
+def confirm_measured(items,checks,*,guided=False,nonideal=False):
     """First valid blank and hold submission per profile in frozen order, including failures."""
     first = {}
     for r,d in items:
         if r['activity'] in ('blank','hold') and r['reward'] is not None:
             first.setdefault((r['task'],r['activity']),(r,d))
     if guided:
-        first = guided_sample(items)
+        first = guided_sample(items,nonideal=nonideal)
     require(len(first)==len(checks) and (guided or len(first)==12),'Missing industrial submissions')
     for x in checks:
         key = (x['task'],x['reward'] if guided else x['origin'])

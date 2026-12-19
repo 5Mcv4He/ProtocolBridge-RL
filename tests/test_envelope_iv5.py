@@ -117,3 +117,15 @@ class Representation(unittest.TestCase):
         self.assertTrue(all(r['task'].endswith('ideal') for r,d in data if r['reward']==1))
         with self.assertRaises(ValueError):
             bounds.confirm_measured(data,checks[:-1],guided=True)
+
+    def test_real_display_receipts(self):
+        from research.phase_iv5 import bounds,consumer
+        from research.phase_iv5.matched import v
+        items = list(consumer.read('terms',set()))
+        controls = v.read(consumer.ROOT/'terms-submissions.json')
+        self.assertEqual(bounds.confirm_measured(items,controls,guided=True,nonideal=True),len(controls))
+        data = bounds.guidance_results(items,substitute=True)
+        self.assertEqual(sum(z['records'] for z in data['cells'].values()),120)
+        self.assertEqual(sum(z['success'] for z in data['cells'].values()),24)
+        with self.assertRaises(ValueError):
+            bounds.guidance_results(items[:-1],substitute=True)
