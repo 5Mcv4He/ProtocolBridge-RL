@@ -21,9 +21,11 @@ def inspect(rows):
         else:
             states[r['status']] += 1
     hold = {r['task'] for r in rows if r.get('study_role')=='reserved'}
+    reserved = {r['joint'] for r in rows if r.get('study_role')=='reserved'}
     result = []
     for (config,provider,model),g in sorted(cells.items()):
         r = g[0]
+        require(len({(x['task'],x['joint']) for x in g})==1,'Ambiguous config identity')
         c = report.counts(g)
         flags = planner.diagnose(g)
         if any(x['status']=='paused' or x['task'] in hold for x in g):
@@ -34,7 +36,8 @@ def inspect(rows):
             route = 'verify'
         elif 'review_null' in flags:
             route = 'review_stop'
-        elif c['metered']!=len(g) or not any(x.get('grade_seconds') for x in g):
+        elif (c['metered']!=len(g) or not any(x.get('grade_seconds') for x in g)
+              or not all((x.get('seconds') or 0)>0 and (x.get('tokens') or 0)>0 for x in g)):
             route = 'measure_cost'
         elif len(g)>=5 and not c['success']:
             route = 'decompose'
@@ -44,6 +47,7 @@ def inspect(rows):
             route = 'estimate'
         result.append(dict(config=config,provider=provider,model=model,family=r['family'],
                            joint=r['joint'],task=r['task'],route=route,flags=flags,
+                           shares_reserve=r['joint'] in reserved,
                            history=[x['trial'] for x in g],stats=c,
                            peak={k:max(x.get(k) or 0 for x in g)
                                  for k in ('tokens','seconds','grade_seconds')}))
@@ -74,6 +78,8 @@ def choose(audit,objective,limits,target=5,quota=2,priority=()):
     # A second selection from one isolation group cannot displace another group's first.
     for level in range(quota):
         for c in candidates:
+            if objective=='production' and c['shares_reserve']:
+                continue
             tag = c['joint']
             if booked[tag]!=level or c['task'] in tasks:
                 continue
@@ -87,9 +93,12 @@ def choose(audit,objective,limits,target=5,quota=2,priority=()):
             booked[tag] += 1
             tasks.add(c['task'])
             picks.append(dict(config=c['config'],task=c['task'],isolation=tag,
+                              family=c['family'],shares_reserve=c['shares_reserve'],
                               prior=c['history'],flags=c['flags'],estimate=estimate,launches=count))
     for c in candidates:
-        if c['stats']['records']>=target:
+        if objective=='production' and c['shares_reserve']:
+            skipped['reserve_group'] += 1
+        elif c['stats']['records']>=target:
             skipped['target_reached'] += 1
         elif c['task'] not in tasks:
             skipped['budget' if booked[c['joint']]<quota else 'isolation_quota'] += 1

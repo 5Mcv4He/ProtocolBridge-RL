@@ -32,6 +32,19 @@ class Frontier(TestCase):
             reduced = frontier.choose(frontier.inspect(rows),objective,dict(limits,grade_seconds=1))
             self.assertEqual(reduced['starts'],0)
 
+    def test_production_keeps_full_holdout_group(self):
+        limits = dict(tokens=5000,seconds=110,grade_seconds=12)
+        rows = [item('a','held',study_role='reserved'),item('b','child'),
+                item('c','other','separate'),item('d','untimed','new',seconds=None)]
+        audit = frontier.inspect(rows)
+        self.assertEqual(audit['routes']['measure_cost'],1)
+        selection = frontier.choose(audit,'production',limits)
+        self.assertEqual([r['task'] for r in selection['selected']],['other'])
+        self.assertEqual(selection['deferred'],{'reserve_group':1})
+        self.assertEqual(frontier.choose(audit,'research',limits)['starts'],8)
+        with self.assertRaises(ValueError):
+            frontier.inspect(rows+[item('e','other','unlinked')])
+
     def test_adaptive_selection(self):
         items = list(consumer.read('workspace',set()))
         summary = effects.contrast('workspace',items)
