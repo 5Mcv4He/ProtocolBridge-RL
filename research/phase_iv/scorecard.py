@@ -16,7 +16,7 @@ def stage(cohort):
         return 'repair_and_measurement'
     if cohort.endswith('-local'):
         return 'localization'
-    if cohort in ('page-revised','pixel-line','page-path'):
+    if cohort in ('page-revised','pixel-revised','pixel-line','page-path'):
         return 'corrected_interface'
     require(cohort=='router-design','Unclassified cohort')
     return 'industrial_route'

@@ -20,7 +20,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 | 跨模型主实验封存时的交付 | 1,339 条研究记录、1,277 条公开可复核工具轨迹。研究总数含 20 条中断和一条覆盖不足的独立复核记录。交换 v1–v19 与[直接函数调用先导](experiments/cross-model-v1/README.md)。[148 个配对条件](experiments/cross-model-v1/binding-review.json)均已在两侧各启动三次，[一对因启动计数偏差单列](experiments/cross-model-v1/README.md#第三轮已覆盖哪些条件)。[主队列 888 次、32 次派生试验与 12 次检查器复测](experiments/cross-model-v1/README.md#配对实验怎样读)分开核算 |
 | Phase II 研究 | [九批 DeepSeek 求解](docs/revision-study.md)共 124 次，122 条完整轨迹、109 次二值判定、50 次成功、15 条严格修复链。与此前封存库存合计 1,463 条研究记录、1,399 条完整工具轨迹 |
 | [Phase III 工程与反馈研究](docs/engineering-evidence.md) | 1,598 次 DeepSeek 启动，1,597 条完整轨迹，427 份正确交付，含 197 条复验修复链。[开放套件](docs/task-catalog.md#开放工程复验)可重建 444 个规格起点。当时累计封存 3,061 条研究记录、2,996 条完整工具轨迹 |
-| [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
+| [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。当时累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
+| [Phase IV 配置补测](experiments/phase-iv/README.md#配置覆盖补测) | 216 个未运行配置和 90 个仅有空奖励的配置各启动一次，另有一次中断后独立补测。当前 1,471 个开放配置均运行过，1,442 个有二值结果。累计 5,008 条研究记录和 4,930 条完整交互 |
 
 [从一个补丁理解新任务怎样产生](experiments/phase-iii/README.md#找出补丁引入的最近回归)。模型修掉了测试指出的错误，是否也破坏了别的输入？项目将修改前后的两份真实电路交给下一次求解，要求只改变尽量少的引脚就能复现新错误。枚举和独立逻辑检查验证答案，允许存在多种同样短的解。
 

@@ -89,3 +89,7 @@ python3 -m research.phase_iv.acceptance --prefix /path/to/icarus --bundle releas
 ~~~
 
 [验收程序](../research/phase_iv/acceptance.py)按当前目录逐个重建工作区，核实可见文件恰为规格和交付起点。每个分组选取一个有已知错误的起点，并将同一契约的正确稿和错误稿分别交给终局和保留验证。若指定包中存在该组的完整轨迹，再抽取一条重跑工具、比对每次模型请求摘要和提交文件。报告中的 `replay` 给出实际复验的试次名。没有对应轨迹时省略该字段。它既不重发历史模型请求，也不对全部历史解重新仿真。
+
+### 复核全配置补测
+
+在上述 17 批冻结包之外，运行 `python3 -m research.phase_iv.supplement released`。它从原清单重新选择未运行与仅有空奖励的配置，逐项核对条件、工具操作、反馈、制品和用量。结果见[补测记录](../experiments/phase-iv/README.md#配置覆盖补测)。使用试次名区分独立会话。补测不改变旧包摘要。
