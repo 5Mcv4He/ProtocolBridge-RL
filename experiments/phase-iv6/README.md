@@ -68,3 +68,19 @@ python3 -m research.phase_iv6.uart controls
 [开放对照](uart-open.jsonl)包含 126 次执行。两种合法实现分别使用移位寄存器和按剩余时间索引的帧，合计 24 次通过。78 次有具体行为错误的对照和 24 次未完成起点均有可复现反例。判据以帧展开和时间戳两种算法交叉检查期望值。终局遍历所有字节，另测握手边界和忙时扰动。检查器还要识别两根引脚单独及同时出错。有限调度和采样时刻无法证明任意输入下都正确。
 
 [工业对照](uart-vip.jsonl)分两条路径。发送器使用[既有 UART VIP 测试平台](../../verifier/uart_tx/tb_v5.sv)独立编译运行。每个合法稿完成 256 帧，包括连续帧、忙时输入和停止位边界。历史错误稿、提前接受及未锁存错误均被检出。检查器使用 VCS 复跑开放引脚序列，10 次结果与 Icarus 对齐，未使用 VIP 推断检查器正确性。一次先行部署未完成可用编译，记作基础设施异常，不在上述 20 次有效运行内。
+
+## 任务缺口和来源复核
+
+用历史基线生成[需求矩阵](../../research/phase_iv6/matrix.py)，再把已经发布的补测接入[同源审计](../../research/phase_iv6/unified.py)。以下目录与[前一阶段的复现步骤](../phase-iv5/README.md)一致。历史包和公开轨迹均留在研究侧，不能挂载给求解端。
+
+~~~sh
+python3 -m research.phase_iv6.matrix current/trials.jsonl before
+python3 -m research.phase_iv6.unified combined study released current/trials.jsonl merged
+python3 -m research.phase_iv6.matrix merged/ledger.jsonl after
+python3 -m unittest tests.test_matrix_iv6
+~~~
+
+- `matrices.jsonl` 每个视图分别按试次分组。交付文件、基础对象、模型和工程能力的分布可以分别查询，同一次启动会出现在多个视图中。
+- `requirements.jsonl` 在原始 20 项需求之外加入[补充映射](../../research/phase_iv6/requirements.jsonl)。按任务族和活动找出待查条件，同时列出历史观察、具有开放入口的记录和待校准起点。命中任务族不能证明某一具体协议义务已充分检验。未命中也可能来自旧记录缺少标签、活动别名或工业入口尚未复核。
+- `industrial_jobs` 只连接能定位到提交的[历史抽查](../../research/phase_iv5/participation.py)和首轮补测抽查。一次提交可能有多个探针。未关联的记录保留未知状态。独立研究脚本中的工业终评不一定在这两个面板内。
+- `eligibility.jsonl` 区分历史奖励、可复审的正例和排除预留同源组后的候选。根据初稿、实际编辑、提交、规格和父子关系重新计算关联组。任何历史组被拆散都会使核对失败。关联组约束数据划分，不能用来直接计数独立工程设计。
