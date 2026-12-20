@@ -124,6 +124,20 @@ def evidence(rows):
         tools = ['VCS'] if j['original']=='compile_error' else ['VCS','RFFE VIP']
         links[trial].extend(dict(tool=tool,stage='RFFE compile' if len(tools)==1 else 'RFFE readback',
                                  file=path.name,index=i) for tool in tools)
+    from . import serial_review
+    path = ROOT/'serial.jsonl'
+    require(digest(path)==serial_review.PIN,'Changed serial rechecks')
+    for i,j in enumerate(read(path)):
+        if not j['original']:
+            continue
+        trial = j['case']
+        row, obs = index[trial], j['industrial']
+        require(row['task']==obs['task'] and row['source']==obs['source']
+                and row['category']==j['original']==obs['category']
+                and row['submitted'] and row['reward']==obs['reward'], 'Unbound serial recheck')
+        protocol = 'SWD' if row['task']==serial_review.debug.TASK else 'I2C'
+        links[trial].extend(dict(tool=tool,stage=protocol+' terminal recheck',file=path.name,index=i)
+                            for tool in ('VCS',protocol+' VIP'))
     for r in rows:
         entries = links.get(r['trial'],[])
         yield dict(r,industrial_evidence=sorted({x['tool'] for x in entries}) or ['not linked in panel'],
