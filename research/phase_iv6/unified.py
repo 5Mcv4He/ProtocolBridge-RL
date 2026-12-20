@@ -138,6 +138,22 @@ def evidence(rows):
         protocol = 'SWD' if row['task']==serial_review.debug.TASK else 'I2C'
         links[trial].extend(dict(tool=tool,stage=protocol+' terminal recheck',file=path.name,index=i)
                             for tool in ('VCS',protocol+' VIP'))
+    from . import bridge_review
+    for name,stage in [('handoff','AHB word handoff'),('lanes','AHB byte lanes'),
+                       ('setup','AHB address pins')]:
+        for i,j in enumerate(bridge_review.load(name)):
+            trial = j['case']
+            if not trial.startswith(('deepseek-','qwen-')):
+                continue
+            row = index[trial]
+            require(row['submitted'] and row['source']==j['source'] and row['phase']=='primary'
+                    and row['family']=='finite_ahb_apb_v1','Unbound AHB observation')
+            if name=='handoff':
+                require(row['reward']==j['original'] and row['task']==j['task'],'Changed original grade')
+                if j['industrial']['gap']['exit']==124:
+                    links[trial].append(dict(tool='VCS',stage='AHB timeout',file=name+'.jsonl',index=i))
+                    continue
+            links[trial].append(dict(tool='VCS',stage=stage,file=name+'.jsonl',index=i))
     for r in rows:
         entries = links.get(r['trial'],[])
         yield dict(r,industrial_evidence=sorted({x['tool'] for x in entries}) or ['not linked in panel'],
