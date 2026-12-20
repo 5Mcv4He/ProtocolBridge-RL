@@ -62,6 +62,8 @@ def current_configs(rows):
                     all(r[k]==slot[k] for k in ('task','spec','verifier','initial','limits')),
                     'Suite and history disagree')
             qualified.add(r['config'])
+    qualified.update(r['config'] for r in rows if r.get('phase')=='IV.6' and
+                     r.get('study_role') in ('role_comparison','standard'))
     return keys|qualified
 
 

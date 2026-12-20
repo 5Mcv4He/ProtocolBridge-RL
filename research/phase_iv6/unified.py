@@ -35,15 +35,29 @@ def appended(folder, index, pin):
         yield record,(t,r,'IV.6',visible,parents|set(previous[key]))
 
 
-def reconcile(packages, history, folder, index, pin):
+def reconcile(packages, history, folder, index, pin, wide=None):
     require(digest(history)==json.loads((ROOT/'intake.json').read_text())['history'],'Wrong prior ledger')
     old = {x['trial']:x for x in read(history)}
+    extra = ()
+    if wide:
+        from .panel_rows import rows as load_windows
+        seen = set()
+        for entry in read(index):
+            for doc in read(folder/entry['batch']/'sessions.jsonl'):
+                for call in doc['calls']:
+                    rid = call['response']['id']
+                    require(rid not in seen,'Duplicate request')
+                    seen.add(rid)
+        extra = load_windows(*wide,seen)
     rows, info = inventory.collect(*packages,extra=chain(joint.additions(joint.ROLES),
-                                                       appended(folder,index,pin)))
+                                                       appended(folder,index,pin),extra))
     structure.enrich(rows)
     groups = defaultdict(set)
     for r in rows:
         if r['phase']=='IV.6':
+            if r['study_role']=='role_comparison':
+                require(r['joint'],'Unlinked new design')
+                continue
             base = old[r['reference_trial']]
             require(all(base[k]==r[k] for k in ('config','family','initial','spec','verifier',
                                                  'limits','feedback','file','model','provider')),
@@ -62,6 +76,8 @@ def reconcile(packages, history, folder, index, pin):
     keys = {x['trial']:x for x in rows}
     for r in rows:
         if r['phase']=='IV.6':
+            if r['study_role']=='role_comparison':
+                continue
             require(keys[r['reference_trial']]['joint']==r['joint'],'Disconnected repeat')
     return rows, info
 
@@ -154,6 +170,26 @@ def evidence(rows):
                     links[trial].append(dict(tool='VCS',stage='AHB timeout',file=name+'.jsonl',index=i))
                     continue
             links[trial].append(dict(tool='VCS',stage=stage,file=name+'.jsonl',index=i))
+    if any(r.get('study_role')=='role_comparison' and r['phase']=='IV.6' for r in rows):
+        from . import window_review
+        for i,j in enumerate(window_review.load('check-wide')):
+            trial = j['title']
+            if trial not in index:
+                continue
+            row = index[trial]
+            require(row['submitted'] and row['reward'] is not None,'No binary delivery')
+            if j['tool']=='UART VIP':
+                require(row['source']==j['source'] and row['reward']==j['reward'],'Unbound TX sample')
+                tools = ['VCS','UART VIP']
+                stage = 'UART TX terminal recheck'
+            else:
+                require(j['opened']['status']==('pass' if row['reward'] else 'counterexample'),
+                        'Changed open outcome')
+                tools = ['VCS']
+                stage = ('compile rejection' if j['compile_exit'] else
+                         'different first event' if j['opened']!=j['industrial'] else 'matched event')
+            links[trial].extend(dict(tool=tool,stage=stage,file='windows/check-wide.jsonl',index=i)
+                                for tool in tools)
     for r in rows:
         entries = links.get(r['trial'],[])
         yield dict(r,industrial_evidence=sorted({x['tool'] for x in entries}) or ['not linked in panel'],
@@ -167,10 +203,12 @@ def main():
     p.add_argument('--folder',type=Path,default=calibration.DATA)
     p.add_argument('--index',type=Path)
     p.add_argument('--sha256',default=calibration.INDEX)
+    p.add_argument('--wide',nargs=3,metavar=('DIRECTORY','INDEX','SHA256'))
     a = p.parse_args()
     packages = (a.combined,a.study,a.released)
     index = a.index or a.folder/'index.jsonl'
-    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256)
+    wide = (Path(a.wide[0]),Path(a.wide[1]),a.wide[2]) if a.wide else None
+    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide)
     dest = a.destination
     dest.mkdir()
     scope,decisions = eligibility.review(rows,info)
@@ -178,6 +216,8 @@ def main():
     uses = freeze(dest/'eligibility.jsonl',decisions)
     stats = dict(ledger=ledger,uses=uses,scope=scope,index=digest(index),history=digest(a.history),
                  phases=Counter(r['phase'] for r in rows),lineage=info)
+    if wide:
+        stats['panel_index'] = wide[2]
     freeze(dest/'manifest.jsonl',[stats])
     print(ledger,stats['phases'])
 

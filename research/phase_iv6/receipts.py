@@ -34,17 +34,26 @@ def verify(doc,planned,cells,seen):
     return row
 
 
-def replay(folder,seal,seen,cells,offset):
+def recovery_order(jobs, interrupted):
+    """Only a verified incomplete interaction creates a new position, once."""
+    names = set(interrupted)
+    require(names <= {j['trial'] for j in jobs}, 'Unknown interruption')
+    return [dict(j,trial='supplement-'+j['trial'],incident=j['trial'])
+            for j in jobs if j['trial'] in names]
+
+
+def replay(folder,seal,seen,cells,offset,supplements=()):
     require(digest(folder/'manifest.json')==seal, 'Manifest changed')
     receipt = json.loads((folder/'manifest.json').read_text())
     require(receipt['coverage']==digest(ROOT/'intake.json') and
             all(digest(folder/(k+'.jsonl'))==receipt[k] for k in ('results','sessions')), 'Evidence changed')
     n = receipt['counts']['launches']
-    require(0<=offset<offset+n<=len(original()) and folder.name==f'core-{offset:04}-{offset+n:04}',
+    plan = original() if offset<len(original()) else [*original(),*supplements]
+    require(0<=offset<offset+n<=len(plan) and folder.name==f'core-{offset:04}-{offset+n:04}',
             'Unexpected enrollment')
     rows = []
     before = len(seen)
-    for job,doc,row in zip(original()[offset:offset+n],read(folder/'sessions.jsonl'),
+    for job,doc,row in zip(plan[offset:offset+n],read(folder/'sessions.jsonl'),
                            read(folder/'results.jsonl'),strict=True):
         require(verify(doc,job,cells,seen)==row,'Published record differs from replay')
         rows.append(row)
@@ -64,10 +73,19 @@ def load(root,index,pin):
     cells = catalog()
     seen = set()
     offset = 0
+    interrupted = set()
     for item in read(index):
         name = item['batch']
         require(Path(name).name==name and name.startswith('core-'),'Invalid batch path')
-        rows = replay(root/name,item['seal'],seen,cells,offset)
+        extras = recovery_order(original(),interrupted) if offset>=len(original()) else ()
+        rows = replay(root/name,item['seal'],seen,cells,offset,extras)
+        for row in rows:
+            if not row['reviewed']:
+                require(row['interrupted'] and row['reward'] is None and
+                        (row['category']=='infrastructure_storage' or row.get('stop')=='truncated_call'),
+                        'Uninvestigated interruption')
+                if offset<len(original()):
+                    interrupted.add(row['trial'])
         offset += len(rows)
         yield from rows
 
