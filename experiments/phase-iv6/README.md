@@ -84,3 +84,34 @@ python3 -m unittest tests.test_matrix_iv6
 - `requirements.jsonl` 在原始 20 项需求之外加入[补充映射](../../research/phase_iv6/requirements.jsonl)。按任务族和活动找出待查条件，同时列出历史观察、具有开放入口的记录和待校准起点。命中任务族不能证明某一具体协议义务已充分检验。未命中也可能来自旧记录缺少标签、活动别名或工业入口尚未复核。
 - `industrial_jobs` 只连接能定位到提交的[历史抽查](../../research/phase_iv5/participation.py)和首轮补测抽查。一次提交可能有多个探针。未关联的记录保留未知状态。独立研究脚本中的工业终评不一定在这两个面板内。
 - `eligibility.jsonl` 区分历史奖励、可复审的正例和排除预留同源组后的候选。根据初稿、实际编辑、提交、规格和父子关系重新计算关联组。任何历史组被拆散都会使核对失败。关联组约束数据划分，不能用来直接计数独立工程设计。
+
+## 跨阶段评测入口
+
+[Standard 候选清单](standard.jsonl)从 III、IV 及其补测、IV.5 的开放入口选择 27 个配置，涉及 11 个任务族和 24 个任务标识。Quick 取其中 7 个，适合检查工具连接。两组共享记录。旧工业专用入口、待复核路由和新 UART 先导没有混入本组。
+
+举例来说，同一个字节总线控制器可以交给模型修复，也可以要求模型写出能区分多个实现的测试。两类交付使用不同文件和判据。短测试能够通过语法检查，仍可能让两个错误实现表现相同。
+
+~~~sh
+python3 -m research.phase_iv6.panel list --quick
+python3 -m research.phase_iv6.panel list --filter byte_walk
+python3 -m research.phase_iv6.panel start --key pb24 --out case24
+python3 -m research.phase_iv6.panel evaluate --key pb24 --src case24/tests.json --out grade24
+~~~
+
+这里初稿为空数组。直接运行最后一步应得到无效提交和空奖励。用户可编辑测试并在新的输出目录提交。使用仓库的 Python 环境和 Icarus Verilog，必要时用 `--prefix` 指向安装前缀。可信操作端使用 `panel.interact(item, out, send, prefix)` 接入模型，`item` 取自 `panel.roster()`。传输函数接收请求序号、公开请求体和超时，返回原生工具调用回复。调用方管理授权、成本和隔离。输出目录包括研究侧记录，不能对求解端开放。
+
+### 如何复查
+
+~~~sh
+python3 -m research.phase_iv6.panel rebuild --history current/trials.jsonl
+python3 -m research.phase_iv6.panel history --history current/trials.jsonl
+python3 -m research.phase_iv6.panel_check current/trials.jsonl study released
+~~~
+
+[选取规则](../../research/phase_iv6/panel.py)先定任务族与活动，再按对象覆盖和配置摘要选取，不使用正确率。退出、任务难度及历史表现不参与排名。各配置保留原始验证器、接口、公开反馈和预算，跨任务的动作与测试次数并不相同。四个基础动作包括读取、编辑、公开测试和提交。求解后独立评分，保留检查单列。原始提交失败记 0，无效交付和中断保留空值。
+
+[工程复验](standard-controls.jsonl)含 27 个初稿、47 份历史模型交付和 5 个工程对照。每个条件均观察到正确交付和功能性反例。共计 27 次正确、47 次功能失败和 5 次无效交付。旧稿用于挑战判据，不计为新增真实求解。通过复验也不证明所有合法实现均可接受。
+
+按配置指纹查询历史对照会命中 99 条记录。进一步逐字段匹配，15 条来自反馈标签不同的研究条件，严格视图仅保留 84 条，其中正确 24 条。不同标签可能实现相同语义，此处不借此推断干预效果。[分组统计](../../research/phase_iv6/comparison.py)按配置、工程对象、任务族、能力标签及历史同源组分别汇总。二值比例排除空值，启动比例保留空值。留一组范围用于观察单组影响，不是置信区间。成功率无法代表训练效果。
+
+新基线计划按 5 个独立轮次执行。每轮按固定摘要顺序覆盖清单，每次重新开始。服务标识为 deepseek-flash，关闭思考模式，无法核实跨日期权重相同。新基线完成前只提供可复核的历史对照。
