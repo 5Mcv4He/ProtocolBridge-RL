@@ -75,9 +75,16 @@ def replay(doc,seen):
 
 
 def entry(doc,planned,seen):
-    a = replay(doc,seen)
+    partial = doc['schema']=='truncated-scope-1'
+    if partial:
+        from .partial import replay as review
+        a = review(doc,seen)
+    else:
+        a = replay(doc,seen)
     slot = doc['slot']
-    signals = reader.signals(dict(doc,public={},schema='public-stop-1' if a['tests'] else doc['schema']))
+    signals = reader.signals(doc if partial else dict(doc,public={},schema='public-stop-1' if a['tests'] else doc['schema']))
+    first = next((e['observation']['status'] for e in doc['trace']
+                  if e['executed'] and e['action']['tool']=='test' and partial),'NONE')
     signals['disposition'] = 'interrupted'
     metering = [c['response']['usage'] for c in doc['calls']]
     return dict(a,**signals,config=planned['config'],provider=doc['provider'],model=doc['model'],
@@ -87,8 +94,9 @@ def entry(doc,planned,seen):
                 activity='pattern_repair' if slot['kind']=='pin_atpg' else 'module_repair',
                 file=doc['task']['deliverable'],start=slot['initial'],keep_together=slot['kind'],
                 request_seconds=sum(c['seconds'] for c in doc['calls']),
-                seconds=doc['seconds'],grade_seconds=0,usage=['interruption'],
+                seconds=doc['seconds'],grade_seconds=sum(t['seconds'] for t in doc.get('times',{}).values()),
+                usage=['interruption'],
                 exclude=[a['category']],repair=False,interrupted=True,reviewed=False,candidate=False,
                 output=sum(x['completion_tokens'] for x in metering),
                 cache=sum(x['prompt_cache_hit_tokens'] for x in metering),
-                first='NONE',untested=False)
+                first=first,untested=False)

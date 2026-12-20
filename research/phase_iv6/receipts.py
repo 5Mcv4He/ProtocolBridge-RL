@@ -25,7 +25,7 @@ def verify(doc,planned,cells,seen):
             'Changed starting condition')
     require(delivery.configuration(slot,doc['task']['deliverable'])==planned['config'],
             'Changed delivery identity')
-    if doc['schema']=='storage-stop-1':
+    if doc['schema'] in ('storage-stop-1','truncated-scope-1'):
         from .interruption import entry
         return scorecard.trial(entry(doc,planned,seen),doc)
     reader.check(doc,seen)

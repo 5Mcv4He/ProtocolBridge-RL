@@ -64,7 +64,7 @@ def legacy(history, bindings):
 
 
 def allocation(original, history, fresh):
-    """No success based replacement. Only separately evidenced infrastructure exits create new work."""
+    """No success based replacement. Only confirmed incomplete traces add independent work."""
     queue = list(order(original))
     launches = {r['trial']:r for r in fresh}
     done = set(launches)
@@ -75,10 +75,11 @@ def allocation(original, history, fresh):
             continue
         r = launches[j['trial']]
         if not r['reviewed']:
-            require(r['category']=='infrastructure_storage' and r['reward'] is None and
+            require((r['category']=='infrastructure_storage' or r.get('stop')=='truncated_call')
+                    and r['reward'] is None and
                     r['interrupted'],'Unreviewed stop requires operator investigation')
             name = 'supplement-'+j['trial']
-            supplements.append(dict(j,trial=name,incident=j['trial']))
+            supplements.append(dict(j,trial=name,incident=j['trial'],stop=r.get('stop')))
     approved.update((j['trial'],j) for j in supplements)
     require(len(fresh)==len(done) and done<=set(approved) and all(
         r['config']==approved[r['trial']]['config'] and
@@ -92,7 +93,7 @@ def allocation(original, history, fresh):
         costs[r['config']].append(r['tokens'])
     for j in remaining:
         cost = round(mean([j['forecast'],*costs[j['config']]]))
-        yield dict(j,estimate=cost,reason='new_observation_after_infrastructure_stop'
+        yield dict(j,estimate=cost,reason='new_observation_after_incomplete_trace'
                    if 'incident' in j else 'original_repeat_deficit')
 
 
