@@ -114,7 +114,7 @@ python3 -m research.phase_iv6.panel_check current/trials.jsonl study released
 
 按配置指纹查询历史对照会命中 99 条记录。进一步逐字段匹配，15 条来自反馈标签不同的研究条件，严格视图仅保留 84 条，其中正确 24 条。不同标签可能实现相同语义，此处不借此推断干预效果。[分组统计](../../research/phase_iv6/comparison.py)按配置、工程对象、任务族、能力标签及历史同源组分别汇总。二值比例排除空值，启动比例保留空值。留一组范围用于观察单组影响，不是置信区间。成功率无法代表训练效果。
 
-新基线计划按 5 个独立轮次执行。每轮按固定摘要顺序覆盖清单，每次重新开始。服务标识为 deepseek-flash，关闭思考模式，无法核实跨日期权重相同。新基线完成前只提供可复核的历史对照。
+[实测基线](#跨阶段基线)按 5 个独立轮次执行。每轮按固定摘要顺序覆盖清单，每次重新开始。服务标识为 deepseek-flash，关闭思考模式，无法核实跨日期权重相同。历史对照与本次启动分表核算。
 
 ## 从历史观测到工程复验
 
@@ -353,4 +353,39 @@ python3 -m research.phase_iv6.finite --bind
 ```sh
 python3 -m research.phase_iv6.cycle current/trials.jsonl --n 2698
 python3 -m research.phase_iv6.exhaustion current/trials.jsonl next-budget
+```
+
+## 跨阶段基线
+
+[完整回执索引](windows/complete.jsonl)包含标准套件的五轮独立求解，以及两组新任务的三轮校准。前面的首轮记录是其中的子集。Quick 也是 Standard 的子集。总数只计 Standard、UART 和组合任务三行。
+
+| 面板 | 条件 × 次数 | 启动 | 提交 | 成功 | 失败 | 空奖励 | 完整修复链 | Token |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard | 27 × 5 | 135 | 123 | 49 | 72 | 14 | 10 | 4,280,830 |
+| 其中 Quick | 7 × 5 | 35 | 31 | 11 | 20 | 4 | 2 | 690,982 |
+| UART | 20 × 3 | 60 | 59 | 40 | 19 | 1 | 17 | 1,297,298 |
+| 组合任务 | 40 × 3 | 120 | 112 | 49 | 52 | 19 | 14 | 3,695,282 |
+
+Standard 的成功率按全部启动为 49/135，按有二值结论的试次为 49/121。11 个任务族中，字节访问任务占 35 次，成功 21 次。其余各族各有 10 次，成功 0 至 6 次。按任务族等权为 30.91%，每次去掉一个族再计算为 28% 至 34%。这是构成敏感性分析。24 个基础设计等权为 32.71%。历史来源关联仅有 6 组，不能将 27 项看成独立工程来源。
+
+4 个条件五次全部成功，6 个全部失败，11 个既成功过也失败过，另 6 个包含空奖励且没有同时观察到成功和失败。配置等权的 pass@1、pass@2、pass@3、pass@5 分别为 36.30%、46.67%、51.85%、59.26%。样本有限，这些值只描述当前服务和套件。
+
+315 次研究启动共 2,662 个请求，报告 9,273,410 个 Token，缓存命中 7,872,458 个，输出 764,309 个。高峰情景估算约 7.70 元。294 份交付均在新工作区[重新评分](windows/grades.jsonl)，判定和分类全部与原回执一致，包含 13 份提交后空奖励。此处复用同版本评分器，没有排除二者共有的判据盲区。工业抽查另按实际覆盖报告。
+
+```sh
+w=experiments/phase-iv6/windows
+python3 -m research.phase_iv6.baseline "$w" "$w/complete.jsonl" \
+  f1f038721286e5ce8c70c22b2ad3a692c75340038525f2c46fdfa644a68b48a2 panel-results
+python3 -m research.phase_iv6.regrade rechecked.jsonl
+cmp rechecked.jsonl "$w/grades.jsonl"
+```
+
+第一条 Python 命令在新目录写出逐试次的 `results.jsonl` 和分组统计 `counts.jsonl`。第二条需要 Icarus Verilog，可通过 `--prefix` 选择安装位置。两条都不需要模型密钥。重建 11,403 条联合记录时，使用包含初始 8,390 条记录的历史台账及两个完整索引。
+
+```sh
+c=experiments/phase-iv6/calibration
+python3 -m research.phase_iv6.unified combined study released current/trials.jsonl joint-3013 \
+  --index "$c/through-2698.jsonl" --sha256 136e838476dd1bdddf6661b7030e7db5af98107e318994c9bea4a3b0eee6a776 \
+  --wide "$w" "$w/complete.jsonl" f1f038721286e5ce8c70c22b2ad3a692c75340038525f2c46fdfa644a68b48a2
+python3 -m research.phase_iv6.matrix joint-3013/ledger.jsonl coverage-3013
 ```

@@ -12,7 +12,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。Phase IV 研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
 
-[跨阶段评测入口](experiments/phase-iv6/README.md#跨阶段评测入口)提供 7 项快速检查和 27 项标准候选。两者共享任务，可以导出公开初稿并独立评分。[首轮实测](experiments/phase-iv6/README.md#跨阶段评测和新工程任务的首轮结果)将历史对照、标准评测和新任务分开统计。
+[跨阶段评测入口](experiments/phase-iv6/README.md#跨阶段评测入口)提供 27 项标准评测，含 7 项快速检查。可以导出公开初稿、接入模型并独立评分。[实测基线](experiments/phase-iv6/README.md#跨阶段基线)覆盖 11 个任务族，每项独立求解 5 次。DeepSeek 在 135 次启动中正确交付 49 次。各任务族等权时成功率为 30.9%，说明任务构成会影响整体数字。
 
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。
 

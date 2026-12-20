@@ -8,7 +8,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
-| [跨阶段 Quick 与 Standard](../experiments/phase-iv6/README.md#跨阶段评测入口) | 27 个开放条件覆盖 11 个任务族，Quick 取其中 7 个。独立评分已验，新基线另计 | `python3 -m research.phase_iv6.panel list --quick` |
+| [跨阶段 Quick 与 Standard](../experiments/phase-iv6/README.md#跨阶段评测入口) | 27 个开放条件覆盖 11 个任务族，Quick 取其中 7 个。[每项五次的基线](../experiments/phase-iv6/README.md#跨阶段基线)另附交付复验 | `python3 -m research.phase_iv6.panel list --quick` |
 | [同步设计与检查器](../experiments/phase-iv6/README.md#从系统行为到逐拍检查) | 四个设计对象、两种交付、每种五个初稿。开放验证与工业对照通过，开发任务单列。 |
 | [UART 帧发送与逐拍检查](../experiments/phase-iv6/README.md#从同一串行帧派生发送器和引脚检查器) | 同源两种帧格式、两种交付、每种五个起点。工程对照已验，尚未计入正式评测 | `python3 -m research.phase_iv6.uart list` |
 | [六类状态、接口与检错任务](phase-iv-consumption.md) | 当前 52 份基础契约、392 种规格与起点及判据组合。旧显示与旧闪存分组单列，冻结清单另计 | `python3 -m research.phase_iv.suite summary --current`。查阅、重建与独立复验，运行配置不等于已求解会话 |
