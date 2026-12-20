@@ -8,6 +8,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| [UART 帧发送与逐拍检查](../experiments/phase-iv6/README.md#从同一串行帧派生发送器和引脚检查器) | 同源两种帧格式、两种交付、每种五个起点。工程对照已验，尚未计入正式评测 | `python3 -m research.phase_iv6.uart list` |
 | [六类状态、接口与检错任务](phase-iv-consumption.md) | 当前 52 份基础契约、392 种规格与起点及判据组合。旧显示与旧闪存分组单列，冻结清单另计 | `python3 -m research.phase_iv.suite summary --current`。查阅、重建与独立复验，运行配置不等于已求解会话 |
 | [扫描与主机并发更新](../experiments/phase-iv/README.md#扫描和主机同时写入时谁保留结果)（研究入口） | 一种设计来源，8 份契约、56 个完整模块设计与修复起点 | `python3 -m research.phase_iv.scan_gate` 核对控制和首次偏离 |
 | [双声道接收邮箱](../experiments/phase-iv/README.md#从引脚到带覆盖策略的接收邮箱)（研究入口） | 一种设计来源，12 份契约、60 个控制修复起点 | `python3 -m research.phase_iv.audio_gate` 核对开放与工业控制 |
