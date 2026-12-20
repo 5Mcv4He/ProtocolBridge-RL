@@ -75,14 +75,15 @@ def replay(doc,seen):
 
 
 def entry(doc,planned,seen):
-    partial = doc['schema']=='truncated-scope-1'
+    stalled = doc['schema']=='timeout-scope-1'
+    partial = stalled or doc['schema']=='truncated-scope-1'
     if partial:
         from .partial import replay as review
         a = review(doc,seen)
     else:
         a = replay(doc,seen)
     slot = doc['slot']
-    signals = reader.signals(doc if partial else dict(doc,public={},schema='public-stop-1' if a['tests'] else doc['schema']))
+    signals = reader.signals(dict(doc,schema='public-stop-1') if stalled else doc if partial else dict(doc,public={},schema='public-stop-1' if a['tests'] else doc['schema']))
     first = next((e['observation']['status'] for e in doc['trace']
                   if e['executed'] and e['action']['tool']=='test' and partial),'NONE')
     signals['disposition'] = 'interrupted'

@@ -75,7 +75,7 @@ def allocation(original, history, fresh):
             continue
         r = launches[j['trial']]
         if not r['reviewed']:
-            require((r['category']=='infrastructure_storage' or r.get('stop')=='truncated_call')
+            require((r['category'] in ('infrastructure_storage','simulation_inconclusive') or r.get('stop')=='truncated_call')
                     and r['reward'] is None and
                     r['interrupted'],'Unreviewed stop requires operator investigation')
             name = 'supplement-'+j['trial']

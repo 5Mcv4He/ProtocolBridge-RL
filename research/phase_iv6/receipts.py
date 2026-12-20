@@ -25,7 +25,7 @@ def verify(doc,planned,cells,seen):
             'Changed starting condition')
     require(delivery.configuration(slot,doc['task']['deliverable'])==planned['config'],
             'Changed delivery identity')
-    if doc['schema'] in ('storage-stop-1','truncated-scope-1'):
+    if doc['schema'] in ('storage-stop-1','truncated-scope-1','timeout-scope-1'):
         from .interruption import entry
         return scorecard.trial(entry(doc,planned,seen),doc)
     reader.check(doc,seen)
@@ -82,7 +82,7 @@ def load(root,index,pin):
         for row in rows:
             if not row['reviewed']:
                 require(row['interrupted'] and row['reward'] is None and
-                        (row['category']=='infrastructure_storage' or row.get('stop')=='truncated_call'),
+                        (row['category'] in ('infrastructure_storage','simulation_inconclusive') or row.get('stop')=='truncated_call'),
                         'Uninvestigated interruption')
                 if offset<len(original()):
                     interrupted.add(row['trial'])

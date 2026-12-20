@@ -10,7 +10,7 @@ from .calibration import DATA
 from .coverage import ROOT, read, digest, require
 
 WAVE1 = '8d60fc204f1ce983629c9ce5b106a70dec5f02da5951aa0f95af0cf6344808bd'
-PINS = {1413: WAVE1}
+PINS = {1413: WAVE1, 2698: '136e838476dd1bdddf6661b7030e7db5af98107e318994c9bea4a3b0eee6a776'}
 OWNERSHIP = '3842b12637c0f92cf34ac414b0864decc7ab20dae111fc900bd43e60c5928d63'
 
 
@@ -63,6 +63,10 @@ def run(history,n=1413,prefix=None,simulate=False):
         docs = {d['slot']['trial']:d for b in read(path) for d in read(DATA/b['batch']/'sessions.jsonl')
                 if d['slot']['trial'] in review.AUDITED.values()}
         result['challenges'] = investigate(docs,prefix)
+        if n==2698:
+            from .partial import diagnose
+            row, = [d for d in read(DATA/'core-2565-2661/sessions.jsonl') if d['schema']=='timeout-scope-1']
+            result['inconclusive'] = dict(diagnose(row,prefix))
     return result
 
 
