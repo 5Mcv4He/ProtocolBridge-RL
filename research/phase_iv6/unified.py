@@ -35,11 +35,11 @@ def appended(folder, index, pin):
         yield record,(t,r,'IV.6',visible,parents|set(previous[key]))
 
 
-def reconcile(packages, history, folder, index, pin, wide=None):
+def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None):
     require(digest(history)==json.loads((ROOT/'intake.json').read_text())['history'],'Wrong prior ledger')
     old = {x['trial']:x for x in read(history)}
     extra = ()
-    if wide:
+    if wide or field or allowance:
         from .panel_rows import rows as load_windows
         seen = set()
         for entry in read(index):
@@ -48,7 +48,15 @@ def reconcile(packages, history, folder, index, pin, wide=None):
                     rid = call['response']['id']
                     require(rid not in seen,'Duplicate request')
                     seen.add(rid)
-        extra = load_windows(*wide,seen)
+        if wide:
+            extra = load_windows(*wide,seen)
+        if field:
+            from .field import rows as load_field
+            for group in field:
+                extra = chain(extra,load_field(*group[:3],seen,old))
+        if allowance:
+            from .allowance import rows as load_change
+            extra = chain(extra,load_change(*allowance,history,seen))
     rows, info = inventory.collect(*packages,extra=chain(joint.additions(joint.ROLES),
                                                        appended(folder,index,pin),extra))
     structure.enrich(rows)
@@ -59,6 +67,18 @@ def reconcile(packages, history, folder, index, pin, wide=None):
                 require(r['joint'],'Unlinked new design')
                 continue
             base = old[r['reference_trial']]
+            if r['study_role']=='allowance':
+                require(base['config']==r['parent_config'] and r['joint'] and r['inherited']
+                        and all(base[k]==r[k] for k in ('family','initial','spec','verifier','feedback',
+                                                        'file','provider','model'))
+                        and dict(base['limits'],tests=r['limits']['tests'])==r['limits'],
+                        'Additional changes beyond test cap')
+                continue
+            if r['study_role']=='field_calibration':
+                require(base['config']==r['condition']!=r['config'] and r['joint'] and r['inherited']
+                        and all(base[k]==r[k] for k in ('family','initial','spec','verifier','feedback','file')),
+                        'Bad historical renewal link')
+                continue
             require(all(base[k]==r[k] for k in ('config','family','initial','spec','verifier',
                                                  'limits','feedback','file','model','provider')),
                     'Incompatible accounting')
@@ -82,10 +102,18 @@ def reconcile(packages, history, folder, index, pin, wide=None):
     return rows, info
 
 
-def evidence(rows):
+def evidence(rows,field=None):
     """These links are a lower bound. No inference from presence of industrial tools."""
     index = {r['trial']:r for r in rows}
     links = defaultdict(list)
+    if field:
+        from .field import industrial
+        for group in field:
+            for trial,job in industrial(*group):
+                require(index[trial]['study_role']=='field_calibration' and
+                        (job['stage']!='live terminal' or index[trial]['source']==job['source']),
+                        'Industrial evaluation on different candidate')
+                links[trial].append(job)
     for r in participation.link(rows)['linked']:
         links[r['trial']].extend(r['jobs'])
     if any(r['phase']=='IV.6' for r in rows):
@@ -204,20 +232,29 @@ def main():
     p.add_argument('--index',type=Path)
     p.add_argument('--sha256',default=calibration.INDEX)
     p.add_argument('--wide',nargs=3,metavar=('DIRECTORY','INDEX','SHA256'))
+    p.add_argument('--allowance',nargs=3,metavar=('DIRECTORY','INDEX','SHA256'))
+    p.add_argument('--field',nargs=5,action='append',default=[],
+                   metavar=('DIRECTORY','INDEX','SHA256','JOBS','JOBS_SHA256'))
     a = p.parse_args()
     packages = (a.combined,a.study,a.released)
     index = a.index or a.folder/'index.jsonl'
     wide = (Path(a.wide[0]),Path(a.wide[1]),a.wide[2]) if a.wide else None
-    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide)
+    field = [(Path(r),Path(i),s,Path(j),d) for r,i,s,j,d in a.field]
+    cap = (Path(a.allowance[0]),Path(a.allowance[1]),a.allowance[2]) if a.allowance else None
+    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap)
     dest = a.destination
     dest.mkdir()
     scope,decisions = eligibility.review(rows,info)
-    ledger = freeze(dest/'ledger.jsonl',evidence(rows))
+    ledger = freeze(dest/'ledger.jsonl',evidence(rows,field))
     uses = freeze(dest/'eligibility.jsonl',decisions)
     stats = dict(ledger=ledger,uses=uses,scope=scope,index=digest(index),history=digest(a.history),
                  phases=Counter(r['phase'] for r in rows),lineage=info)
     if wide:
         stats['panel_index'] = wide[2]
+    if cap:
+        stats['allowance_index'] = cap[2]
+    if field:
+        stats['field_index'] = [dict(index=g[2],jobs=g[4]) for g in field]
     freeze(dest/'manifest.jsonl',[stats])
     print(ledger,stats['phases'])
 

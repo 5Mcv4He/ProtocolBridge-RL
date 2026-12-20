@@ -389,3 +389,33 @@ python3 -m research.phase_iv6.unified combined study released current/trials.jso
   --wide "$w" "$w/complete.jsonl" f1f038721286e5ce8c70c22b2ad3a692c75340038525f2c46fdfa644a68b48a2
 python3 -m research.phase_iv6.matrix joint-3013/ledger.jsonl coverage-3013
 ```
+
+## 历史工业任务在当前环境能否再次交付
+
+对[通过正负对照的 24 项任务](finite-checks.jsonl)分别进行两次 DeepSeek 求解。第一轮从四项先导开始，第二轮按任务编号逆序执行。每次保留原规格、初始文件和功能判据，使用当前四动作环境，最多 20 个动作、20 次请求、4 次公开测试。历史主实验的 DeepSeek 组为 56/72。服务日期和环境身份不同，下面的结果单独计数，不能合并为五次同版本重复。
+
+| 同一起点的两次独立求解 | 条件数 | 提交 | 正确交付 |
+|---|---:|---:|---:|
+| I²C 字节和字接收器，从零实现 | 2 | 4 | 0 |
+| I²C 对应的骨架补全 | 2 | 4 | 4 |
+| RFFE 两种寄存器、SWD 读取 | 3 | 6 | 0 |
+| 其他设计、检查器、激励和综合修复 | 17 | 34 | 34 |
+
+[48 次独立会话](finite/index.jsonl)全部提交并获得二值结果。38 次正确，涉及 36 份不同的正确文件。36 次首测通过，2 次出现完整修复链，8 次提交的终稿未经公开测试。四个 I²C 起点的差异与已有结构有关，但每个起点只有两次，无法仅据此判断失败源于架构规划。
+
+[工业作业摘要](finite/field-jobs.jsonl)逐个对应 77 次公开测试和 48 次终评，分别约 2,052 和 1,153 秒。包含 117 份编译日志、127 份仿真日志、12 份综合日志和 40 份等价检查日志。工具可在同一作业中组合。保留评分不在此明细中。297 次模型请求报告 1,504,486 个 Token。
+
+[独立引脚检查](finite/pins.jsonl)覆盖 14 份串行交付。I²C 和 SWD 各用两种采样相位，RFFE 使用独立的读回观测器。24 次检查均与终评成败方向一致。I²C 的反例涉及应答保持窗口或应答缺失，SWD 涉及驱动方向，RFFE 涉及总线归属或数据未被有效驱动。有限观测不能证明完整等价，也不能把观察到的第一个异常直接当作唯一根因。
+
+以下命令只在本地复算，第二条需要 Icarus Verilog。原始终评使用商业工具。复算公开记录无需连接模型服务。
+
+```sh
+f=experiments/phase-iv6/finite
+fi=d1b7afdc68935a3b293c258005eb2586fe451b9c6e56833547065d9c50b3c829
+fj=bf8cf735e62fb56d1465679a977087aee8b141dd627951fb88c3dd655675e6c5
+python3 -m research.phase_iv6.field current/trials.jsonl "$f" "$f/index.jsonl" finite-report \
+  --sha256 "$fi" --jobs "$f/field-jobs.jsonl" "$fj"
+python3 -m research.phase_iv6.field_pins "$f" "$f/index.jsonl" recheck.jsonl --sha256 "$fi"
+```
+
+在上文的联合统计命令中追加 `--field "$f" "$f/index.jsonl" "$fi" "$f/field-jobs.jsonl" "$fj"` 并使用新输出目录，即可按照历史来源和本次提交的实际内容重算隔离关系。

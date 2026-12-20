@@ -64,3 +64,38 @@ if __name__=='__main__':
     records = [x for group in groups.values() for x in group]
     print(len(groups),Counter(x['observed']['schema'] for x in records),
           Counter(t['name'] for x in records for t in x['logs']),sum(x['seconds'] for x in records))
+
+
+def cases():
+    from research.cross_model_v1 import campaign
+    from .renewal import LEGACY
+    inventory,_ = campaign.inventory(LEGACY)
+    result = {}
+    for k,pair in controls().items():
+        case = inventory[k]
+        require(case['kind']=='activity' and not case['alias'] and case['status']=='qualified'
+                and case['gate']==pair[0]['gate'] and case['task_id']==pair[0]['task']
+                and case['public_tests']==4,'Changed legacy activity')
+        result[k] = case
+    return result
+
+
+def batches(roster):
+    """Interleave activity families. Reverse the full order for the second pass."""
+    from dataclasses import asdict
+    from research.phase_ii.intervention import Limits
+    families = defaultdict(list)
+    for k,case in sorted(roster.items(),key=lambda t:t[1]['task_id']):
+        families[case['family']].append(k)
+    buckets = sorted(families.values(),key=lambda g:(len(g),g[0]))
+    keys = [group[i] for i in range(max(map(len,buckets))) for group in buckets if i<len(group)]
+    for n,order in enumerate((keys,keys[::-1]),1):
+        for i in range(0,len(order),4):
+            slots = []
+            for key in order[i:i+4]:
+                x = roster[key]
+                slots.append(dict(trial=f"activity46-{n}-{x['task_id']}",condition=key,task=x['task_id'],
+                                  initial=x['initial'],spec=x['spec'],verifier=x['verification'],
+                                  kind=x['family'],origin=x['start'],arm='A',feedback='category',
+                                  bank=PIN,limits=asdict(Limits(x['public_tests'],False))))
+            yield f'activity-w{n}-{i//4:02d}',slots
