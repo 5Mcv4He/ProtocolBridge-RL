@@ -37,3 +37,16 @@ class Cut(TestCase):
                 next(iter(other[path].values()))['source_sha256']='bad'
             with self.assertRaises((ValueError,AssertionError)):
                 partial.replay(other,set())
+
+
+class RepeatComparison(TestCase):
+    def test_nulls_are_not_failures(self):
+        from research.phase_iv6.switches import summary
+        base = dict(historical_starts=1,previous='correct',group='x',unchanged_file=False,
+                    tokens=250,prior_tokens=300)
+        rows = [dict(base,current=k) for k in ('null','interrupted','pending','failed','correct')]
+        rows += [dict(base,current='failed',historical_starts=2),dict(base,group='y',current='failed')]
+        x = summary(rows)
+        self.assertEqual((x['frame'],x['singletons'],x['pending'],x['observed']),(7,6,1,5))
+        self.assertEqual((x['binary_pairs'],x['changed_binary']),(3,2))
+        self.assertEqual(x['group_equal_change_rate'],0.75)

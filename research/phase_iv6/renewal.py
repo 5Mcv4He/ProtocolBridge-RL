@@ -7,7 +7,7 @@ from statistics import mean
 
 from research.cross_model_v1 import campaign
 from .coverage import ROOT, freeze, read, digest, require, order
-from .matrix import gaps, frame_starts
+from .matrix import gaps, new_starts
 from .stability import progress
 
 LEGACY = Path('experiments/cross-model-v1/registry')
@@ -122,7 +122,7 @@ def plan(history, folder, index, pin, out):
             'Changed qualification snapshot')
     old = list(legacy(prior,list(read(ROOT/'bindings.jsonl'))))
     # Leave the prospective inventory at its frozen cut. Track additions separately by verified config.
-    needs = list(engineering(gaps(prior,list(frame_starts()))))
+    needs = list(engineering(gaps(prior,list(new_starts()))))
     out.mkdir()
     seals = {k:freeze(out/(k+'.jsonl'),rows) for k,rows in
              [('work',jobs),('legacy',old),('directions',needs)]}

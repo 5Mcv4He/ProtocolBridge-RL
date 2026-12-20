@@ -86,6 +86,44 @@ def evidence(rows):
             else:
                 continue
             links[trial].append(dict(tool='VCS',stage=stage,file=jobs.name,index=i))
+        from . import checkpoint
+        path = calibration.DATA/'second.jsonl'
+        require(digest(path)==checkpoint.SAMPLE,'Changed second sample receipts')
+        cut = calibration.DATA/'through-0878.jsonl'
+        require(digest(cut)==checkpoint.PIN,'Changed selection frame')
+        verified = {}
+        for b in read(cut):
+            d = calibration.DATA/b['batch']
+            require(digest(d/'manifest.json')==b['seal'] and
+                    digest(d/'results.jsonl')==json.loads((d/'manifest.json').read_text())['results'],
+                    'Unbound selection inputs')
+            verified.update((r['trial'],r) for r in read(d/'results.jsonl'))
+        for i,j in enumerate(read(path)):
+            trial = j['title']
+            if trial not in index:
+                continue
+            row = index[trial]
+            require(row['phase']=='IV.6' and row['submitted'] and row['reward'] in (0,1),
+                    'Bad sample identity')
+            pattern = row['family']=='pin_atpg'
+            require(verified[trial]['source']==row['source'] and verified[trial]['reward']==row['reward']
+                    and j['observation']['status']==('pass' if pattern or row['reward'] else 'counterexample'),
+                    'Inconsistent observation')
+            links[trial].append(dict(tool='VCS',file=path.name,index=i,
+                                     stage='pin response replay' if pattern else 'submitted RTL or circuit'))
+    from . import radio_review
+    path = ROOT/'radio.jsonl'
+    require(digest(path)==radio_review.PIN,'Changed RFFE checks')
+    for i,j in enumerate(read(path)):
+        if not j['original']:
+            continue
+        trial = j['case']
+        row = index[trial]
+        require(row['source']==j['industrial']['source'] and row['category']==j['original']
+                and row['submitted'] and row['reward']==0,'Wrong RFFE source or grade')
+        tools = ['VCS'] if j['original']=='compile_error' else ['VCS','RFFE VIP']
+        links[trial].extend(dict(tool=tool,stage='RFFE compile' if len(tools)==1 else 'RFFE readback',
+                                 file=path.name,index=i) for tool in tools)
     for r in rows:
         entries = links.get(r['trial'],[])
         yield dict(r,industrial_evidence=sorted({x['tool'] for x in entries}) or ['not linked in panel'],

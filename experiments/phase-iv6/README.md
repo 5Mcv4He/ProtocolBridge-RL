@@ -194,3 +194,19 @@ python3 -m unittest tests.test_edges_iv6
 python3 -m research.phase_iv6.checkpoint current/trials.jsonl --simulate
 python3 -m unittest tests.test_repeat_iv6
 ```
+
+## 同一初稿再做一次，结果是否稳定
+
+把累计快照和初始清单按配置对齐，每项只取第一轮新增观测。原来只启动过一次的 1,271 个配置里，本快照已覆盖 843 个。其中 783 对两次都有二值判定，261 对结果改变，包含 126 对由失败变正确和 135 对由正确变失败。其余新增观测有 55 个完整但无二值判定、5 个中断。两次都有提交摘要的 792 对中，27 对提交了逐字相同的文件。
+
+这说明对这批已复测配置，仅凭一次结果判断难度会丢失重要信息。结果变化发生在独立会话之间，不能算成同一会话内的修复。首批覆盖受任务排序影响，同源组也只有 6 个。跨日期的服务别名相同，不保证权重相同。下面的命令保留尚未覆盖的条件，并将出现过两次启动的历史配置单独标识。
+
+```sh
+base=experiments/phase-iv6/calibration
+python3 -m research.phase_iv6.unified combined study released current/trials.jsonl linked \
+  --index "$base/through-0878.jsonl" --sha256 d5871f9e633c5a1f2033e58fb15787299bb5b1795555af075510988ecf8aaa11
+python3 -m research.phase_iv6.switches linked stability
+python3 -m research.phase_iv6.matrix linked/ledger.jsonl coverage
+```
+
+工业证据索引区分候选源码仿真、门级响应复核、单独边界检查与仅编译的作业。同一次仿真可以同时用到 VCS 和协议验证 IP，按任务或试次统计时需要去重。能力矩阵也会列出已经完成工程对照、尚无新模型结果的任务。任务缺口与模型运行缺口分别计数。

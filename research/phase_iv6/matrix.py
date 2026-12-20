@@ -74,6 +74,17 @@ def frame_starts():
                    condition=s['condition'],parent=p.parent)
 
 
+def new_starts():
+    from . import edges
+    yield from frame_starts()
+    for slot,_,_,p in edges.catalog():
+        yield dict(family=p.family,task=p.name,origin=slot['origin'],
+                   activity='scoreboard' if p.observer and p.family=='timestamp_capture' else
+                   'checker_design' if p.observer else
+                   {'design':'implementation','scaffold':'completion'}.get(slot['origin'],'debug'),
+                   condition=slot['condition'],parent=p.family)
+
+
 def gaps(rows,prototypes=(),active=None):
     if active is None:
         active = current_configs(rows)
@@ -152,4 +163,4 @@ if __name__=='__main__':
     parser.add_argument('history',type=Path)
     parser.add_argument('destination',type=Path)
     args = parser.parse_args()
-    print(json.dumps(build(args.history,args.destination,list(frame_starts()))))
+    print(json.dumps(build(args.history,args.destination,list(new_starts()))))
