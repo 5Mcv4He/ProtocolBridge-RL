@@ -43,7 +43,9 @@ def rows(root,index,pin,history,seen):
                     'Unbound public allowance')
             t,full,_,visible,parents = next(delivery.joined([(dict(r,parent=s.get('parent_trial')),doc)]))
             row = inventory.normalize(t,full,'IV',visible,s,doc.get('stop',{}).get('reason',doc['schema']))
-            row.update(phase='IV.6',study_role='allowance',cohort=path.name,
+            # New experimental caps do not expand the frozen Phase IV catalog.
+            require(row['status']=='current','Intervention lost its current parent')
+            row.update(phase='IV.6',study_role='allowance',status='followup',cohort=path.name,
                        reference_trial=x['trials'][0],parent_config=x['parent'])
             runs.append(row)
             yield row,(t,full,'IV.6',visible,parents|set(x['trials']))
