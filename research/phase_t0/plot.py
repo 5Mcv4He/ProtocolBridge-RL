@@ -1,5 +1,6 @@
-"""Rebuild standalone loss/engineering figures from actual private run records."""
+"""Rebuild standalone loss/engineering figures from public tables or private runs."""
 import argparse
+import csv
 import json
 from pathlib import Path
 import matplotlib
@@ -15,13 +16,23 @@ def main():
     p.add_argument('storage',type=Path)
     p.add_argument('out',type=Path)
     a=p.parse_args();runs=a.storage/'runs'
+    public = (a.storage/'steps.csv').is_file()
+    if public:
+        with (a.storage/'steps.csv').open() as f:
+            steps = list(csv.DictReader(f))
+        doc = json.loads((a.storage/'summary.json').read_text())
+        evaluations = {e['name']:e for e in doc['evaluations']}
     a.out.mkdir(parents=True,exist_ok=True)
     fig,axes=plt.subplots(1,2,figsize=(11,4.1),layout='constrained')
     for name,label,paths in [
       ('r1','Historical targets',[runs/'formal15-raw/model/steps.jsonl']),
       ('r2','Consistent targets',[runs/'formal15-consistent/model/steps.jsonl'])]:
-        if not all(f.exists()for f in paths):continue
-        rows=[r for path in paths for r in load(path)]
+        if public:
+            rows = [dict(loss=float(x['loss'])) for x in steps if x['run']==paths[0].parents[1].name]
+            assert len(rows)==152
+        else:
+            if not all(f.exists()for f in paths):continue
+            rows=[r for path in paths for r in load(path)]
         y=np.array([r['loss']for r in rows]);x=np.arange(1,len(y)+1)
         color={'r1':'tab:orange','r2':'tab:green'}[name]
         axes[0].plot(x,y,alpha=.18,lw=.7,color=color)
@@ -32,11 +43,11 @@ def main():
     entries=[('formal15-base','Base'),('formal15-raw-eval','Historical SFT'),
              ('formal15-consistent-eval','Consistent SFT'),('formal15-seed22-eval','Historical seed22'),
              ('formal15-online-eval','Online REINFORCE')]
-    entries=[(d,label)for d,label in entries if(runs/d/'evaluation/summary.json').exists()]
+    entries=[(d,label)for d,label in entries if public or (runs/d/'evaluation/summary.json').exists()]
     keys=['same_source_unseen','unseen_combination','independent_source']
     x=np.arange(3);width=.8/max(1,len(entries))
     for i,(directory,label)in enumerate(entries):
-        summary=json.loads((runs/directory/'evaluation/summary.json').read_text())
+        summary=evaluations[directory] if public else json.loads((runs/directory/'evaluation/summary.json').read_text())
         axes[1].bar(x-.4+width*(i+.5),[summary['groups'][k]['correct']for k in keys],width,label=label)
     axes[1].set(xticks=x,xticklabels=['Same source\nnew starts','New rule\ncombinations','Independent\nsource'],
                 ylabel='Strict functional passes / 8',ylim=(0,8.8),title='Frozen greedy pass@1; memory excluded')
