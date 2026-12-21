@@ -213,3 +213,22 @@ python3 -m research.phase_v.isolate_entry controls --prefix "$IV"
 ```bash
 python3 -m research.phase_v.mapped --prefix "$IV" --yosys "$YOSYS" --out audit-rebuilt
 ```
+
+### 复位优先级与真实交付抽查
+
+突发事务的记分板应该识别没有归属的返回。复位与返回同时出现时，契约要求设备把各输出清零。[一份真实交付](development/slots-round1-from040/records.jsonl)（`slots-round1-043`）虽然清除了持有标志，仍把复位期间的返回判成没有归属。它通过了 272 个公开采样点，在终局编号 14 的样本上误报。仅让复位和返回同时为高就足以在第一拍复现。[两套仿真器](slot-witness.jsonl)都观察到该错误。研究者给无主响应判断补上复位条件，单独重跑后通过最小场景和 3,936 个终局采样点。原奖励保持为零。
+
+[746 次开发交互](development/summary746.jsonl)包括 703 次提交、426 次成功、272 次失败、48 次空奖励和 100 条完整修复链。扩展台账时沿用原 91 项需求，其中无匹配观测从 32 项减至 5 项，缺少当前运行记录从 9 项减至 0 项。缺少第二个确认来源组的项目从 47 项增至 83 项。以前没有运行记录的需求在获得观测后也要接受来源检查。相同文件和共享组件还能把原有组连到一起。
+
+- **跨工具检查**从前 666 次的 631 份提交中，按适用任务集合、任务族、记分板角色和结果分层。从 401 份可复跑的成功或功能反例中，每个非空层按固定摘要取一份。[45 份实际交付](replay666.jsonl)覆盖 15 个任务族，24 份通过、21 份失败。Icarus 与 VCS 使用相同的输入和预期值，首个差异或通过采样数一致。VCS 编译累计 53.02 秒，仿真累计 14.21 秒。抽查不能估计总体误判率。
+- **独立复位检查**从 746 次中选择七个同步任务集合内的全部成功和功能反例。直接按接口规定生成复位期输出，检查输入字段的极值组合、单比特扰动和检查器误报。284 份原成功稿通过，184 份原失败稿有 60 份也在此处失败，涉及 13 个任务族，包括 32 份出现未知电平的交付。这不证明所有错误都是复位引起的。[完整记录](reset746.jsonl)不改写原有评分。
+
+以下命令从[联合台账及编辑索引](#从已有实验查找工程缺口)和发布的交互重建统计，重跑开放检查并核对工业回执。新执行的耗时和摘要可能变化，核对复位时应比较逐试次来源及首个引脚差异。
+
+```bash
+D=experiments/phase-v
+python3 -m research.phase_v.atlas "$LEDGER" "$EDITS" "$D/development" "$D/development/atlas746.jsonl" out746 --sha256 e54a57f84d37abeaf7f18cdbea9abfcae36f642fd35fef958c82ee1f5ba1c039
+cmp out746/summary.jsonl "$D/development/summary746.jsonl"
+python3 -m research.phase_v.submission_audit out746/additional.jsonl "$D/development" "$D/replay666.jsonl" --prefix "$IV"
+python3 -m research.phase_v.reset_review out746/additional.jsonl "$D/development" reset-new.jsonl --prefix "$IV" --sha256 5c0510627a6e54c2f9b46d307f2d9b65cebec2848a9221a0f6361b23f2886200
+```

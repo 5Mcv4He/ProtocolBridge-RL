@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from collections import Counter
 from research.phase_iv6 import baseline,stability
 from research.phase_iv6.coverage import read,digest,require
-from . import property_review,research,history
+from . import interruptions,property_review,slot_review,research,history
 
 
 def collect(bank,repeats,folder,index,pin,seen,versions):
@@ -17,18 +17,19 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     for (name,pairs),ref in zip(blocks,refs,strict=True):
         require(ref['batch']==name,'Unrecognized batch')
         docs = list(read(folder/name/'records.jsonl'))
-        rules = bank.stem=='properties'
+        rules = {'properties':property_review,'slots':slot_review}.get(bank.stem)
         sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
-        with property_review.review(sources) if rules else nullcontext():
-            batch,counts = baseline.verify_batch(folder,ref,pairs,seen)
+        with rules.review(sources) if rules else nullcontext():
+            check = interruptions if any(d["schema"]==interruptions.SCHEMA for d in docs) else baseline
+            batch,counts = check.verify_batch(folder,ref,pairs,seen)
         batches.append(dict(batch=name,**counts))
         for r,doc in zip(batch,docs,strict=True):
             trial = r['trial']
-            require(trial not in versions and r['reviewed'] and (not r['public_gap'] or rules),
+            require(trial not in versions and (r['reviewed'] or r['interrupted']) and (not r['public_gap'] or rules),
                     'Unresolved or duplicate trial')
             if r['public_gap']:
                 require(doc['audit']['reward']==0,'Wrong terminal outcome')
-                r = dict(r,witness=property_review.evidence(doc['slot'],doc['submission']))
+                r = dict(r,witness=rules.evidence(doc['slot'],doc['submission']))
             versions[trial] = history.edits(doc)
             rows.append(dict(r,window=name,arm=doc['slot']['arm'],
                              parent_trial=doc['slot'].get('parent_trial')))
