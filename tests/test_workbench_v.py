@@ -44,3 +44,17 @@ class EntryTests(unittest.TestCase):
         collision.confirmation()
         with self.assertRaises(ValueError):
             collision.verify({},dict(status='counterexample',index=2,expected='1',actual='0'))
+
+    def test_reproduce_two_distinct_missed_assertions(self):
+        from research.phase_v import collision,property_review,research
+        slots = {s['trial']:s for _,pairs in research.blocks(w.BANKS['properties'],1)
+                 for _,s in pairs}
+        for trial,src in [(collision.TRIAL,collision.SOURCE),
+                          ('properties-round1-022','(complete && strobed) |=> (!hw_set || !clear);')]:
+            slot = slots[trial]
+            proof = property_review.evidence(slot,src)
+            self.assertNotEqual(proof['expected'],proof['observed'])
+            with self.assertRaises(ValueError):
+                property_review.evidence(slot,src.replace('|=>','|->').replace('(hw_set','(!hw_set'))
+            with self.assertRaises(ValueError):
+                property_review.evidence(dict(slot,spec='0'*64),src)

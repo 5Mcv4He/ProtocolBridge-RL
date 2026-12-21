@@ -1,30 +1,8 @@
-"""Bind every request to a planned trial, including the VCS-confirmed public gap."""
-from contextlib import contextmanager
-from pathlib import Path
-
-from research.phase_iii import exchange
+"""Recheck a complete research cohort, including public/terminal disagreements."""
+from contextlib import nullcontext
 from research.phase_iv6 import baseline,stability
 from research.phase_iv6.coverage import read,digest,require
-from . import collision,research,history
-
-
-@contextmanager
-def reviewed(cells,folder):
-    # Single-process offline reader. The scoring and action paths remain intact.
-    previous = exchange.behavior
-    try:
-        for item,slot in cells:
-            if slot['trial']==collision.TRIAL:
-                doc, = (r for r in read(folder/'records.jsonl') if r['slot']==slot)
-                require(doc['submission']==collision.SOURCE and doc['audit']['reward']==0 and
-                        doc['audit']['source']==collision.SHA and
-                        doc['slot']['task']=='apb-register-contract-v1_write_collision_property_v1',
-                        'Unexpected public gap')
-                collision.confirmation()
-                exchange.behavior = collision.reviewed
-        yield
-    finally:
-        exchange.behavior = previous
+from . import property_review,research,history
 
 
 def collect(bank,repeats,folder,index,pin,seen,versions):
@@ -32,13 +10,19 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     rows,batches = [],[]
     for (name,pairs),ref in zip(research.blocks(bank,repeats),read(index),strict=True):
         require(ref['batch']==name,'Unrecognized batch')
-        with reviewed(pairs,folder/name):
+        docs = list(read(folder/name/'records.jsonl'))
+        rules = bank.stem=='properties'
+        sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
+        with property_review.review(sources) if rules else nullcontext():
             batch,counts = baseline.verify_batch(folder,ref,pairs,seen)
         batches.append(dict(batch=name,**counts))
-        for r,doc in zip(batch,read(folder/name/'records.jsonl'),strict=True):
+        for r,doc in zip(batch,docs,strict=True):
             trial = r['trial']
-            require(trial not in versions and r['reviewed'] and r['public_gap']==(trial==collision.TRIAL),
+            require(trial not in versions and r['reviewed'] and (not r['public_gap'] or rules),
                     'Unresolved or duplicate trial')
+            if r['public_gap']:
+                require(doc['audit']['reward']==0,'Wrong terminal outcome')
+                r = dict(r,witness=property_review.evidence(doc['slot'],doc['submission']))
             versions[trial] = history.edits(doc)
             rows.append(dict(r,window=name,arm=doc['slot']['arm'],
                              parent_trial=doc['slot'].get('parent_trial')))
