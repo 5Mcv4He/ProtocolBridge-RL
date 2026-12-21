@@ -16,6 +16,7 @@ ROLES = dict(consolidate.ROLES, **{
     'axil_to_apb4_decoupled_004':('conversion','write adapter','independent channel capture'),
     'axil_to_apb4_router_002':('routing','two-target path','target identity'),
     'axil_to_apb4_queue_003':('interconnect','read adapter','slot retirement'),
+    'lin_service':('serial','decoded LIN subscriber','checksum and publication'),
     'spmi':('power_management_bus','command endpoint','address selection'),
     'isolated_power_domain':('power','isolation monitor','power transition'),
     'burst_audit':('verification','return monitor','tag attribution'),

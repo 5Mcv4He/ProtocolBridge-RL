@@ -191,3 +191,11 @@ cmp atlas600/summary.jsonl "$d/summary600.jsonl"
 python3 -m research.phase_v.radio_entry controls --prefix "$IV"
 python3 -m research.phase_v.isolate_entry controls --prefix "$IV"
 ```
+
+### 一帧何时可以交给软件
+
+帧接收器必须区分正在接收的数据和已经允许软件读取的数据。以 LIN 外设为例，软件可能恰好在一帧通过校验时取走旧字。能否在该拍复用空间，决定新字应被保存还是丢弃。两种行为都可以成为合法设计，取决于接口契约。
+
+[`frames`](../../task_families/frame_commit/design.py) 在解码后的接口上复用提交与取走逻辑。SPMI 侧检查地址、两个数据字节的奇校验和字节顺序。LIN 侧检查受保护标识符、含回卷进位的校验和，以及标识符是否参与累加。每侧四份契约，每份都可交付设备或独立预测并检查输出的记分板。五种起点包括完整设计、补全提交逻辑、两种单故障和双故障修复。共 80 个研究配置。此处不评测物理总线仲裁或位级收发。
+
+[公共输入交叉测试](../../tests/test_frames_v.py)给各个实现规则提供相同输入。只比较各自正确帧的输出，可能看不到两种校验方式的区别。另有 [288 次开放仿真](frames-open.jsonl)和 [16 组 VCS 作业](frames-vcs.jsonl)核对合法实现和错误见证。VCS 重放终局控制，使用同一个[独立于 RTL 的帧组装模型](../../task_families/frame_commit/score.py)，没有调用串行 VIP。开放复跑使用 `python3 -m research.phase_v.frames_entry controls --prefix "$IV"`。
