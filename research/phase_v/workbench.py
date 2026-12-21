@@ -21,10 +21,11 @@ from .services_entry import SERVICES
 from .property_suite import Properties
 from .repairs import RepairBank
 from .reset_pairs import ResetBank
+from .recovery import RecoveryBank
 from research.phase_iv6.coverage import digest,require
 
 BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,MAPPING,FRAMES,SUPERVISORS,RADIO,ISOLATE,Properties(),RepairBank(),ResetBank(),
-                                  DIAGNOSIS,DECLARATIONS)}
+                                  DIAGNOSIS,DECLARATIONS,RecoveryBank())}
 
 
 def inventory():
