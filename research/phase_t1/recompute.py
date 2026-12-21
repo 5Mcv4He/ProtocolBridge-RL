@@ -1,0 +1,235 @@
+"""Standard-library recomputation from public, per-case numeric records."""
+import argparse
+from collections import Counter,defaultdict
+import csv
+import json
+import math
+from pathlib import Path
+import random
+from statistics import mean,pstdev
+
+
+def read(root,name):
+    with (root/(name+'.csv')).open() as f:
+        return list(csv.DictReader(f))
+
+
+def groups(data,key):
+    pools=defaultdict(list)
+    for x in data:
+        pools[x[key]].append(x)
+    return pools
+
+
+def tally(data):
+    def count(k):
+        return sum(int(x[k] or 0) for x in data)
+    valid=[x for x in data if x['reward']!='']
+    for x in data:
+        assert (x['reward']!='')==(x['executable']=='1')
+        if x['reward']!='':
+            assert (x['reward']=='1')==(int(x['errors'])==0)
+            if x['new_errors']:
+                assert int(x['original'])-int(x['eliminated'])+int(x['new_errors'])==int(x['errors'])
+    return dict(n=len(data),correct=count('reward'),delivered=count('delivered'),legal=count('syntax'),
+          compiled=count('compiled'),valid=len(valid),cap=count('cap'),timeout=count('timeout'),
+          tokens=count('length'),copied=count('output_seen'),memorized_input=count('prompt_seen'),
+          contract_seen=count('contract_seen'),valid_rows=sum(int(x['total'])for x in valid),
+          wrong_rows=count('errors'),edge_rows=count('boundary'),edge_errors=count('boundary_errors'),
+          old=count('original'),eliminated=count('eliminated'),regressed=count('new_errors'),
+          regressible=sum(int(x['total'])-int(x['original'])for x in valid if x['original']),
+          some_regression=sum(int(x['new_errors'] or 0)>0 for x in valid))
+
+
+def population(data):
+    return [x for x in data if x['level']!='G0']
+
+
+def passed(x):
+    return int(x['reward']=='1')
+
+
+def describe(panel,data):
+    g=population(data)
+    result=dict(overall=tally(g),levels={k:tally(v)for k,v in groups(data,'level').items()},
+                objects={k:tally(v) for k,v in groups(g,'obj').items()})
+    if panel in ('pairs','orth'):
+        pairs=[(x,y)for x,y in zip(g[::2],g[1::2],strict=True)]
+        assert all(x['obj']==y['obj'] and x['contract']!=y['contract'] for x,y in pairs)
+        result['pairs']=dict(n=len(pairs),same=sum(x['text_id']==y['text_id'] for x,y in pairs),
+            both=sum(passed(x)*passed(y)for x,y in pairs))
+    if panel=='blocked':
+        result['multi']=sum(x['correct']>1 for x in result['objects'].values())
+    if panel=='history':
+        result['forms']={k:tally(v)for k,v in groups(g,'form').items()}
+    if panel=='development':
+        result['exact_train']=tally([x for x in data if x['prompt_seen']=='1'])
+    return result
+
+
+def compare(by_run,left,right,cluster='obj',draws=4000):
+    """Paired difference right minus left. Cluster-resample after averaging initialization seeds."""
+    scores=defaultdict(list)
+    seed_diffs=[]
+    wins=losses=total=0
+    for a,b in zip(left,right,strict=True):
+        pairs=list(zip(population(by_run[a]),population(by_run[b]),strict=True))
+        differences=[]
+        for x,y in pairs:
+            assert all(x[k]==y[k]for k in ('i','level','obj','contract','form'))
+            v=passed(y)-passed(x)
+            differences.append(v)
+            wins+=v==1
+            losses+=v==-1
+            total+=1
+            scores[x[cluster]].append(v)
+        seed_diffs.append(sum(differences))
+    sums=[(sum(g),len(g))for g in scores.values()]
+    rng=random.Random(1729)
+    boot=[]
+    for _ in range(draws):
+        sample=rng.choices(sums,k=len(sums))
+        boot.append(sum(r[0]for r in sample)/sum(r[1]for r in sample))
+    boot.sort()
+    return dict(left=left,right=right,clusters=len(sums),improved=wins,regressed=losses,
+                paired_observations=total,seed_changes=seed_diffs,delta=(wins-losses)/total,
+                cluster=cluster,interval=[boot[int(draws*p)]for p in (.025,.975)])
+
+
+def costs(root):
+    curves=groups(read(root,'curves'),'run')
+    states=groups(read(root,'checkpoints'),'run')
+    costs={r['run']:r for r in read(root,'resources')}
+    fits={}
+    for r in read(root,'training'):
+        name=r['run']
+        g=curves[name]
+        s=states[name]
+        for k,key in [('n','steps'),('tokens','tokens'),('labels','answers')]:
+            assert sum(int(x[k])for x in g)==int(r[key])
+        assert int(s[-1]['step'])-int(s[0]['step'])==int(r['steps'])
+        assert s[0]['adapters']!=s[-1]['adapters'] and float(s[-1]['from_start'])>0
+        avg=sum(float(x['loss'])*int(x['n'])for x in g)/int(r['steps'])
+        assert math.isclose(avg,float(r['loss']))
+        t=float(r['active_s'])
+        fits[name]=dict(steps=int(r['steps']),changed=int(r['nonzero']),tokens=int(r['tokens']),
+            answers=int(r['answers']),tps=int(r['tokens'])/t,supervised_tps=int(r['answers'])/t,
+            wall=float(costs[name]['wall_s']),peak=int(costs[name]['mlx']),start=float(s[0]['valid']),
+            valid=float(s[-1]['valid']),loss=avg)
+    return fits
+
+
+def online(root):
+    by_group=groups(read(root,'groups'),'run')
+    samples=groups(read(root,'samples'),'run')
+    result={}
+    for entry in read(root,'online'):
+        name=entry['run']
+        groups0=by_group[name]
+        draws=groups(samples[name],'group')
+        assert len(samples[name])==int(entry['samples'])==4*len(groups0)
+        last=entry['start']
+        updates=0
+        graded=0
+        blocks=defaultdict(Counter)
+        for j,g in enumerate(groups0):
+            assert last==g['before'] and int(g['group'])==j
+            group=draws[str(j)]
+            assert len(group)==4
+            values=[]
+            b=blocks[j//48]
+            for x in group:
+                b['samples']+=1
+                assert abs(float(x['nll'])+float(x['mean_logp']))<.08
+                if x['reward']=='':
+                    b['null']+=1
+                    assert x['value']==x['adv']==''
+                    continue
+                v=int(x['reward'])
+                assert v==int(int(x['errors'])==0)
+                b['pass']+=v
+                b['wrong']+=1-v
+                b['boundary_misses']+=int(x['boundary_errors'])>0
+                if name in ('o1-dense','o1-smoke'):
+                    v=.5*v+.5-.25*(int(x['errors'])/int(x['total'])+int(x['boundary_errors'])/int(x['boundary']))
+                assert math.isclose(v,float(x['value']),abs_tol=1e-8)
+                b['value_sum']+=v
+                values.append(v)
+            graded+=len(values)
+            assert len(values)==int(g['valid'])
+            assert bool(int(g['eligible']))==(len(set(values))>1)
+            if not int(g['eligible']):
+                b['null_groups' if not values else 'singleton' if len(values)==1 else 'uniform']+=1
+            else:
+                b['mixed']+=1
+            objective=0
+            for x in group:
+                if not x['value'] or len(values)<2:
+                    assert not x['adv']
+                    continue
+                coeff=1 if name=='o1-mean' else len(values)/(len(values)-1)
+                a=coeff*(float(x['value'])-mean(values))
+                assert math.isclose(a,float(x['adv']),abs_tol=1e-8)
+                objective+=a*float(x['nll'])/len(values)
+            assert abs(objective-float(g['observed_objective']))<1e-6
+            if g['grad_l2']:
+                updates+=1
+                assert abs(objective-float(g['loss']))<1e-4
+                assert abs(min(1.,float(g['grad_l2']))-float(g['clipped_l2']))<1e-5
+            assert int(g['step'])==updates
+            assert (last!=g['after'])==(float(g['delta_l2'])>0)
+            b['changed']+=last!=g['after']
+            last=g['after']
+        assert last==entry['final'] and int(entry['steps'])==updates
+        assert int(entry['nonzero'])==sum(x['changed']for x in blocks.values())
+        result[name]=dict(draws=len(samples[name]),graded=graded,updates=updates,blocks=blocks,
+                          totals=sum(blocks.values(),Counter()))
+    return result
+
+
+def summarize(root):
+    report=dict(training=costs(root),panels={},effects={})
+    if (root/'online.csv').exists():
+        report['online']=online(root)
+    meta={x['run']:x for x in read(root,'evaluation')}
+    for f in sorted(root.glob('cases-*.csv')):
+        key=f.stem[6:]
+        by_run=groups(read(root,f.stem),'run')
+        results={}
+        for name,g in by_run.items():
+            assert len(g)==int(meta[name]['n'])
+            assert sum(int(x['length'])for x in g)==int(meta[name]['generated_tokens'])
+            assert [int(x['i'])for x in g]==list(range(len(g)))
+            results[name]=describe(key,g)
+        report['panels'][key]=results
+        if key not in ('final','blocked','development','history'):
+            continue
+        def runs(arm):
+            if key=='history':
+                return [f'h1-{arm}-{i}-s112' for i in (21,22,23)]
+            return [dict(final='f-',blocked='b-',development='')[key]+arm+f'-15-{i}'+
+                    ('-s96' if key=='development' else '')for i in (21,22,23)]
+        contrasts=[('repair',x)for x in ('reference','feedback','design')] if key=='history' else [
+             ('canonical',arm)for arm in ('mixed','fixed-a','fixed-b','low24','mid48','low24multi',
+                 'dedup','format','easyfirst','hardfirst','hybrid','shared')]+[('low24','low24multi')]
+        for a,b in contrasts:
+            left,right=runs(a),runs(b)
+            if all(x in by_run for x in left+right):
+                report['effects'][key+'-'+a+'-'+b]=compare(by_run,left,right,'contract' if key=='history' else 'obj')
+    assert set(meta)=={name for panel in report['panels'].values()for name in panel}
+    return report
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('tables',type=Path)
+    p.add_argument('--out',type=Path)
+    a=p.parse_args()
+    summary=summarize(a.tables)
+    for panel,items in summary['panels'].items():
+        for name,k in items.items():
+            x=k['overall']
+            print(panel,name,x['correct'],'/',x['n'],'valid',x['valid'])
+    if a.out:
+        with a.out.open('x') as stream:
+            json.dump(summary,stream,indent=2)
