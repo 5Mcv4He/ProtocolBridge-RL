@@ -75,7 +75,8 @@ def rows(root,index,pin,seen,old):
             require(base['feedback']==r['feedback'],'No compatible feedback observation')
             info = {k:base[k] for k in ('base','domain','role','capability','complexity')}
             info['engineering_object'] = base.get('engineering_object') or base['base']
-            row = dict(r,**info,phase='IV.6',cohort=name,status='followup',arm=doc['slot']['arm'],
+            # A concrete goal such as odd parity is not an engineering activity.
+            row = dict(r,**info,activity=base['activity'],engineering_goal=r['activity'],phase='IV.6',cohort=name,status='followup',arm=doc['slot']['arm'],
                        study_role='field_calibration',reference_trial=parents[0],
                        usage=[r['disposition']]+(['retested_repair'] if r['repair'] else []),exclude=[])
             link = dict(task=r['task'],keep_together=base['inherited'],file=r['file'])

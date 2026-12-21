@@ -51,3 +51,16 @@ class IndustrialCalibration(unittest.TestCase):
                          'compile_error')
         self.assertEqual(field_pins.outcome(dict(reward=1,observation=dict(status='ownership'))),
                          'inspect difference')
+
+    def test_live_activity_receipts(self):
+        base = field.ROOT/'activities'
+        pin = '79a3b03aff8aa7590b08f02b222f097469b36370101581d1013e47fc99da9be0'
+        log_pin = '4caea750e016288cffb8f3d5dc057d5da0ee93e3aa95fa9d2a0fe748fd8c785a'
+        audit = list(field.jobs(base,base/'index.jsonl',pin,base/'active-jobs.jsonl',log_pin))
+        self.assertEqual(len(audit),409)
+        self.assertEqual(sum(not stages for _,_,stages in audit),54)
+        terminal = [(j,logs) for _,j,logs in audit if j['role']=='terminal']
+        self.assertEqual(len({j['trial'] for j,_ in terminal}),120)
+        self.assertEqual(sum(bool(logs) for _,logs in terminal),113)
+        self.assertEqual(sum(j['reward']==1 for j,_ in terminal),73)
+        self.assertEqual(sum(j['reward']==0 for j,_ in terminal),40)
