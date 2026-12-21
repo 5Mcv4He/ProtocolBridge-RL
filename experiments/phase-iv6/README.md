@@ -480,3 +480,25 @@ python3 -m research.phase_iv6.field current/trials.jsonl "$a" "$a/index.jsonl" a
 ```
 
 需要同时核对各组来源时，在联合统计命令中保留其他参数，并加上第二组 `--field "$a" "$a/index.jsonl" "$ai" "$a/active-jobs.jsonl" "$aj"`。计时包含传输开销。独立评估的用例和反馈不进入此索引。
+
+## 读响应的检查器能识别哪些错误
+
+[三个串行观察任务](../../task_families/serial_observers/design.py)把历史设计中容易出错的时序要求交给验证工程师。输入是已经解码的请求和可能出错的引脚采样。交付物是一个同步 RTL 模块，发现错误时只对违规的采样点报警。一次失配之后还要继续判断后面的事件。每个任务有空模块、一处错误和两处错误三个起点，共用同一终评。它们沿用父设计的来源关系。
+
+| 设计依据 | 需要独立保存的信息 | 反例 |
+| --- | --- | --- |
+| [I²C 字接收](../../tasks/i2c_sink_word_v1/spec.md) | 距下降沿的时间和窗口内是否已经应答 | 第 200 ns 提前拉低，或者在合法应答后回跳 |
+| [SWD 调试读](../../tasks/swd_read_v1/spec.md) | 请求结束时的 32 位数据与驱动权 | 传输过程中重新读取载荷，或者晚一拍归还总线 |
+| [RFFE 寄存器读](../../tasks/rffe_register_rw_v1/spec.md) | 16 个独立地址的最后写入值 | 高位地址混叠，数据位序或奇校验出错 |
+
+[开源仿真回执](observers-open.jsonl)按公开、终局、保留三套事件流独立编译。每个对象有两种合规实现、四个单故障、一个组合故障、始终报警和从不报警两种对照。18 次合法执行全部通过，63 次错误执行均出现确定的报警差异。单故障修复的初稿复用第一个单故障。I²C 的时限断言用同步监控逻辑实现，不要求 SystemVerilog 断言语法。读响应检查按采样点逐位注错，不涵盖亚周期脉宽、总线原始解码或协议认证。此次结果只证明这些对照能够区分，尚未计入标准面板。
+
+以下示例使用 Icarus Verilog。最后一步给未经修改的错误初稿评分，预期奖励为 0。目录必须是新路径。工具未在搜索路径时可追加 `--prefix` 指定安装前缀。
+
+```sh
+python3 -m research.phase_iv6.observers controls
+python3 -m research.phase_iv6.observers list
+python3 -m research.phase_iv6.observers start --task swd_score --origin repair --out swd-case
+python3 -m research.phase_iv6.observers evaluate --task swd_score --origin repair \
+  --src swd-case/target.sv --out swd-check
+```
