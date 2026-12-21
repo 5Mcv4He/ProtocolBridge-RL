@@ -102,15 +102,19 @@ def batches(rows):
             yield f'confirm-{name}-{i:02}',items[i:i+size]
 
 
-def collect(rows,index,pin,seen,versions):
-    from . import interruptions,history
+def collect(rows,index,pin,seen,versions,official=()):
+    from . import interruptions,history,continuity
     require(digest(index)==pin,'Unexpected supplemental manifest')
     groups = list(batches(rows))
     refs = list(read(index))
-    require(0<len(refs)<=len(groups),'Empty or excessive enrollment')
+    added,totals = [],[]
+    if refs and refs[0]['batch']==continuity.NAME:
+        extra,cost = continuity.collect(index.parent,refs.pop(0),official,seen,versions)
+        added.extend(extra)
+        totals.append(cost)
+    require((refs or added) and len(refs)<=len(groups),'Empty or excessive enrollment')
     prior = {r['config']:r for r in rows if r.get('config') and r.get('reviewed')
              and r.get('study_role')!='reserved'}
-    added,totals = [],[]
     for (name,cells),ref in zip(groups[:len(refs)],refs,strict=True):
         require(name==ref['batch'],'Wrong continuation order')
         results,cost = interruptions.verify_batch(index.parent,ref,cells,seen)

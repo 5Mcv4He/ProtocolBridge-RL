@@ -10,6 +10,8 @@ from .submission_audit import observation,challenge
 from contextlib import contextmanager
 
 CASES = {
+    'slots-round3-012':('return','8a84e0c19e58ff1a7a039022704b17d2b17fe2c27a658f366526dc6084f0a3c0',
+                        'eb4c79ef1157d017f2a2bf5330102b6c673d56b444959b885fd532aee72a2f42'),
     'slots-round2-002':('orphan','6cb8794e539495f05f7a85a82f5b8f8e02d40a629c075e285bf9fe14ff661ef0',
                         '2232d0100932c5a6ccd48f22e7ce778831f9a755c897d404514b68bf324ab3f2'),
     'slots-round2-022':('beat','25ea2895dfb84290329dc910799ad40a0f74a0771ab0d54784244770b77cdea8',
@@ -35,7 +37,7 @@ def evidence(slot,source,prefix=None,replay=False):
         errors = {'terminal':(14,'1'),'witness':(0,'1')}
     else:
         # A matching return coincident with reset must expose no previous address or last.
-        signal = 'valid'
+        signal = 'valid_beat' if mode=='return' else 'valid'
         seq = [(1,0,0,0,0,0,0,0),(0,1,0,0,36,0,0,0),(1,0,0,0,0,1,0,0)]
         expected = [(0,0,0,0,0),(1,0,0,0,0),(0,0,0,0,0)]
         errors = {'terminal':(83,'0011001000100'),'witness':(2,'0010010010000')}

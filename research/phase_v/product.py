@@ -92,7 +92,7 @@ def build(prior,edits,root,index,pin,out,formal=None,formal_pin=None,extra=None,
     repeats = []
     if extra is not None:
         from . import supplement
-        repeats,receipts = supplement.collect(old,extra,extra_pin,seen,versions)
+        repeats,receipts = supplement.collect(old,extra,extra_pin,seen,versions,official)
         totals['repeat'] = costs(receipts)
     added = study+official+repeats
     rows = old+added

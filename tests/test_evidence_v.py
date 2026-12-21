@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 from research.phase_iv6.coverage import read
-from research.phase_v import diversity,extension,industrial,ladders,slot_cases,sticky_review,workbench
+from research.phase_v import checksum_review,diversity,extension,industrial,ladders,slot_cases,sticky_review,workbench
 
 BASE = Path('experiments/phase-v/development')
 
@@ -10,6 +10,8 @@ class EvidenceTests(unittest.TestCase):
     def test_seen_outcomes(self):
         for proof,batch,trial in [
                 (sticky_review,'supervisors-round2-from060',sticky_review.TRIAL),
+                (checksum_review,'frames-round3-from000',checksum_review.TRIAL),
+                (slot_cases,'slots-round3-from012','slots-round3-012'),
                 (slot_cases,'slots-round2-from000','slots-round2-002'),
                 (slot_cases,'slots-round2-from012','slots-round2-022')]:
             d, = [r for r in read(BASE/batch/'records.jsonl') if r['slot']['trial']==trial]
@@ -24,8 +26,8 @@ class EvidenceTests(unittest.TestCase):
         runs = list(industrial.meter())
         self.assertEqual(len(runs),len({(x['pin'],x['line'],x['tool']) for x in runs}))
         counts = industrial.tally([r for r in runs if r.get('trial') in slot_cases.CASES])
-        self.assertEqual(counts['simv']['jobs'],6)
-        self.assertEqual(counts['VCS']['jobs'],6)
+        self.assertEqual(counts['simv']['jobs'],9)
+        self.assertEqual(counts['VCS']['jobs'],9)
 
     def test_only_recorded_interruption(self):
         for k,values in extension.STOPPED.items():

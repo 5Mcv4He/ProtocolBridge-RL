@@ -24,7 +24,7 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 | view | 内容与边界 |
 |---|---|
 | quick | 第二版标准面板中的 16 项，用于连通性和基础回归 |
-| standard | 默认 122 项，其中 27 项继承旧版，95 项来自扩展集合。按[冻结协议](../experiments/phase-v/README.md#跨阶段评测第二版)比较 |
+| standard | 默认 122 项，其中 27 项继承旧版，95 项来自扩展集合。从[实测基线](../experiments/phase-v/README.md#五次独立启动的实测基线)查看全部启动和修订结果，按[冻结协议](../experiments/phase-v/README.md#跨阶段评测第二版)比较 |
 | comprehensive | 1,091 个配置，229 个任务身份，31 个任务族。含历史面板和研究条件，未要求每行都有五次实测 |
 | research | 1,064 个扩展配置，含有亲缘关系的起点和环境对照，部分也入选标准面板 |
 | production | 加上 `--root` 和 `--sha256` 指定已核验的[联合台账](../experiments/phase-v/README.md#联合台账和单条轨迹)。仅列出面板外、至少三次完整开发交互、存在不与保留组或评测组相连的正例复审候选的配置 |
@@ -33,6 +33,6 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 ## 接入 Agent
 
-[标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `suite.interact(item, out, send, prefix)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。
+[标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `research.phase_v.reference.interact(item, out, send, prefix)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。读取返回值或 `current.jsonl` 取得修订评分。底层 `suite.interact` 仅复现冻结旧判。
 
 [实验记录和复算](../experiments/phase-v/README.md)说明如何按来源、活动和起点读取基线。比较模型时固定配置和重复数，分别核对提交、二值结果与成功。已有公开任务可能被见过，不能单凭通过率推断陌生工程上的表现。
