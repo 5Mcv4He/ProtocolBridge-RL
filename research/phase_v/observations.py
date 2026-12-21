@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from collections import Counter
 from research.phase_iv6 import baseline,stability
 from research.phase_iv6.coverage import read,digest,require
-from . import posted_review,ack_review,interruptions,property_review,slot_review,research,history
+from . import extension,posted_review,sticky_review,interruptions,property_review,slot_cases,research,history
 
 
 def collect(bank,repeats,folder,index,pin,seen,versions):
@@ -11,13 +11,16 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     rows,batches = [],[]
     refs = list(read(index))
     blocks = list(research.blocks(bank,repeats or 1))
+    extended = repeats==3 and len(refs)==len(blocks)+1
+    if extended:
+        blocks.append(extension.fourth(bank))
     if repeats==0:
         require(0<len(refs)<len(blocks),'Expected a partial first replication')
         blocks = blocks[:len(refs)]
     for (name,pairs),ref in zip(blocks,refs,strict=True):
         require(ref['batch']==name,'Unrecognized batch')
         docs = list(read(folder/name/'records.jsonl'))
-        rules = {'reset':posted_review,'properties':property_review,'slots':slot_review,'supervisors':ack_review}.get(bank.stem)
+        rules = {'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':sticky_review}.get(bank.stem)
         sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
         with rules.review(sources) if rules else nullcontext():
             check = interruptions if any(d["schema"]==interruptions.SCHEMA for d in docs) else baseline
@@ -36,6 +39,11 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     expected = Counter(item['config'] for name,pairs in blocks for item,slot in pairs)
     require(Counter(r['config'] for r in rows)==expected,'Substituted replicate')
     if repeats:
-        require(stability.repeats(rows)['starts']=={repeats:len(list(bank.catalog()))},
+        if extended:
+            extension.verify(bank,rows)
+        expected_counts = {repeats:len(list(bank.catalog()))-int(extended)}
+        if extended:
+            expected_counts[4] = 1
+        require(stability.repeats(rows)['starts']==expected_counts,
                 'Missing a replicate')
     return rows,batches
