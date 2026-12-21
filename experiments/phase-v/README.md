@@ -263,3 +263,40 @@ python3 -m research.phase_v.reset_pairs reset-controls.jsonl --prefix "$IV"
 cmp reset-controls.jsonl "$D/reset-controls.jsonl"
 python3 -m research.phase_v.workbench list --bank reset
 ~~~
+
+[60 份初稿的工业复验](reset-vcs.jsonl)有 58 份直接重现相同引脚反例。另两份说明为什么应把仿真器视为验证条件的一部分。
+
+- `paths-cal2-03` 在下降沿更新检查结果。原测试台在零时刻拉低时钟，后续也在下降沿切换输入。工业仿真通过了全部 54 个样本，开放仿真在首个样本读到未知值。改成声明时初始化时钟并错开输入切换后，[工业重跑](reset-separated.jsonl)同样在首拍读到未知值。这个对照定位到调度敏感性，不能分离两处修改的单独作用。派生修复的持续复位测试使用错开后的驱动。
+- `services-cal2-11` 在组合和时序过程中同时写入同一变量。工业工具在编译时拒绝了这种写法。开放仿真产生的功能反例仍然保留，不能据此声称两个仿真器观察到相同错误。
+
+用 `python3 -m research.phase_v.reset_cross` 核对源文件、测试台、向量与工业结果的对应关系。该命令只读回执。
+
+## 跨阶段评测第二版
+
+要比较两个求解器，先固定它们看到的初稿、能调用的工具以及每次允许公开测试的次数。举例来说，修复带一个错误的计时器与从接口自行设计计时器给出的信息不同，不能把这两种结果直接合并解释为某一项设计能力。
+
+[冻结清单](standard.jsonl)保留上一版 27 项的原配置，加上 95 项不同的新交付任务，涵盖 31 个任务族。Quick 取其中 16 项。旧版独立基线仍按[原口径](../phase-iv6/README.md#跨阶段基线)使用。新任务按集合和任务族设配额，在每个族内优先选择出现较少的交付角色、起点和行为模式，按固定摘要打破平局。每个新增任务身份最多选一次。设计与记分板可能共享契约。接触过开发试次的工程对象不能算作未见数据。
+
+在仓库根目录设置 `IV` 为包含 `bin/iverilog` 和 `bin/vvp` 的 Icarus 安装目录。每次导出和评分均使用新目录。下面的例子可以先将导出的初稿直接送评，确认未完成的版本不会得到正奖励。
+
+~~~sh
+python3 -m research.phase_v.suite list --quick
+python3 -m research.phase_v.suite list --family window_watchdog
+python3 -m research.phase_v.suite export --key v-5115592ac4c95a --out example
+python3 -m research.phase_v.suite evaluate --key v-5115592ac4c95a --src example/target.sv --out grade --prefix "$IV"
+python3 -m research.phase_v.suite rebuild --out enrollment.jsonl
+cmp enrollment.jsonl experiments/phase-v/standard.jsonl
+python3 -m research.phase_v.suite_gate controls validation.jsonl --prefix "$IV"
+cmp validation.jsonl experiments/phase-v/standard-checks.jsonl
+python3 -m research.phase_v.rehearsal responses --prefix "$IV"
+~~~
+
+[312 项检查](standard-checks.jsonl)包括全部 122 份初稿、新任务各一份合法对照和错误对照。原版 27 项另外沿用[已冻结的控制记录](../phase-iv6/standard-controls.jsonl)。最后一条命令从[13 条开发轨迹](callback-checks.jsonl)逐次校验 111 次请求的摘要，回送历史响应，重新执行工具和评分。它不调用模型服务。
+
+### 模型和环境的边界
+
+可信操作者通过 [suite.interact](../../research/phase_v/suite.py) 运行一条交互。选择 `item = suite.roster(quick=True)[0]`，用 `suite.interact(item, Path("run"), send, prefix)` 传入运行目录、模型回调和 Icarus 路径。回调 `send(index, body, timeout)` 返回兼容当前工具调用协议的响应字典。只向求解器转发请求体。操作者保留运行目录和评分代码，回调与候选 RTL 应在受控环境执行。本地 Python 回调本身没有进程隔离。完整请求、响应和工作区含有非公开信息，不应直接发布。
+
+正式协议规定每项五次独立启动，按重复轮次与任务键的摘要排列。Quick 是同批结果的子集。95 个新增条件均允许 16 次动作、16 次请求和 3 次公开测试。历史配置保留各自的 10 或 20 次动作和请求、2 或 4 次公开测试。均采用类别反馈。使用 DeepSeek Flash，关闭思考模式，响应标识不能证明权重不变。以终局检查为准，未提交、中断和不符合交付规则时保留空奖励。保留检查不反馈给求解器。
+
+[统计入口](../../research/phase_v/benchmark.py)要求全部窗口对齐，分开报告全部启动成功率、二值结果成功率、提交率及奖励覆盖率。pass@k 在同条件五次启动中无放回抽取 k 次，估计至少一次成功的概率，空奖励不算成功。历史关联组和新增组件仅用作面板分层。跨阶段防泄漏仍按包含父稿与编辑版本的联合来源组执行。按组重采样只描述当前面板构成的敏感性。清单与兼容性检查不能替代真实正式基线。

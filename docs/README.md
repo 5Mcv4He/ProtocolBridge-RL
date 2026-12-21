@@ -4,6 +4,8 @@
 
 [标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。
 
+[跨阶段评测第二版](../experiments/phase-v/README.md#跨阶段评测第二版)提供任务查询、评分、模型回调与离线复验。
+
 [跨阶段评测入口](../experiments/phase-iv6/README.md#跨阶段评测入口)包括任务查询、导出、独立提交评分、历史对照和[当前基线](../experiments/phase-iv6/README.md#跨阶段基线)。
 
 [跨阶段结果和独立复算](../experiments/phase-iv6/consolidation.md)解释哪些数据可以比较，如何核对原始奖励和保留来源。

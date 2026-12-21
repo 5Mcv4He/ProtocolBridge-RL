@@ -10,6 +10,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| [跨阶段评测第二版](../experiments/phase-v/README.md#跨阶段评测第二版) | 固定 122 项及 16 项快速子集。历史条件保留原预算 | `python3 -m research.phase_v.suite list --quick` |
 | [事件监控](../experiments/phase-v/README.md#从设备驱动到事件监控) | 服务窗口、滤波、事件选择及中断冲突，共八份契约。设备和记分板使用不同交付接口 | `python3 -m research.phase_v.supervisor_entry list` |
 | [复位修复](../experiments/phase-v/README.md#从真实错误稿生成修复条件) | 60 份历史交付的两种公开提示，共用加强后的判据 | `python3 -m research.phase_v.workbench list --bank reset` |
 | [跨对象研究入口](../experiments/phase-v/README.md#从交付文件进入研究环境) | 分阶段桥接、独立握手与双目标路由、双槽读桥、交错返回、采样与页校验交付、已解码的 SPMI 和 LIN 帧接收、算术与编码等价修复、映射报告审计与分区优化、立体声接收、图像帧处理及覆盖激励、局部断言、射频寄存器引脚修复、故障区分和真实错误稿修复。与历史标准基线分列 | `python3 -m research.phase_v.workbench list` |
