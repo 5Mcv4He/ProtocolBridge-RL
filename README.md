@@ -6,7 +6,7 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv5/README.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
+[设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv6/consolidation.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
 想比较同一设计的不同起点，可以运行 `python3 -m research.phase_iv5.suite baseline`。在相同的四类工程任务上，给出模块接口时成功 5/48，给出部分实现和缺口提示时为 20/48。两者共享评分要求，模型需要独立完成的工作量不同。
 
@@ -14,7 +14,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [跨阶段评测入口](experiments/phase-iv6/README.md#跨阶段评测入口)提供 27 项标准评测，含 7 项快速检查。可以导出公开初稿、接入模型并独立评分。[实测基线](experiments/phase-iv6/README.md#跨阶段基线)覆盖 11 个任务族，每项独立求解 5 次。DeepSeek 在 135 次启动中正确交付 49 次。各任务族等权时成功率为 30.9%，说明任务构成会影响整体数字。
 
-[重建覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)可逐项核对原 1,471 个配置的重复次数与交付结果。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
+[覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)显示，原有 1,471 个配置都取得了至少三次完整交互，只有 1,209 个取得至少三次二值判定。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
 
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。
 
@@ -32,7 +32,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 | [Phase III 工程与反馈研究](docs/engineering-evidence.md) | 1,598 次 DeepSeek 启动，1,597 条完整轨迹，427 份正确交付，含 197 条复验修复链。[开放套件](docs/task-catalog.md#开放工程复验)可重建 444 个规格起点。当时累计封存 3,061 条研究记录、2,996 条完整工具轨迹 |
 | [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。当时累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
 | [Phase IV 配置补测](experiments/phase-iv/README.md#配置覆盖补测) | 216 个未运行配置和 90 个仅有空奖励的配置各启动一次，另有一次中断后独立补测。当时 1,471 个配置中 1,442 个有二值结果 |
-| [系统性能力评测](experiments/phase-iv5/README.md) | 追加 3,382 次 DeepSeek 求解，793 次成功、2,145 次失败、444 次未判定。原配置中 1,465 个取得二值结果。全项目累计 8,390 条研究记录、8,310 条完整交互 |
+| [系统性能力评测](experiments/phase-iv5/README.md) | 追加 3,382 次 DeepSeek 求解，793 次成功、2,145 次失败、444 次未判定。原配置中 1,465 个取得二值结果。当时累计 8,390 条研究记录、8,310 条完整交互 |
 
 [从一个补丁理解新任务怎样产生](experiments/phase-iii/README.md#找出补丁引入的最近回归)。模型修掉了测试指出的错误，是否也破坏了别的输入？项目将修改前后的两份真实电路交给下一次求解，要求只改变尽量少的引脚就能复现新错误。枚举和独立逻辑检查验证答案，允许存在多种同样短的解。
 
