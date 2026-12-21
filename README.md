@@ -14,6 +14,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [跨阶段评测入口](experiments/phase-iv6/README.md#跨阶段评测入口)提供 27 项标准评测，含 7 项快速检查。可以导出公开初稿、接入模型并独立评分。[实测基线](experiments/phase-iv6/README.md#跨阶段基线)覆盖 11 个任务族，每项独立求解 5 次。DeepSeek 在 135 次启动中正确交付 49 次。各任务族等权时成功率为 30.9%，说明任务构成会影响整体数字。
 
+[重建覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)可逐项核对原 1,471 个配置的重复次数与交付结果。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
+
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。
 
 [发送器与检查器示例](experiments/phase-iv6/README.md#从同一串行帧派生发送器和引脚检查器)展示如何在同一接口上分别实现串行传输、识别引脚错误，并用公开工具复验。

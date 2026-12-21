@@ -6,6 +6,8 @@
 
 [跨阶段评测入口](../experiments/phase-iv6/README.md#跨阶段评测入口)包括任务查询、导出、独立提交评分、历史对照和[当前基线](../experiments/phase-iv6/README.md#跨阶段基线)。
 
+[全量台账与覆盖矩阵](../experiments/phase-iv6/README.md#一次重建全部已发布面板)提供可复算的分组统计和逐项补测状态。
+
 [多周期设计与验证对照](../experiments/phase-iv6/README.md#从系统行为到逐拍检查)包含开放复验和参考模型符号扩展错误的案例。
 
 [补测证据与 UART 工程对照](../experiments/phase-iv6/README.md)可用于核对跨仿真器结果、空奖励和历史配置分母。

@@ -35,11 +35,11 @@ def appended(folder, index, pin):
         yield record,(t,r,'IV.6',visible,parents|set(previous[key]))
 
 
-def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None):
+def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None, serial=False):
     require(digest(history)==json.loads((ROOT/'intake.json').read_text())['history'],'Wrong prior ledger')
     old = {x['trial']:x for x in read(history)}
     extra = ()
-    if wide or field or allowance:
+    if wide or field or allowance or serial:
         from .panel_rows import rows as load_windows
         seen = set()
         for entry in read(index):
@@ -57,6 +57,9 @@ def reconcile(packages, history, folder, index, pin, wide=None, field=None, allo
         if allowance:
             from .allowance import rows as load_change
             extra = chain(extra,load_change(*allowance,history,seen))
+        if serial:
+            from .serial_panel import rows as load_serial
+            extra = chain(extra,load_serial(old,seen))
     rows, info = inventory.collect(*packages,extra=chain(joint.additions(joint.ROLES),
                                                        appended(folder,index,pin),extra))
     structure.enrich(rows)
@@ -67,6 +70,10 @@ def reconcile(packages, history, folder, index, pin, wide=None, field=None, allo
                 require(r['joint'],'Unlinked new design')
                 continue
             base = old[r['reference_trial']]
+            if r['study_role']=='serial_observation':
+                require(r['base']==base['task'] and r['family']==base['family'] and
+                        r['joint'] and r['inherited']==base['inherited'],'Lost serial parent')
+                continue
             if r['study_role']=='allowance':
                 require(base['config']==r['parent_config'] and r['joint'] and r['inherited']
                         and all(base[k]==r[k] for k in ('family','initial','spec','verifier','feedback',
@@ -235,13 +242,20 @@ def main():
     p.add_argument('--allowance',nargs=3,metavar=('DIRECTORY','INDEX','SHA256'))
     p.add_argument('--field',nargs=5,action='append',default=[],
                    metavar=('DIRECTORY','INDEX','SHA256','JOBS','JOBS_SHA256'))
+    p.add_argument('--serial',action='store_true')
+    p.add_argument('--release',action='store_true',help='Use every cohort in the published release')
     a = p.parse_args()
+    if a.release:
+        require(not (a.index or a.wide or a.allowance or a.field or a.serial)
+                and a.folder==calibration.DATA and a.sha256==calibration.INDEX,'Conflicting release options')
+        from .pinned import release
+        release(a)
     packages = (a.combined,a.study,a.released)
     index = a.index or a.folder/'index.jsonl'
     wide = (Path(a.wide[0]),Path(a.wide[1]),a.wide[2]) if a.wide else None
     field = [(Path(r),Path(i),s,Path(j),d) for r,i,s,j,d in a.field]
     cap = (Path(a.allowance[0]),Path(a.allowance[1]),a.allowance[2]) if a.allowance else None
-    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap)
+    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap,a.serial)
     dest = a.destination
     dest.mkdir()
     scope,decisions = eligibility.review(rows,info)
@@ -255,7 +269,13 @@ def main():
         stats['allowance_index'] = cap[2]
     if field:
         stats['field_index'] = [dict(index=g[2],jobs=g[4]) for g in field]
+    if a.serial:
+        from .serial_panel import PIN
+        stats['serial_index'] = PIN
     freeze(dest/'manifest.jsonl',[stats])
+    if a.release:
+        from .delivery import publish
+        publish(dest,dest/'audit',ledger)
     print(ledger,stats['phases'])
 
 

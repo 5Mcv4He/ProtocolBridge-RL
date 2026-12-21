@@ -67,3 +67,16 @@ class SerialObservers(unittest.TestCase):
         for k in ('compile_error','simulation_timeout'):
             with self.assertRaises(ValueError):
                 obs.verify(dict(control='silent'),dict(status=k))
+
+    def test_evidence(self):
+        from collections import Counter
+        from research.phase_iv6 import serial_panel as panel
+        docs = list(panel.records(panel.PANEL,panel.PIN,set()))
+        self.assertEqual(len(docs),27)
+        self.assertEqual(Counter(r['config'] for _,r,_ in docs).most_common()[0][1],3)
+        self.assertEqual(len({r['config'] for _,r,_ in docs}),9)
+        self.assertTrue(all(r['submitted'] and r['reviewed'] for _,r,_ in docs))
+        self.assertEqual(Counter(r['origin'] for _,r,_ in docs if r['reward']==1),
+                         {'repair':7,'compound':3})
+        with self.assertRaises(ValueError):
+            list(panel.records(panel.PANEL,'0'*64,set()))

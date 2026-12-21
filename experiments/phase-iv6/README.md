@@ -525,3 +525,40 @@ python3 -m research.phase_iv6.field current/trials.jsonl "$m" "$m/index.jsonl" b
   --sha256 6bd8aa2f4b2877b03580b2a92f32947b84b7a1b750a71ee29c156617879c0790 \
   --jobs "$m/material-jobs.jsonl" cadca6483fed55512db10b826604d1a01735c105966a3ab3b6be46125cfd3d6a
 ```
+
+### 检查器求解和复算
+
+[工业复核](observers-vcs.jsonl)按 3 个契约各取 9 个终局对照。VCS 的 6 次合规执行和 21 次错误执行与开源仿真的首个反例或完整通过记录一致。这支持同一测试平台在两个工具上的执行一致性。期望结果来自按事务生成的 Python 事件序列，另有两种 RTL 实现用于交叉检查。
+
+[模型面板](serial-panel/index.jsonl)在每个契约的三个起点上各独立求解三次。每次至多 16 次动作、16 次请求、3 次公开测试，模型接收类别反馈。全部 27 份提交经 Icarus 独立工作区复算，10 份正确，17 份出现报警差异。工业对照未计入模型的终局评分。
+
+| 起点 | I²C 正确 | SWD 正确 | RFFE 正确 | 合计 | 完整修复链 | 报告 Token |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 只有端口 | 0/3 | 0/3 | 0/3 | 0/9 | 0 | 365,219 |
+| 单错误 | 1/3 | 3/3 | 3/3 | 7/9 | 3 | 119,925 |
+| 组合错误 | 0/3 | 2/3 | 1/3 | 3/9 | 2 | 197,632 |
+
+提供实现同时给出了架构、状态保存方法和部分正确逻辑。数据只能说明这三个契约上的交付差异。任务按既有设计失败选取，不能从这张表推断跨协议泛化。运行下列命令会复核回执、重新编译交付并检查终评是否一致。
+
+```sh
+python3 -m research.phase_iv6.serial_panel observer-results.jsonl --regrade
+```
+
+## 一次重建全部已发布面板
+
+先按[历史复算说明](../phase-iv5/README.md)准备三个历史数据目录及 `current/trials.jsonl`。从仓库根目录运行下列命令，不需要商业工具或模型密钥。
+
+```sh
+python3 -m research.phase_iv6.unified combined study released current/trials.jsonl latest --release
+```
+
+| 想核对的内容 | 输出位置 |
+| --- | --- |
+| 各阶段试次、原始奖励、来源和逐项工业证据 | `latest/ledger.jsonl` |
+| 正例复审资格与保留来源排除 | `latest/eligibility.jsonl` |
+| 原 1,471 个配置的启动、审查、二值及正确交付 | `latest/audit/configuration.jsonl` |
+| 148 个历史配对条件和新环境复测状态 | `latest/audit/primary.jsonl` |
+| 预先登记的 91 个需求及能力交叉表 | `latest/audit/coverage/` |
+| 逐研究组汇总、标准面板稳定性、工具及来源统计 | `latest/audit/report.jsonl` |
+
+命令固定各批次的完整索引，不将先导子集再加一次。工业作业表仅计算有日志支持的实际调用。保留任务的隔离组仍由原始来源关系和模型交付共同决定。全项目统计包含异质历史试验，比较模型版本时应选取固定的 [Standard](#跨阶段基线) 条件。
