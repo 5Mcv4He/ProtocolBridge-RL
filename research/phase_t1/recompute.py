@@ -150,7 +150,7 @@ def online(root):
                 b['pass']+=v
                 b['wrong']+=1-v
                 b['boundary_misses']+=int(x['boundary_errors'])>0
-                if name in ('o1-dense','o1-smoke'):
+                if name in ('o1-dense','o1-smoke','o1-proof'):
                     v=.5*v+.5-.25*(int(x['errors'])/int(x['total'])+int(x['boundary_errors'])/int(x['boundary']))
                 assert math.isclose(v,float(x['value']),abs_tol=1e-8)
                 b['value_sum']+=v

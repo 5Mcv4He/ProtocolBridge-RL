@@ -74,13 +74,15 @@ def batch(prompt,candidates):
     return mx.array(padded),mask,b
 
 
-def losses(net,data):
+def losses(net,data,per_token=False):
     t,mask,b=data
     hidden=net.model(t[:,:-1])[:,b-1:,:]
     head=net.model.embed_tokens.as_linear if net.args.tie_word_embeddings else net.lm_head
     scores=head(hidden).astype(mx.float32)
     ce=nn.losses.cross_entropy(scores,t[:,b:])
-    return mx.where(mask,ce,0).sum(axis=-1)/mask.sum(axis=-1)
+    per_position=mx.where(mask,ce,0)
+    mean=per_position.sum(axis=-1)/mask.sum(axis=-1)
+    return (mean,per_position) if per_token else mean
 
 
 def objective(net,data,advantages,count):
@@ -141,7 +143,12 @@ def train(a):
                          eligible=eligible,generation_seconds=gen,grade_seconds=sum(c['seconds']for c in candidates))
             dump(a.out/f'samples-{j:04}.json',receipt)
             data=batch(prompt,candidates)
-            nll=losses(net,data).tolist()
+            means,positions=losses(net,data,per_token=True)
+            mx.eval(means,positions)
+            nll=means.tolist()
+            residuals=[[e+lp for e,lp in zip(t[:len(c['behavior'])],c['behavior'],strict=True)]
+                       for t,c in zip(positions.tolist(),candidates,strict=True)]
+            assert all(math.isfinite(v) for seq in residuals for v in seq)
             errors=[abs(n+sum(c['behavior'])/len(c['tokens'])) for n,c in zip(nll,candidates,strict=True)]
             assert max(errors)<.08,(j,errors)
             weights=mx.array([v or 0. for v in adv])
@@ -151,19 +158,24 @@ def train(a):
             size=sum(len(c['tokens']) for c in candidates)
             generated+=size
             total+=len(prompt)*4+size
+            raw_sha=None
             if eligible and a.method!='observe':
                 net.train()
                 loss,g=gradfn(net,data,weights,count)
                 mx.eval(loss,g)
                 loss=loss.item()
                 assert abs(loss-expected)<1e-4 and math.isfinite(loss)
+                # Save actual pre-clipping tensors privately, before touching the optimizer.
+                path=a.out/f'gradient-{j:04}.safetensors'
+                mx.save_safetensors(str(path),dict(tree_flatten(g)))
+                raw_sha=file_digest(path)
                 stats=update(net,opt,g,1.)
                 policy=snapshot(a.out,net,j+1)
                 assert (stats['delta_l2']>0)==(policy!=receipt['before'])
                 nonzero+=int(stats['delta_l2']>0)
                 used+=sum(len(c['tokens']) for c,v in zip(candidates,adv) if v)
-            output=dict(receipt,**stats,after=policy,loss=loss,observed_objective=expected,
-                        nll=nll,nll_error=errors,generated=size,seconds=time.monotonic()-tic)
+            output=dict(receipt,**stats,raw_sha=raw_sha,after=policy,loss=loss,observed_objective=expected,
+                        nll=nll,nll_error=errors,token_error=residuals,generated=size,seconds=time.monotonic()-tic)
             log.write(json.dumps(output)+'\n')
             log.flush()
             if (j+1)%48==0 or j+1==a.groups:
