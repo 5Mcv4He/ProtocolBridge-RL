@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from collections import Counter
 from research.phase_iv6 import baseline,stability
 from research.phase_iv6.coverage import read,digest,require
-from . import extension,posted_review,sticky_review,interruptions,property_review,slot_cases,research,history
+from . import extension,posted_review,edge_review,interruptions,property_review,slot_cases,research,history
 
 
 def collect(bank,repeats,folder,index,pin,seen,versions):
@@ -21,7 +21,7 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     for (name,pairs),ref in zip(blocks,refs,strict=True):
         require(ref['batch']==name,'Unrecognized batch')
         docs = list(read(folder/name/'records.jsonl'))
-        rules = {'frames':checksum_review,'media':capture_review,'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':sticky_review}.get(bank.stem)
+        rules = {'frames':checksum_review,'media':capture_review,'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':edge_review}.get(bank.stem)
         sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
         with rules.review(sources) if rules else nullcontext():
             check = interruptions if any(d["schema"]==interruptions.SCHEMA for d in docs) else baseline

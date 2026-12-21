@@ -11,6 +11,8 @@ from .media import Grade
 from .submission_audit import observation,challenge
 
 PINS = {
+    'media-round3-139':'dcaf57cd8ff1d4c52bf083e955b2026684893fe7437960eaf5042faba4f99c2c',
+    'media-round3-108':'2a8265877c2d622536ed150bf62568c2b5aeb700a321ff6a9e3b1c938d42b85b',
     'media-round2-154':'2ae136352b50baf3ce54c061e3c54636f7f0deb36660a504ade1ec17ec46536b',
 }
 

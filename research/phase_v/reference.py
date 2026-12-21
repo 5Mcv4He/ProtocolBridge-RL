@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from research.phase_iv6.coverage import digest,require,read,freeze
-from . import benchmark,continuity,revision,suite
+from . import benchmark,continuity,revision,suite,withdrawal
 
 INDEX = '95a42b17b933a7106e29381576a4528dff7292667eb1c529e25f5aa96502b2cc'
 CHECKS = '707c6df8725f2e7686858e76ba259b44ae6fb5c1154718751cee6e61f1903e0b'
@@ -21,9 +21,9 @@ def interact(item,out,send,prefix=None):
     return verdict
 
 
-def paired(rows,checks):
+def paired(rows,checks,targets=revision.OBJECTS):
     index = {r['trial']:r for r in checks}
-    require(len(index)==len(checks) and set(index)=={r['trial'] for r in rows if revision.expected(r)},
+    require(len(index)==len(checks) and set(index)=={r['trial'] for r in rows if revision.expected(r,targets)},
             'Incomplete or repeated review')
     for r in rows:
         if r['trial'] in index:
@@ -42,7 +42,13 @@ def load(prefix=None):
     checks = list(read(panel))
     if prefix is not None:
         require(list(revision.raster.audit(raw,suite.ROOT,prefix))==checks,'Independent review drift')
-    return raw,list(paired(raw,checks)),costs
+    withdrawal.gate()
+    panel = folder.parent/'formal-withdraw.jsonl'
+    require(digest(panel)==withdrawal.FORMAL,'Different frame review')
+    frames = list(read(panel))
+    if prefix is not None:
+        require(list(withdrawal.audit(raw,suite.ROOT,prefix))==frames,'Frame review drift')
+    return raw,list(paired(raw,checks+frames,revision.OBJECTS | withdrawal.OBJECTS.keys())),costs
 
 
 def summarize(raw,current,costs):
@@ -50,7 +56,7 @@ def summarize(raw,current,costs):
     changes = [b['trial'] for a,b in zip(raw,current) if a['reward']!=b['reward']]
     totals = {k:sum(b[k] for b in costs.values()) for k in
               ('requests','tokens','cache','output','request_s','grade_s','peak_estimate_micro_cny')}
-    return dict(index=INDEX,review=CHECKS,method=revision.VERSION,changed=changes,
+    return dict(index=INDEX,review=CHECKS,frame_review=withdrawal.FORMAL,method=withdrawal.VERSION,changed=changes,
                 resources=totals,original=benchmark.report(raw),current=benchmark.report(current))
 
 

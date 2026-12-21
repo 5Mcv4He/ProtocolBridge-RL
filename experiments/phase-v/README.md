@@ -459,4 +459,14 @@ python3 -m research.phase_v.reference --prefix "$PB_IV"
 python3 -m unittest discover -s tests -p 'test_reference_v.py'
 ~~~
 
-第一条命令离线核对每次请求、轨迹和追加复核，生成 `scores.jsonl` 与 `trials.jsonl`。第二条命令用 Icarus 重新执行 35 份追加检查。逐次结果用 `panel_key` 与自有模型对齐，比较同一任务的启动次数、提交率、成功率和成本。原工具回执可沿 `window` 和 `trial` 在 formal 目录查询。
+第一条命令离线核对每次请求、轨迹和追加复核，生成 `scores.jsonl` 与 `trials.jsonl`。第二条命令用 Icarus 重新执行 35 份音视频与 36 份串行帧追加检查。逐次结果用 `panel_key` 与自有模型对齐，比较同一任务的启动次数、提交率、成功率和成本。原工具回执可沿 `window` 和 `trial` 在 formal 目录查询。
+
+## 读出旧数据时能否开始新帧
+
+当输出寄存器已有数据时，下游可以取走它。此时上游即使开始或取消另一帧，也不应该阻止读出。在[开发清单](development/atlas3093.jsonl)和 Standard 上做[复位与撤销复查](cancel3093.jsonl)时，原判通过的 1,221 份中有一份 SPMI 记分板违反这个要求。1,227 份原失败稿也参与复查。通过局部检查不能推翻其他位置的失败。
+
+[追加检查](../../research/phase_v/withdrawal.py)从已知合法帧计算输出字，再分别改变读取、取消、新帧、地址选择和有效指示。检查紧接着一拍的占用位与数据，同时为观察器注入错误。先用[两种合法实现和一种读出门控错误](withdraw-controls.jsonl)检查 16 个契约，再复验[全部 276 份可进入功能判定的交付](withdraw3093.jsonl)。143 份原成功中有 1 份 SPMI 和 4 份 LIN 被撤销。[Standard 子集 36 份](formal-withdraw.jsonl)无新增撤销。两次检查有重叠。
+
+[开发 3,093 次与正式 610 次的联合快照](current3093.jsonl)中，3,406 次提交，3,361 次二值判定。音视频优先级与帧读出两类复核共撤销 18 次成功，当前成功 1,645、确认失败 1,716、无判定 342。原奖及历史复核版本均保留。重建 product 时指定上述开发清单及 formal 清单，随后运行 revision 并加 `--frames` 生成第三版。旧版未加此选项只重查音视频。当前 reference 与 catalog evaluate 已纳入两类检查。
+
+公开测试与终局结果不一致时也要核对实现本身。一份控制器在下降沿修改状态，[改变采样位置](falling-witness.jsonl)即可看到偏差。另一份中断信号由多个过程驱动，[两种编译器的行为不同](procedural-witness.jsonl)。编译被拒不等于在两边都观测到同一功能反例。

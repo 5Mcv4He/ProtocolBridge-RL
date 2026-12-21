@@ -4,7 +4,7 @@
 
 [任务目录](../experiments/phase-v/catalog.jsonl)的每一行描述一种可执行**配置**。同一任务从空白模块、部分实现或带错实现开始，规格可以相同。请用 `task` 关联工程问题，用 `config` 精确匹配起点、反馈、资源和判据，用试次身份查询单次求解。共享参考逻辑、生成器和交付文件还会形成更大的来源组。
 
-**音视频评分边界**　[独立复核](../experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)发现旧判据漏掉了帧重启和同拍读写错误。用 `research.phase_v.catalog evaluate` 验收新交付。旧版轨迹保留原始奖励，选取示范前请使用修订台账。
+**同拍事件的评分边界**　[独立复核](../experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)发现旧判据漏掉了帧重启和同拍读写错误。[串行帧复核](../experiments/phase-v/README.md#读出旧数据时能否开始新帧)还发现了接收控制信号误阻止读出的情况。用 `research.phase_v.catalog evaluate` 验收新交付。旧版轨迹保留原始奖励，选取示范前请使用修订台账。
 
 ## 先验证一份文件
 

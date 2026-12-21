@@ -6,9 +6,9 @@ from research.phase_iv6.coverage import freeze,read,digest,require
 from . import consume
 
 ROOT = Path(__file__).resolve().parents[2]/'experiments/phase-v'
-RANGES = ('return-witness','lin-witness','audio-witness','restart-xor-witness','restart-witness','beat-witness','orphan-witness','sticky-witness','services-packed','reset-separated','replay666','ack-witness','slot-witness',
+RANGES = ('falling-witness','procedural-witness','return-witness','lin-witness','audio-witness','restart-xor-witness','restart-witness','beat-witness','orphan-witness','sticky-witness','services-packed','reset-separated','replay666','ack-witness','slot-witness',
           'posted-witness','apertures','cones-industrial','mapping-dc')
-PARENTS = {'return-witness':'slots-round3-012','lin-witness':'frames-round3-008','audio-witness':'media-round2-135','restart-xor-witness':'media-round2-116','restart-witness':'media-round2-016','beat-witness':'slots-round2-022','orphan-witness':'slots-round2-002','sticky-witness':'supervisors-round2-068','posted-witness':'reset-round2-032','slot-witness':'slots-round1-043',
+PARENTS = {'falling-witness':'supervisors-round3-013','procedural-witness':'supervisors-round3-015','return-witness':'slots-round3-012','lin-witness':'frames-round3-008','audio-witness':'media-round2-135','restart-xor-witness':'media-round2-116','restart-witness':'media-round2-016','beat-witness':'slots-round2-022','orphan-witness':'slots-round2-002','sticky-witness':'supervisors-round2-068','posted-witness':'reset-round2-032','slot-witness':'slots-round1-043',
            'ack-witness':'supervisors-round1-039','collision-vcs':'properties-round1-013'}
 
 
