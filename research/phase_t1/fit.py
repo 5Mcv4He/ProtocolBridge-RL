@@ -126,6 +126,7 @@ def fit(a):
         assert 0 < a.stop <= limit
         limit = a.stop
     a.out.mkdir(parents=True,exist_ok=False)
+    assert file_digest(a.model/'model.safetensors')==identity(a.size)['files']['model.safetensors']['sha256']
     net,tok,cfg = create(a.model,a.size,a.seed,a.resume or a.warm)
     samples = [encode_row(tok,r,a.t0) for r in train]
     validation = [encode_row(tok,r,a.t0) for r in valid]
@@ -139,8 +140,9 @@ def fit(a):
                   types=sorted({str(v.dtype) for v in params.values()}),
                   training=file_digest(a.train),validation=file_digest(a.valid),
                   source=file_digest(Path(__file__)),loss_source=file_digest(Path('research/phase_t0/train.py')),
-                  supervised_stop=samples[0][0][-2:])
+                  supervised_stop=[151645,198] if a.t0 else [151645])
     dump(a.out/'config.json',config)
+    dump(a.out/'loss_check.json',probe)
     dump(a.out/'order.json',order)
     opt = optim.Adam(learning_rate=a.lr)
     if a.resume:
