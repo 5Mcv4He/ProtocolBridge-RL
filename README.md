@@ -14,6 +14,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [新版评测清单](experiments/phase-v/README.md#跨阶段评测第二版)提供 122 个配置，其中 16 个用于快速检查。可以从窗口看门狗的设计或监控任务开始，导出初稿，在本地验证交付物。新版清单与已完成的上一版基线分开使用。
 
+**音视频评分边界**　[独立复核](experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)发现旧判据漏掉了帧重启和同拍读写错误。用 `research.phase_v.catalog evaluate` 验收新交付。旧版轨迹保留原始奖励，选取示范前请使用修订台账。
+
 [跨阶段评测入口](experiments/phase-iv6/README.md#跨阶段评测入口)提供 27 项标准评测，含 7 项快速检查。可以导出公开初稿、接入模型并独立评分。[实测基线](experiments/phase-iv6/README.md#跨阶段基线)覆盖 11 个任务族，每项独立求解 5 次。DeepSeek 在 135 次启动中正确交付 49 次。各任务族等权时成功率为 30.9%，说明任务构成会影响整体数字。
 
 [覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)显示，原有 1,471 个配置都取得了至少三次完整交互，只有 1,209 个取得至少三次二值判定。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。

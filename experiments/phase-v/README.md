@@ -414,3 +414,24 @@ cmp delivered-check.jsonl experiments/phase-v/recheck27.jsonl
 这三个反例都有预先存在的终评判据。复算时分别绑定交付摘要、输入规格、验证器和两条工具路径。其余未审查的分歧继续阻止入库。
 
 [统计不同输入和标签](../../research/phase_v/diversity.py)时，可用短样本的[固定分词器](../../docs/short-controls.md)从联合台账重建。首次请求通常只让模型开始查看文件。为避免把它当成完整问题，另行把规格、交付文件名和初稿按统一的单轮格式编码。所有交付使用同一去首尾空白规则。该视图用于测量碰撞，不能替代原始交互或证明两个程序行为等价。
+
+### 复查公开通过和终评通过的两类风险
+
+显示接口在收到新帧开始标志时，可能要求丢弃尚未完成的旧帧。若此时原本要接收一行的第五个像素，新像素应该按第一个还是第五个检查行结束？两份检查器都沿用了旧列号。在[加法](restart-witness.jsonl)与[异或](restart-xor-witness.jsonl)两种像素汇总方式下，6 拍均可复现误报。另有[一份提交](probe-media-round2-154-vcs.jsonl)在行错误恢复时失败。这三份均是公开通过、原终评正确拒绝的例子。
+
+[音频对照](audio-witness.jsonl)展示了更隐蔽的问题。收到 15 位之后，暂停期间不应写入一对样本。补上有效位条件后，原终评的 3,258 个观测全部通过。然而，下一对样本写入时若软件恰好取走了旧数据，接收器仍报告数据丢失。34 拍可复现该错误。进一步修复读写优先关系后，两个定向测试及原终评都通过。三种版本分开保存，两个手工修改版本都不算模型求解。
+
+由此增加了独立的[显示帧预测](../../research/phase_v/raster.py)与[音频事务预测](../../research/phase_v/audio_edges.py)。前者逐像素移动重启位置，用固定帧槽位回滚失败行。后者从已知的字节发送计划推算何时应该写入，改变暂停、读取和清除的位置。两者均与原模型逐拍核对，信号变化与采样沿分离。[32 个设备和检查器契约](capture-controls.jsonl)分别接受两个正确实现并拒绝一个优先级错误。该检查针对特定边界，没有穷尽任意长度输入。
+
+在[2,222 次开发试验](development/atlas2222.jsonl)中，对两个任务族中所有进入引脚判定的 [291 份交付](capture2222.jsonl)逐份重跑。原判成功的 117 份里，显示 8/65、音频 1/52 出现反例。[第一批 7 份显示误奖](priority-vcs.jsonl)还由 VCS 复现。原失败的 174 份均再次失败。[修订统计](current2222.jsonl)保留 2,058 份提交，成功从 1,010 变为 1,001，确认失败从 1,026 变为 1,035，186 次无二值结果不变，完整修复从 267 变为 265。该样本来自开发试验，不能把这个比例当成所有任务的误奖率。
+
+沿用联合台账的历史重建步骤。以下命令创建独立版本，原始记录和回执摘要不变。原始字段为 `reward`，现行字段为 `current_reward`。新版示范候选排除已知错误。对原始冻结清单的比较保留历史分母。使用者应同时报告补充判据下的结果。
+
+~~~sh
+D=experiments/phase-v
+python3 -m research.phase_v.raster controls.jsonl --prefix "$IV"
+cmp controls.jsonl "$D/capture-controls.jsonl"
+python3 -m research.phase_v.product latest versions.jsonl "$D/development/atlas2222.jsonl" raw2222 --sha256 bdfd364fe51fb6020e4489a2929f9cb9cd4d11f347ff39d0f112d5e6fd0be3e5
+python3 -m research.phase_v.revision raw2222 current2222 --prefix "$IV" --sha256 8e9af488f7257a1dfc0ad9816f786c5bb6c53ba15070acdf6005076355012921
+cmp current2222/summary.jsonl "$D/current2222.jsonl"
+~~~

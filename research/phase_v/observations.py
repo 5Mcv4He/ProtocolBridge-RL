@@ -7,6 +7,7 @@ from . import extension,posted_review,sticky_review,interruptions,property_revie
 
 
 def collect(bank,repeats,folder,index,pin,seen,versions):
+    from . import capture_review
     require(digest(index)==pin,'Unexpected batch order')
     rows,batches = [],[]
     refs = list(read(index))
@@ -20,7 +21,7 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     for (name,pairs),ref in zip(blocks,refs,strict=True):
         require(ref['batch']==name,'Unrecognized batch')
         docs = list(read(folder/name/'records.jsonl'))
-        rules = {'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':sticky_review}.get(bank.stem)
+        rules = {'media':capture_review,'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':sticky_review}.get(bank.stem)
         sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
         with rules.review(sources) if rules else nullcontext():
             check = interruptions if any(d["schema"]==interruptions.SCHEMA for d in docs) else baseline
@@ -41,9 +42,10 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
     if repeats:
         if extended:
             extension.verify(bank,rows)
-        expected_counts = {repeats:len(list(bank.catalog()))-int(extended)}
+        extra = len(blocks[-1][1]) if extended else 0
+        expected_counts = {repeats:len(list(bank.catalog()))-extra}
         if extended:
-            expected_counts[4] = 1
+            expected_counts[4] = extra
         require(stability.repeats(rows)['starts']==expected_counts,
                 'Missing a replicate')
     return rows,batches

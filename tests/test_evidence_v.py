@@ -28,12 +28,14 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(counts['VCS']['jobs'],6)
 
     def test_only_recorded_interruption(self):
-        for k,(trial,config) in extension.STOPPED.items():
+        for k,values in extension.STOPPED.items():
             bank = workbench.BANKS[k]
-            _,((item,slot),) = extension.fourth(bank)
-            self.assertEqual(item['config'],config)
-            rows = [dict(config=config,trial=trial,interrupted=True,stop='public_infrastructure')]
-            rows.extend(dict(config=config,trial=x,interrupted=False) for x in ['b','c',slot['trial']])
+            _,jobs = extension.fourth(bank)
+            rows = []
+            for (trial,config),(item,slot) in zip(sorted(values.items()),jobs,strict=True):
+                self.assertEqual(item['config'],config)
+                rows.append(dict(config=config,trial=trial,interrupted=True,stop='public_infrastructure'))
+                rows.extend(dict(config=config,trial=x,interrupted=False) for x in ['b','c',slot['trial']])
             extension.verify(bank,rows)
             with self.assertRaises(ValueError):
                 extension.verify(bank,[dict(r,interrupted=False) for r in rows])

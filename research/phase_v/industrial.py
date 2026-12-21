@@ -6,16 +6,16 @@ from research.phase_iv6.coverage import freeze,read,digest,require
 from . import consume
 
 ROOT = Path(__file__).resolve().parents[2]/'experiments/phase-v'
-RANGES = ('beat-witness','orphan-witness','sticky-witness','services-packed','reset-separated','replay666','ack-witness','slot-witness',
+RANGES = ('audio-witness','restart-xor-witness','restart-witness','beat-witness','orphan-witness','sticky-witness','services-packed','reset-separated','replay666','ack-witness','slot-witness',
           'posted-witness','apertures','cones-industrial','mapping-dc')
-PARENTS = {'beat-witness':'slots-round2-022','orphan-witness':'slots-round2-002','sticky-witness':'supervisors-round2-068','posted-witness':'reset-round2-032','slot-witness':'slots-round1-043',
+PARENTS = {'audio-witness':'media-round2-135','restart-xor-witness':'media-round2-116','restart-witness':'media-round2-016','beat-witness':'slots-round2-022','orphan-witness':'slots-round2-002','sticky-witness':'supervisors-round2-068','posted-witness':'reset-round2-032','slot-witness':'slots-round1-043',
            'ack-witness':'supervisors-round1-039','collision-vcs':'properties-round1-013'}
 
 
 def trial(stem,r):
     if stem in ('reset-vcs','reset-separated'):
         return r['control'],r['parent_source']
-    if stem in ('replay666','formal-vcs'):
+    if stem.startswith('probe-') or stem in ('priority-vcs','replay666','formal-vcs'):
         return r['trial'],r['delivery']
     if stem=='collision-vcs':
         return PARENTS[stem],r['submission']

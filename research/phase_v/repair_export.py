@@ -22,6 +22,9 @@ def extract(root,pin,index,codec,prefix,excluded):
                 or not r['eligibility']['outside_panels'] or name not in preservation.CLOCKED
                 or r['config'] in config_panel):
             continue
+        if name=='media' and r.get('priority_check')!='pass':
+            excluded['missing_priority_review'] += 1
+            continue
         bank = workbench.BANKS[name]
         if name not in configs:
             configs[name] = {item['config']:(slot,p) for item,slot,p in bank.catalog()}

@@ -22,7 +22,9 @@ def evidence(rows):
     result = {}
     for cid,group in groups.items():
         development = [r for r in group if r['phase']=='V' and r['study_role'] in ('development','calibration')]
-        passed = [r for r in development if r['eligibility']['outside_panels']]
+        passed = [r for r in development if r['eligibility']['outside_panels']
+                  and (r.get('family') not in ('display_monitor','stereo_mailbox')
+                       or r.get('priority_check')=='pass')]
         result[cid] = dict(records=len(group),formal=sum(r.get('study_role')=='standard'
             and r['phase']=='V' for r in group),development=len(development),
             reviewed=sum(r['reviewed'] for r in development),review_files=len({r['source'] for r in passed}),
@@ -102,7 +104,8 @@ def operate(row,out,src=None,prefix=None):
     if row['standard']:
         i = consume.single(x for x in suite.roster() if x['config']==row['config'])
         if src is not None:
-            return suite.evaluate(i,src,out,prefix)
+            from .revision import apply
+            return apply(row,src,suite.evaluate(i,src,out,prefix),prefix)
         suite.deliver(i,out,prefix)
     else:
         bank = workbench.BANKS[row['bank']]
@@ -112,8 +115,10 @@ def operate(row,out,src=None,prefix=None):
                 'New generator revision')
         if src is not None:
             r = workbench.evaluate(raw,src,out,prefix)
-            return dict(key=row['key'],config=row['config'],source=digest(src),
+            from .revision import apply
+            verdict = dict(key=row['key'],config=row['config'],source=digest(src),
                         reward=r['reward'],category=r['category'])
+            return apply(row,src,verdict,prefix)
         workbench.bind(raw,out,prefix)
     require({p.name for p in out.iterdir()}=={'spec.md',row['file']} and
             digest(out/'spec.md')==row['spec'] and digest(out/row['file'])==row['initial'],
