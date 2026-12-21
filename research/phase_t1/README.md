@@ -48,6 +48,9 @@ run_study online
 run_study run o1-smoke
 run_study check
 run_study run o1-observe o1-strict o1-dense o1-mean o1-continue
+.venv/bin/python -m research.phase_t1.policy_check rescore "$RUNS" "$ASSETS" "$RUNS/audit/rescore.json"
+.venv/bin/python -m research.phase_t0.guard --out "$RUNS/runs/cache-replay" --rss-gib 4 --swap-growth-gib .375 -- \
+  .venv/bin/python -m research.phase_t1.policy_check replay "$RUNS" "$ASSETS" "$RUNS/audit/cache-replay.json"
 .venv/bin/python -m research.phase_t1.verify_adam "$RUNS" --out "$RUNS/audit/adam.json"
 ```
 
@@ -75,6 +78,8 @@ batches = json.loads((pathlib.Path(root) / 'release/batches.json').read_text())
 subprocess.run([sys.executable, '-m', 'research.phase_t1.study', root, assets, 'run', *batches], check=True)
 PY
 run_study check
+.venv/bin/python -m research.phase_t1.regrade development "$RUNS" "$ASSETS" "$RUNS/audit/regrade-dev.json"
+.venv/bin/python -m research.phase_t1.regrade locked "$RUNS" "$ASSETS" "$RUNS/audit/regrade-locked.json"
 .venv/bin/python -m research.phase_t1.public_tables "$RUNS" "$RUNS/audit/tables"
 .venv/bin/python -m research.phase_t1.recompute "$RUNS/audit/tables" --out "$RUNS/audit/summary.json"
 ```
