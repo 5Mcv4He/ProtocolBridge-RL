@@ -27,7 +27,7 @@ def replay(folder,sample,prefix):
     banks = {}
     for job in sample:
         name = job['component']
-        require(name in ELIGIBLE,'Unrecognized task kind')
+        require(name in (*ELIGIBLE,'supervisors'),'Unrecognized task kind')
         if name not in banks:
             banks[name] = {i['config']:(s,p) for i,s,p in workbench.BANKS[name].catalog()}
         slot,p = banks[name][job['config']]
@@ -86,3 +86,27 @@ if __name__=='__main__':
             and digest(args.receipts)=='986693535c4df8040986721cf857b4c0496ccff87efb7971849b8474e2edc770',
             'Unrecognized review')
     print(check_panel(read(args.rows),args.folder,args.prefix,args.receipts))
+
+
+def first_round(rows):
+    """One delivery per occupied family, role and outcome cell in the first formal permutation."""
+    from .suite import roster,schedule
+    items = roster()
+    actual = {r['trial']:r for r in rows}
+    require(len(rows)==len(actual)==len(items),'Incomplete permutation')
+    for i,s in list(schedule(items))[:len(items)]:
+        row = actual[s['trial']]
+        require(row['config']==i['config'] and row['study_role']=='standard' and
+                row['component']==i.get('bank','legacy-panel'),'Unknown panel trial')
+    return list(select(rows,(*ELIGIBLE,'supervisors')))
+
+
+def check_first(rows,folder,prefix,receipts):
+    sample = first_round(rows)
+    for (a,m,rtl),r in zip(replay(folder,sample,prefix),read(receipts),strict=True):
+        require(all(a[k]==r[k] for k in a if k!='opened') and
+                observation(a['opened'])==observation(r['opened']) and
+                all(r[k+'_seconds']>0 and r[k+'_exit']==0 and len(r[k+'_sha256'])==64
+                    for k in ('compile','run')),'Industrial sample drift')
+        verify(a,r)
+    return len(sample)

@@ -66,7 +66,7 @@ def costs(batches):
     return {k:sum(b[k] for b in batches) for k in keys}
 
 
-def build(prior,edits,root,index,pin,out,formal=None,formal_pin=None):
+def build(prior,edits,root,index,pin,out,formal=None,formal_pin=None,extra=None,extra_pin=None):
     require(digest(index)==pin and not out.exists(),'Wrong manifest or occupied destination')
     require((formal is None)==(formal_pin is None),'Provide both formal manifest and digest')
     seen = set()
@@ -81,7 +81,20 @@ def build(prior,edits,root,index,pin,out,formal=None,formal_pin=None):
         for r in official:
             r.update(status='open-study',role='benchmark',cohort=r['window'],
                      industrial_jobs=[],industrial_evidence=[])
-    added = study+official
+            # Keep the same design identity across the two panels. Enrollment
+            # in a common benchmark alone does not imply a shared implementation.
+            r['panel_base'] = r['base']
+            if r['component']=='legacy-panel':
+                r['component'] = 'inherited/'+r['group']
+            else:
+                r['base'] = r['engineering_object']
+    require((extra is None)==(extra_pin is None),'Provide both extra manifest and digest')
+    repeats = []
+    if extra is not None:
+        from . import supplement
+        repeats,receipts = supplement.collect(old,extra,extra_pin,seen,versions)
+        totals['repeat'] = costs(receipts)
+    added = study+official+repeats
     rows = old+added
     require(len({r['trial'] for r in rows})==len(rows) and
             len(seen)==sum(r['requests'] for r in added)==sum(t['requests'] for t in totals.values())
@@ -105,6 +118,9 @@ def build(prior,edits,root,index,pin,out,formal=None,formal_pin=None):
                   original=Counter(k for r in current for k in r['before']),
                   remaining=Counter(k for r in current for k in r['gaps']),
                   files={name:freeze(out/(name+'.jsonl'),items) for name,items in files.items()})
+    if repeats:
+        result['scope']['extra'] = extra_pin
+        result['repeat'] = stability.rates(repeats)
     return freeze(out/'summary.jsonl',[result])
 
 
@@ -115,5 +131,7 @@ if __name__=='__main__':
     p.add_argument('--sha256',required=True)
     p.add_argument('--formal',type=Path)
     p.add_argument('--formal-pin')
+    p.add_argument('--extra',type=Path)
+    p.add_argument('--extra-pin')
     a = p.parse_args()
-    print(build(a.prior,a.edits,a.index.parent,a.index,a.sha256,a.out,a.formal,a.formal_pin))
+    print(build(a.prior,a.edits,a.index.parent,a.index,a.sha256,a.out,a.formal,a.formal_pin,a.extra,a.extra_pin))

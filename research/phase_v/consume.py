@@ -29,11 +29,15 @@ def rows(root, pin, **filters):
             yield item
 
 
-def trace(root, pin, trial, development, formal=None):
+def trace(root, pin, trial, development, formal=None, extra=None):
     item = single(rows(root,pin,trial=trial))
     require(item['phase']=='V','See legacy readers for historical traces')
     scope = single(authenticated(root/'summary.jsonl',pin))['scope']
-    if item['study_role']=='standard':
+    if item['study_role']=='repeat':
+        require(extra is not None and scope['extra'],'Supply the repeat manifest')
+        folder = extra.parent
+        manifest = authenticated(extra,scope['extra'])
+    elif item['study_role']=='standard':
         require(formal is not None and scope['formal'],'Supply the formal manifest')
         folder = formal.parent
         manifest = authenticated(formal,scope['formal'])
@@ -70,6 +74,7 @@ if __name__=='__main__':
     p.add_argument('--sha256',required=True)
     p.add_argument('--development',type=Path,help='Include the transcript for a single Phase V trial')
     p.add_argument('--formal',type=Path)
+    p.add_argument('--extra',type=Path)
     keys = ('trial','task','phase','family','domain','activity','joint','model','origin','study_role')
     for k in keys:
         p.add_argument('--'+k.replace('_','-'))
@@ -77,7 +82,7 @@ if __name__=='__main__':
     filters = {k:getattr(a,k) for k in keys if getattr(a,k) is not None}
     if a.development:
         require(set(filters)=={'trial'},'Specify one trial')
-        print(json.dumps(trace(a.root,a.sha256,a.trial,a.development,a.formal)))
+        print(json.dumps(trace(a.root,a.sha256,a.trial,a.development,a.formal,a.extra)))
     else:
         for row in rows(a.root,a.sha256,**filters):
             print(json.dumps(row))

@@ -343,3 +343,19 @@ python3 -m research.phase_v.preservation joint1082 experiments/phase-v changes.j
 cmp changes.jsonl experiments/phase-v/changed1082.jsonl
 python3 -m research.phase_v.workbench list --bank recovery
 ~~~
+
+### 第一轮与工业复查
+
+第二版 122 个配置各运行一次的[独立回执](formal/formal-1.jsonl)记录了 1,025 次模型响应和 3,838,604 个 Token。113 次提交，58 次成功，51 次确认失败。13 次空奖励由 9 次未提交和 4 次无有效判定的提交组成。15 条完整修复链，55 份提交没有公开测试终稿。这些数值不外推成五轮基线。
+
+[工业复查](formal-vcs.jsonl)覆盖上述 113 份提交中的 44 份。对九个适用的设计集合，按任务族、设备或记分板、成功或引脚反例分层，在每个有数据的组合内用固定摘要选一份。19 个任务族的 44 份不同文件中，27 份通过，17 份重现反例。VCS 和 Icarus 使用相同输入，核对了失败时刻、期望及实际输出。VCS 编译和仿真分别累计约 53.13 秒和 14.42 秒。抽查不包括非法文件，不能估计整个套件的误奖励率。
+
+~~~sh
+python3 -m research.phase_v.round_check --prefix "$IV" --industrial experiments/phase-v/formal-vcs.jsonl
+~~~
+
+这条命令重新检查公开响应、工具记录和提交，在 Icarus 上重跑抽样文件并比对工业回执。它不调用模型或商业工具。
+
+### 旧任务的重复缺口
+
+原有 25 项重复不足的要求共享部分配置。[按配置和服务标识去重](deficits.jsonl)后有 107 项各缺一次完整交互，包含 2 项扫描链修复及 105 项工业条件。后者涉及 18 项有限交付、29 项验证活动、46 项生成设计和 12 项限定位置修复。这里按原要求确定范围，不将别的模型或其他起点计入重复。运行清单的重建可用 [supplement.freeze_scope](../../research/phase_v/supplement.py) 读取原台账。运行证据需另外核对。
