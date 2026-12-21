@@ -6,6 +6,7 @@ from pathlib import Path
 from .bridge_entry import BRIDGES
 from .cones_entry import CONES
 from .vector_entry import VECTORS
+from .handoffs_entry import HANDOFFS
 from .slots_entry import SLOTS
 from .media_entry import MEDIA
 from .channels import PATHS
@@ -14,7 +15,7 @@ from .property_suite import Properties
 from .repairs import RepairBank
 from research.phase_iv6.coverage import digest,require
 
-BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,Properties(),RepairBank())}
+BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,Properties(),RepairBank())}
 
 
 def inventory():
