@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .bridge_entry import BRIDGES
+from .cones_entry import CONES
 from .slots_entry import SLOTS
 from .media_entry import MEDIA
 from .channels import PATHS
@@ -12,7 +13,7 @@ from .property_suite import Properties
 from .repairs import RepairBank
 from research.phase_iv6.coverage import digest,require
 
-BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,Properties(),RepairBank())}
+BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,Properties(),RepairBank())}
 
 
 def inventory():

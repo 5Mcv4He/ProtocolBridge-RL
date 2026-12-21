@@ -10,7 +10,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
-| [跨对象研究入口](../experiments/phase-v/README.md#从交付文件进入研究环境) | 分阶段桥接、独立握手与双目标路由、双槽读桥、交错返回、立体声接收、图像帧处理、局部断言和真实错误稿修复。与历史标准基线分列 | `python3 -m research.phase_v.workbench list` |
+| [跨对象研究入口](../experiments/phase-v/README.md#从交付文件进入研究环境) | 分阶段桥接、独立握手与双目标路由、双槽读桥、交错返回、算术与编码等价修复、立体声接收、图像帧处理、局部断言和真实错误稿修复。与历史标准基线分列 | `python3 -m research.phase_v.workbench list` |
 | [串行缓存与寄存器提交](../experiments/phase-v/README.md#将缓存检查迁移到外设) | 帧启动与等待槽替换、立即与延后写入，共四份契约和 40 个研究起点 | `python3 -m research.phase_v.services_entry list` |
 | [缓存与响应归属](../experiments/phase-v/README.md#谁拥有正在等待的响应) | 四份行为契约，设计与记分板共 40 个研究起点，独立于冻结标准套件 | `python3 -m research.phase_v.channels list` |
 | [串行验证任务](../experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误) | I²C、SWD、RFFE 的 3 份采样契约和 9 个起点，分开统计模型和工业对照 | `python3 -m research.phase_iv6.observers list` |
