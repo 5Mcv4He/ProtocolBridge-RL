@@ -33,7 +33,8 @@ def tally(data):
                 assert int(x['original'])-int(x['eliminated'])+int(x['new_errors'])==int(x['errors'])
     return dict(n=len(data),correct=count('reward'),delivered=count('delivered'),legal=count('syntax'),
           compiled=count('compiled'),valid=len(valid),cap=count('cap'),timeout=count('timeout'),
-          tokens=count('length'),copied=count('output_seen'),memorized_input=count('prompt_seen'),
+          tokens=count('length'),copied=count('output_seen'),correct_training_string=sum(x['output_seen']=='1' and x['reward']=='1' for x in valid),
+          memorized_input=count('prompt_seen'),
           contract_seen=count('contract_seen'),valid_rows=sum(int(x['total'])for x in valid),
           wrong_rows=count('errors'),edge_rows=count('boundary'),edge_errors=count('boundary_errors'),
           old=count('original'),eliminated=count('eliminated'),regressed=count('new_errors'),
@@ -64,6 +65,10 @@ def describe(panel,data):
         result['forms']={k:tally(v)for k,v in groups(g,'form').items()}
     if panel=='development':
         result['exact_train']=tally([x for x in data if x['prompt_seen']=='1'])
+    for k,levels in [('rules',('G1','G3')),('cross',('G5','G6')),('repair',('G1','G2','G3'))]:
+        subset=[x for x in g if x['level'] in levels]
+        if subset:
+            result[k]=tally(subset)
     return result
 
 
@@ -187,6 +192,39 @@ def online(root):
     return result
 
 
+def planned(report,by_run,key):
+    seeds=(21,22,23)
+    def effect(tag,left,right,keep=None):
+        if all(n in by_run for n in left+right):
+            data=by_run if keep is None else {n:[x for x in by_run[n] if keep(x)] for n in set(left+right)}
+            report['effects'][key+'-'+tag]=compare(data,left,right)
+    if key in ('final','blocked','native','development'):
+        prefix={'final':'f-','blocked':'b-','native':'n-','development':''}[key]
+        warm=prefix+'canonical-15-21'+('-s96' if not prefix else '')
+        def continuation(method):
+            return prefix+'o1-'+method+('' if prefix else '-s96' if method=='continue' else '-g192')
+        for method in ('strict','mean','dense','continue'):
+            effect('warm-'+method,[warm],[continuation(method)])
+        for a,b in [('strict','dense'),('strict','mean'),('continue','dense'),('continue','strict')]:
+            effect('o1-'+a+'-'+b,[continuation(a)],[continuation(b)])
+    if key in ('final','blocked','development','orth','pairs'):
+        prefix={'final':'f-','blocked':'b-'}.get(key,'')
+        suffix={'development':'-s288','orth':'-s288-orth','pairs':'-s288-pairs'}.get(key,'')
+        a,b=[[f'{prefix}r2-{arm}-{i}{suffix}'for i in seeds]for arm in ('canonical','neutral')]
+        effect('long-canonical-neutral',a,b)
+        if key in ('final','blocked'):
+            effect('long-unseen-rules',a,b,lambda x:x['level'] in ('G1','G3'))
+            effect('long-other-objects',a,b,lambda x:x['level'] in ('G5','G6'))
+    if key in ('development','final'):
+        def arm(name):
+            return [(('f-' if key=='final' else '')+name+f'-15-{i}'+
+                   ('-s96' if key=='development' else ''))for i in seeds]
+        effect('fixed-pool-mixed',arm('fixed-a')+arm('fixed-b'),arm('mixed')*2)
+        effect('repairs-crossed-aligned',arm('crossed'),arm('aligned'),lambda x:x['level'] in ('G1','G2','G3'))
+        for a,b in [('low24','canonical'),('mid48','fourbugs'),('mid48','twoforms'),('fourbugs','canonical')]:
+            effect('rules-'+a+'-'+b,arm(a),arm(b),lambda x:x['level'] in ('G1','G3'))
+
+
 def summarize(root):
     report=dict(training=costs(root),panels={},effects={})
     if (root/'online.csv').exists():
@@ -202,6 +240,13 @@ def summarize(root):
             assert [int(x['i'])for x in g]==list(range(len(g)))
             results[name]=describe(key,g)
         report['panels'][key]=results
+        planned(report,by_run,key)
+        if key=='legacy' and (root/'legacy-links.csv').exists():
+            links=read(root,'legacy-links')
+            for name,g in by_run.items():
+                assert len(links)==len(g)
+                subset=[x for x,y in zip(g,links,strict=True) if y['parent_shared']==y['earlier_start_shared']=='0']
+                results[name]['distinct_upstream']={k:tally(v) for k,v in groups(subset,'form').items()}
         if key not in ('final','blocked','development','history','legacy','rewritten'):
             continue
         def runs(arm):
