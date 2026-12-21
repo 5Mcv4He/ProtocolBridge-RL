@@ -69,7 +69,7 @@ def inspect(storage,assets,out):
                      labels=len({x['label']for x in g}),contracts=len({x['contract']for x in g}),
                      prompts_n=sorted(len(x['tokens']) for x in g),labels_n=sorted(len(x['label']) for x in g))
     report={}
-    for name in ['strategies-v1','r1-v1','r2-v1','history-v1']:
+    for name in ['strategies-v1','r1-v1','r2-v1','coverage-v1','history-v1']:
         for p in sorted((root/name).glob('*.jsonl')):
             if p.stem in ['dev','valid','lineage']:
                 continue
