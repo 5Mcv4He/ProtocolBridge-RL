@@ -15,7 +15,7 @@ class Plan:
         self.pins={}
         for item in ['freeze.json','manifest.json','train.jsonl','valid.jsonl','dev.jsonl','memory.jsonl']:
             self.pin(self.data/item)
-        for name in ['fit','verify','score','contracts','queue','plan']:
+        for name in ['fit','verify','score','contracts','queue','plan','loss_audit']:
             self.pin(Path(__file__).with_name(name+'.py').relative_to(Path.cwd()))
         for name in ['train','guard','audit']:
             self.pin(Path('research/phase_t0')/(name+'.py'))

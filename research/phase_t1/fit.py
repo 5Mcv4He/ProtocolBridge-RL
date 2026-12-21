@@ -131,7 +131,17 @@ def fit(a):
     samples = [encode_row(tok,r,a.t0) for r in train]
     validation = [encode_row(tok,r,a.t0) for r in valid]
     assert all(0 < b < len(t) <= 1024 for t,b in samples+validation)
-    probe = verify_loss(net,*samples[0])
+    if a.t0:
+        probe = verify_loss(net,*samples[0])
+    else:
+        from .loss_audit import compare
+        probe = compare(net,*samples[0])
+        # Identical hidden states, different GEMM shapes. Test the mask separately
+        # from BF16 output projection drift (unit roundoff 2**-8).
+        assert probe['relative_head_l2'] < 2**-8, probe
+        assert abs(probe['masked_fp32']-probe['short_fp32']) < 2**-8, probe
+        assert probe['next_shift_error']>0.1, probe
+        mx.clear_cache()
     params = dict(tree_flatten(net.trainable_parameters()))
     config = dict(model=identity(a.size), parameters=get_total_parameters(net),
                   trainable=sum(x.size for x in params.values()), lora=cfg, seed=a.seed,
