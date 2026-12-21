@@ -10,6 +10,7 @@
 
 | 要复用什么 | 身份与材料来源 | 查询和运行路径 |
 | --- | --- | --- |
+| [缓存与响应归属](../experiments/phase-v/README.md#谁拥有正在等待的响应) | 四份行为契约，设计与记分板共 40 个研究起点，独立于冻结标准套件 | `python3 -m research.phase_v.channels list` |
 | [串行验证任务](../experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误) | I²C、SWD、RFFE 的 3 份采样契约和 9 个起点，分开统计模型和工业对照 | `python3 -m research.phase_iv6.observers list` |
 | [跨阶段 Quick 与 Standard](../experiments/phase-iv6/README.md#跨阶段评测入口) | 27 个开放条件覆盖 11 个任务族，Quick 取其中 7 个。[每项五次的基线](../experiments/phase-iv6/README.md#跨阶段基线)另附交付复验 | `python3 -m research.phase_iv6.panel list --quick` |
 | [同步设计与检查器](../experiments/phase-iv6/README.md#从系统行为到逐拍检查) | 四个设计对象、两种交付、每种五个初稿。开放验证与工业对照通过，开发任务单列。 |
