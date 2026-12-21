@@ -16,7 +16,9 @@ def release(args):
         ('activities','active-jobs.jsonl','79a3b03aff8aa7590b08f02b222f097469b36370101581d1013e47fc99da9be0',
          '4caea750e016288cffb8f3d5dc057d5da0ee93e3aa95fa9d2a0fe748fd8c785a'),
         ('material','material-jobs.jsonl','6bd8aa2f4b2877b03580b2a92f32947b84b7a1b750a71ee29c156617879c0790',
-         'cadca6483fed55512db10b826604d1a01735c105966a3ab3b6be46125cfd3d6a')]:
+         'cadca6483fed55512db10b826604d1a01735c105966a3ab3b6be46125cfd3d6a'),
+        ('retirement','site-jobs.jsonl','1cc04528eda70efdf30a6b01afd338754057b7ed58ab8cf276766a66014e72a8',
+         '0ae80419a84ef8cf545e085c264279884a733df863f9dcb71b58055361178882')]:
         root = ROOT/name
         args.field.append((root,root/'index.jsonl',index,root/jobs,logs))
     args.serial = True

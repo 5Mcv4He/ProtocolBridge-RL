@@ -544,6 +544,29 @@ python3 -m research.phase_iv6.field current/trials.jsonl "$m" "$m/index.jsonl" b
 python3 -m research.phase_iv6.serial_panel observer-results.jsonl --regrade
 ```
 
+## 从握手到响应退休
+
+桥接器接收请求后，必须把返回结果交给正确的请求方。只有上游接收了响应，对应的在途事务才可以退休。过早释放容量，可能让下一笔请求覆盖仍未交付的数据。
+
+[13 组对照](retirement-controls.jsonl)中，13 份合法实现通过，11 份错误实现触发事务错误，另 2 份触发协议时序错误。对照共编译 37 次、仿真 379 次。之后在每个条件独立启动两次，第二轮逆序。11 项限定范围的修复允许 4 次公开测试，2 项从模块接口开始的设计允许 2 次，动作和请求上限各 20 次。
+
+| 交付起点 | 启动 | 提交 | 正确 | 确认失败 | 无二值判定 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 限定位置修复 | 8 | 8 | 6 | 0 | 2 |
+| 队列和路由局部修复 | 14 | 14 | 13 | 0 | 1 |
+| 完整设计，含中断 | 5 | 3 | 1 | 2 | 2 |
+
+[会话索引](retirement/index.jsonl)中的 26 次完整交互和 [1 次中断](retirement/interruption.jsonl)共消耗 171 次模型请求，报告 1,234,395 个 Token。中断前模型收到了编译失败反馈，第二次测试因环境异常未完成。另行启动的补充试次有新身份。三份修复提交未通过交付检查。不同起点的契约和测试机会也不同，不能单独归因于架构提示。
+
+[公开测试和终局作业](retirement/site-jobs.jsonl)与中断回执共记录 80 次编译、682 次仿真，覆盖 22 份终局提交，按文件去重后有 17 份。另有 9 次公开或终局预检拒绝，没有计为仿真。这里不含保留检查。
+
+```sh
+r=experiments/phase-iv6/retirement
+python3 -m research.phase_iv6.field current/trials.jsonl "$r" "$r/index.jsonl" bridge-check \
+  --sha256 1cc04528eda70efdf30a6b01afd338754057b7ed58ab8cf276766a66014e72a8 \
+  --jobs "$r/site-jobs.jsonl" 0ae80419a84ef8cf545e085c264279884a733df863f9dcb71b58055361178882
+```
+
 ## 一次重建全部已发布面板
 
 先按[历史复算说明](../phase-iv5/README.md)准备三个历史数据目录及 `current/trials.jsonl`。从仓库根目录运行下列命令，不需要商业工具或模型密钥。

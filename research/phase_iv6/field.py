@@ -4,7 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 from research.phase_iv.delivery import configuration
-from . import activities, baseline, finite, material, stability
+from . import activities, baseline, finite, material, retirement, stability
 from .coverage import ROOT, digest, freeze, read, require
 
 
@@ -27,8 +27,9 @@ def plan(cases,history):
             previous[row['config']].append(row)
     require(set(previous)==set(cases),'Missing legacy condition')
     kinds = {x['kind'] for x in cases.values()}
-    require(len(kinds)==1,'Expected a single enrollment rule')
-    schedule = {'finite':batches,'activity':activities.batches,'generated':material.batches}[kinds.pop()]
+    require(len(kinds)==1 or kinds=={'activity','generated'},'Expected a single enrollment rule')
+    schedule = (retirement.batches if len(kinds)==2 else
+                {'finite':batches,'activity':activities.batches,'generated':material.batches}[kinds.pop()])
     for name,group in schedule(cases):
         cells = []
         for slot in group:
@@ -55,14 +56,14 @@ def rows(root,index,pin,seen,old):
     entries = list(read(index))
     require(entries,'Empty field evidence')
     head = entries[0]['batch'].split('-')[0]
-    sources = dict(activity=activities.cases,finite=lambda:finite.controls()[0],material=material.cases)
+    sources = dict(site=retirement.cases,activity=activities.cases,finite=lambda:finite.controls()[0],material=material.cases)
     require(head in sources,'Unknown field cohort')
     cases = sources[head]()
     schedule = list(plan(cases,old.values()))
     require(0<len(entries)<=len(schedule),'Unexpected number of batches')
     for (name,cells),receipt in zip(schedule,entries):
         stops = []
-        if name=='material-w1-01':
+        if name in ('material-w1-01','site-w1-04'):
             from .field_stop import split
             cells,incident = split(root,cells,seen)
             stops.append(incident)
@@ -124,6 +125,9 @@ def jobs(root,index,pin,path,job_pin):
         if name=='material-w1-01b':
             from .field_stop import public_job
             yield 0,public_job(root),['compile','simulation']
+        if name=='site-w1-04b':
+            from .field_stop import site_job
+            yield 0,site_job(root),['compile']
         for doc in read(root/name/'records.jsonl'):
             slot = doc['slot']
             events = dict(doc['public'])
