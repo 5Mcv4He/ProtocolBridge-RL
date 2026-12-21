@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 from .frames_entry import FRAMES
+from .diagnosis_entry import DIAGNOSIS
+from .scaffolding import DECLARATIONS
 from .supervisor_entry import SUPERVISORS
 from .mapping_entry import MAPPING
 from .radio_entry import RADIO
@@ -21,7 +23,8 @@ from .repairs import RepairBank
 from .reset_pairs import ResetBank
 from research.phase_iv6.coverage import digest,require
 
-BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,MAPPING,FRAMES,SUPERVISORS,RADIO,ISOLATE,Properties(),RepairBank(),ResetBank())}
+BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,MAPPING,FRAMES,SUPERVISORS,RADIO,ISOLATE,Properties(),RepairBank(),ResetBank(),
+                                  DIAGNOSIS,DECLARATIONS)}
 
 
 def inventory():

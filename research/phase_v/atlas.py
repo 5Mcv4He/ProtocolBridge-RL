@@ -38,9 +38,11 @@ ROLES = dict(consolidate.ROLES, **{
 })
 
 
-def load(ledger,edits,folder,manifest):
+def load(ledger,edits,folder,manifest,request_ids=None):
     old,versions = links.load(ledger,edits)
-    added,reports,seen = [],{},set()
+    added,reports = [],{}
+    seen = set() if request_ids is None else request_ids
+    require(not seen,"Require a fresh request ledger")
     for bank,pin in consolidate.PANELS:
         idx = DATA/'calibration'/f'{bank.stem}-12.jsonl'
         rows,batches = calibration.calibration(bank,3,idx.parent,idx,pin,seen)
