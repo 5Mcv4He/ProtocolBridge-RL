@@ -4,7 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 from research.phase_iv.delivery import configuration
-from . import activities, baseline, finite, stability
+from . import activities, baseline, finite, material, stability
 from .coverage import ROOT, digest, freeze, read, require
 
 
@@ -26,7 +26,9 @@ def plan(cases,history):
         if row['phase']=='primary' and row['provider']=='deepseek' and row['config'] in cases:
             previous[row['config']].append(row)
     require(set(previous)==set(cases),'Missing legacy condition')
-    schedule = activities.batches if all(x["kind"]=="activity" for x in cases.values()) else batches
+    kinds = {x['kind'] for x in cases.values()}
+    require(len(kinds)==1,'Expected a single enrollment rule')
+    schedule = {'finite':batches,'activity':activities.batches,'generated':material.batches}[kinds.pop()]
     for name,group in schedule(cases):
         cells = []
         for slot in group:
@@ -36,9 +38,11 @@ def plan(cases,history):
             require(len(old)==3 and len({x['trial'] for x in old})==3,'Missing historical trial')
             for x in old:
                 require(x['status']!='paused' and x['file']==case['file'] and x['family']==case['family']
-                        and x['limits']==dict(actions=20,requests=20,tests=4,output_per_response=7000,
+                        and x['limits']==dict(actions=20,requests=20,tests=case['public_tests'],output_per_response=7000,
                                               solve_seconds=900)
-                        and all(x[k]==slot[k] for k in ('spec','task','initial','verifier','feedback','origin')),
+                        and all(x[k]==slot[k] for k in ('spec','task','initial','verifier','origin'))
+                        and (x['feedback']==slot['feedback'] or
+                             (not x['reviewed'] and x['feedback'] is None and x['reward'] is None)),
                         'Initial condition or verifier changed')
             item = dict(file=case['file'],config=configuration(slot,case['file']),
                         family=case['family'],activity=case['goal'],runtime='direct')
@@ -49,8 +53,11 @@ def plan(cases,history):
 def rows(root,index,pin,seen,old):
     require(digest(index)==pin,'Changed field receipts')
     entries = list(read(index))
-    cases = (activities.cases() if entries and entries[0]['batch'].startswith('activity-')
-             else finite.controls()[0])
+    require(entries,'Empty field evidence')
+    head = entries[0]['batch'].split('-')[0]
+    sources = dict(activity=activities.cases,finite=lambda:finite.controls()[0],material=material.cases)
+    require(head in sources,'Unknown field cohort')
+    cases = sources[head]()
     schedule = list(plan(cases,old.values()))
     require(0<len(entries)<=len(schedule),'Unexpected number of batches')
     for (name,cells),receipt in zip(schedule,entries):
@@ -61,7 +68,11 @@ def rows(root,index,pin,seen,old):
             parents = sorted(x['trial'] for x in old.values()
                              if x['phase']=='primary' and x['provider']=='deepseek'
                              and x['config']==r['condition'])
+            # Interrupted historical requests need not contain a feedback label.
+            # Keep them as ancestors but use a fully observed origin for comparison.
+            parents.sort(key=lambda t: not old[t]['reviewed'])
             base = old[parents[0]]
+            require(base['feedback']==r['feedback'],'No compatible feedback observation')
             info = {k:base[k] for k in ('base','domain','role','capability','complexity')}
             info['engineering_object'] = base.get('engineering_object') or base['base']
             row = dict(r,**info,phase='IV.6',cohort=name,status='followup',arm=doc['slot']['arm'],
@@ -118,8 +129,11 @@ def jobs(root,index,pin,path,job_pin):
                         and item['seconds']>0 and len(item['seal'])==64,'Wrong evaluator receipt')
                 stages = []
                 for log in item['logs']:
-                    require(log['stage'] in TOOLS and len(log['sha'])==64,'Unknown execution log')
-                    stages.append(log['stage'])
+                    stage = log['stage']
+                    if name.startswith('material-') and stage.startswith('sim-'):
+                        stage = 'simulation'
+                    require(stage in TOOLS and len(log['sha'])==64,'Unknown execution log')
+                    stages.append(stage)
                 require(stages or item['reward'] is None,'Binary verdict without supporting logs')
                 yield i,item,stages
     require(next(evidence,None) is None,'Surplus job')
