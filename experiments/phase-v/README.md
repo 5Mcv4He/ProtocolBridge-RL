@@ -232,3 +232,34 @@ cmp out746/summary.jsonl "$D/development/summary746.jsonl"
 python3 -m research.phase_v.submission_audit out746/additional.jsonl "$D/development" "$D/replay666.jsonl" --prefix "$IV"
 python3 -m research.phase_v.reset_review out746/additional.jsonl "$D/development" reset-new.jsonl --prefix "$IV" --sha256 5c0510627a6e54c2f9b46d307f2d9b65cebec2848a9221a0f6361b23f2886200
 ```
+
+## 从设备驱动到事件监控
+
+看门狗计时器用来检测设备是否仍在正常运行。程序需要定期发出一次服务请求，太早和太晚都可能属于故障。另一类设备要等输入连续稳定三个采样点才报告一次变化。两者都会遇到同一个问题。软件恰好在新事件到达时清除待处理中断，哪一项应当优先？
+
+[事件契约](../../task_families/event_supervision/design.py)把窗口末端的服务规则、边沿选择和同拍优先级做成八份行为契约。每份可以交付设备或独立预测其输出的记分板。模型从接口、待补全骨架、阈值缺陷、清除优先级缺陷或两项缺陷同时出现的版本开始。80 个起点共享原有的[采样与故障注入](../../task_families/clocked_services/score.py)和[资格检查](../../research/phase_v/gates.py)。
+
+[独立预测器](../../task_families/event_supervision/score.py)用倒计时或连续采样历史预测行为。终评对每个可达参考状态构造一条到达路径，遍历全部 64 种输入并观察下一拍，再检查更长的历史。计时器每种策略有 10 个可达状态，滤波器有 12 个。这只能证明对参考状态转移的覆盖。候选电路可能保留额外状态。[288 次开放仿真](supervisors-open.jsonl)覆盖公开、终局与保留检查。[16 次工业构建](supervisors-vcs.jsonl)分别在一个测试台中并列执行固定对照，逐例核对全部 96 个终局观察结果。工业对照不计为模型交付。
+
+## 从无观测到有观测
+
+[922 次开发启动](development/summary922.jsonl)中有 920 条完整交互、865 次提交、500 次成功、359 次失败及 63 次空奖励。两次公开测试中断保留了已返回的模型请求，没有补写评分或仿真耗时。[原始 91 项](original.jsonl)中原先缺少观测的 32 项均已匹配到试次，9 项缺少入口证据的要求均已找到当前记录。此时仍有 49 项重复不足，56 项基础对象有限，88 项缺乏第二个确认来源组，84 项交付形式单一或未知。这些问题可以重叠。匹配的依据是工程族和活动，不能推断所有协议角色已经获得完整线级验证。
+
+对上述交互中七类同步任务的全部成功和引脚反例，另做[时钟与输入错开复验](edge922.jsonl)。把初始化移到时钟声明处，在下降沿后再改变输入，保留采样时刻。321 份成功稿及 215 份失败稿均复现原来的终局观察，包含失败稿的首个不同引脚采样。这里仍使用同一开放仿真器，结果不能证明其他工具也认可该写法。
+
+~~~sh
+python3 -m research.phase_v.supervisor_entry list
+python3 -m research.phase_v.atlas "$LEDGER" "$EDITS" "$D/development" "$D/development/atlas922.jsonl" out922 --sha256 096ec160d6b8b3110731df96044306fd67c1c8040ab7c228e167b6dae09096cf
+cmp out922/summary.jsonl "$D/development/summary922.jsonl"
+python3 -m research.phase_v.edge_audit out922/additional.jsonl "$D/development" shifted.jsonl --prefix "$IV" --sha256 363426fd2e8815dfa2ba0bb72ce650514c8e895c7f51e5588f6c4adab3375692
+~~~
+
+### 从真实错误稿生成修复条件
+
+[独立复位检查](reset746.jsonl)中出现反例的 60 份真实交付物构成固定面板。两组均保留原始交付文件，并在原检查上追加同一套公开持续复位要求。仅一组展示一次从公开复位检查生成的引脚输入和期望值。该反例不含原私有测试序列。[复验](reset-controls.jsonl)覆盖所有初稿及 35 个任务各两种合法写法。新任务按开放仿真器的语义评分。对跨工具结论还须核对编译规则和时钟调度差异。各组按相同父稿配对，不能算作两个独立来源。
+
+~~~sh
+python3 -m research.phase_v.reset_pairs reset-controls.jsonl --prefix "$IV"
+cmp reset-controls.jsonl "$D/reset-controls.jsonl"
+python3 -m research.phase_v.workbench list --bank reset
+~~~
