@@ -61,9 +61,15 @@ def rows(root,index,pin,seen,old):
     schedule = list(plan(cases,old.values()))
     require(0<len(entries)<=len(schedule),'Unexpected number of batches')
     for (name,cells),receipt in zip(schedule,entries):
+        stops = []
+        if name=='material-w1-01':
+            from .field_stop import split
+            cells,incident = split(root,cells,seen)
+            stops.append(incident)
+            name += 'b'
         require(receipt['batch']==name,'Missing or repeated field group')
         records,_ = baseline.verify_batch(root,receipt,cells,seen)
-        for r,doc in zip(records,read(root/name/'records.jsonl'),strict=True):
+        for r,doc in stops+list(zip(records,read(root/name/'records.jsonl'),strict=True)):
             require(not r['public_gap'],'Undiagnosed public pass')
             parents = sorted(x['trial'] for x in old.values()
                              if x['phase']=='primary' and x['provider']=='deepseek'
@@ -78,7 +84,8 @@ def rows(root,index,pin,seen,old):
             # A concrete goal such as odd parity is not an engineering activity.
             row = dict(r,**info,activity=base['activity'],engineering_goal=r['activity'],phase='IV.6',cohort=name,status='followup',arm=doc['slot']['arm'],
                        study_role='field_calibration',reference_trial=parents[0],
-                       usage=[r['disposition']]+(['retested_repair'] if r['repair'] else []),exclude=[])
+                       usage=[r['disposition']]+(['retested_repair'] if r['repair'] else []),
+                       exclude=[] if r['reviewed'] else [r['category']])
             link = dict(task=r['task'],keep_together=base['inherited'],file=r['file'])
             full = dict(row,trace=doc['trace'],submission=doc.get('submission'))
             yield row,(link,full,'followup',doc['initial'],set(parents))
@@ -94,6 +101,7 @@ def report(records,history):
         paired.append(dict(condition=k,task=new[0]['task'],activity=new[0]['activity'],
                            historical=stability.rates(old),current=stability.rates(new)))
     return dict(total=stability.rates(records),repeats=stability.repeats(records),by_task=paired,
+                completed_repeats=stability.repeats([r for r in records if r['reviewed']]),
                 activities={k:stability.rates([r for r in records if r['activity']==k])
                             for k in sorted({r['activity'] for r in records})})
 
@@ -113,6 +121,9 @@ def jobs(root,index,pin,path,job_pin):
         require(digest(seal)==batch['seal'] and
                 digest(root/name/'records.jsonl')==json.loads(seal.read_text())['evidence'],
                 'Unbound industrial observations')
+        if name=='material-w1-01b':
+            from .field_stop import public_job
+            yield 0,public_job(root),['compile','simulation']
         for doc in read(root/name/'records.jsonl'):
             slot = doc['slot']
             events = dict(doc['public'])
@@ -144,7 +155,7 @@ def industrial(root,index,pin,path,job_pin):
     for i,item,stages in jobs(root,index,pin,path,job_pin):
         for tool in sorted({TOOLS[stage] for stage in stages}):
             yield item['trial'],dict(tool=tool,stage='live '+item['role'],phase=item['phase'],
-                                     source=item['source'],file=path.name,index=i,
+                                     source=item['source'],file=item.get("evidence_file",path.name),index=i,
                                      logs=[stage for stage in stages if TOOLS[stage]==tool])
 
 
@@ -164,6 +175,8 @@ if __name__=='__main__':
         events = list(jobs(a.root,a.index,a.sha256,Path(a.jobs[0]),a.jobs[1]))
         summary['industrial'] = dict(digest=a.jobs[1],roles=Counter(j['role'] for _,j,_ in events),
             logs=Counter(k for _,_,stages in events for k in stages),
+            missing_duration=sum(j['seconds'] is None for _,j,_ in events),
+            undelivered=sum(j.get('delivered') is False for _,j,_ in events),
             no_log=Counter(j['category'] for _,j,stages in events if not stages),
             terminal_trials=len({j['trial'] for _,j,stages in events if stages and j['role']=='terminal'}),
             terminal_artifacts=len({j['source'] for _,j,stages in events if stages and j['role']=='terminal'}))

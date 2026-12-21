@@ -502,3 +502,26 @@ python3 -m research.phase_iv6.observers start --task swd_score --origin repair -
 python3 -m research.phase_iv6.observers evaluate --task swd_score --origin repair \
   --src swd-case/target.sv --out swd-check
 ```
+
+## 生成式总线任务的两轮交付
+
+[46 份通过对照的契约](material-controls.jsonl)各做两次独立 DeepSeek 求解。第二轮反向遍历。每次最多 20 个动作和 2 次公开测试。下表包含一次公开反馈未送达的中断。后续补充试次使用独立身份，原中断仍计入全部启动。
+
+| 对象 | 契约 | 启动 | 提交 | 正确 | 确认失败 | 空奖励 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| APB 寄存器 | 22 | 44 | 43 | 30 | 13 | 1 |
+| 单目标 AHB 到 APB | 22 | 44 | 42 | 0 | 42 | 2 |
+| 多目标 AHB 到 APB | 2 | 5 | 3 | 0 | 3 | 2 |
+
+所有提交都有独立的工业终评记录。两类桥的 45 次失败中，42 次为事务功能错误，3 次为协议时序错误。这些结果没有定位到单一原因。四次动作耗尽和一次环境中断均未提交。93 次启动有 4 条完整修复链。88 份提交中有 51 份终稿未经过同版本公开测试。
+
+[逐作业索引](material/material-jobs.jsonl)和[中断回执](material/interruption.jsonl)合计覆盖 161 次公开评分和 88 次终评。249 次 VCS 编译中，11 次在公开测试时编译失败，没有仿真运行版本可核对。[编译专用复核](../../research/phase_iv6/ansi.py)核对实际编译器、输入、执行归档、非零退出及未发生仿真，保留模型看到的原反馈。238 次仿真包括一次未能把结果返回模型的尝试。该次没有完整耗时，未填补耗时或奖励。独立保留评估不在此表中。
+
+可从[回执索引](material/index.jsonl)重放 814 次请求的可见交互并重算 5,038,640 个报告 Token。下列命令只读原始材料，结果写入新目录。
+
+```sh
+m=experiments/phase-iv6/material
+python3 -m research.phase_iv6.field current/trials.jsonl "$m" "$m/index.jsonl" bus-report \
+  --sha256 6bd8aa2f4b2877b03580b2a92f32947b84b7a1b750a71ee29c156617879c0790 \
+  --jobs "$m/material-jobs.jsonl" cadca6483fed55512db10b826604d1a01735c105966a3ab3b6be46125cfd3d6a
+```
