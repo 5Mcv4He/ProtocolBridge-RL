@@ -92,6 +92,11 @@ def publish(joint, out, expected):
     out.mkdir()
     outputs = {name:freeze(out/(name+'.jsonl'),items)
                for name,items in [('configuration',cells),('primary',legacy)]}
+    if 'extension_index' in manifest:
+        from .continuation import report as continuation
+        scope = list(continuation(rows))
+        outputs['extension'] = freeze(out/'extension.jsonl',scope)
+        summary['extension'] = {k:distribution(scope,k) for k in ('historical','starts','reviewed','binary')}
     coverage = matrix.build(ledger,out/'coverage',list(matrix.new_starts()))
     for name in ('requirements','matrices'):
         outputs[name] = digest(out/'coverage'/(name+'.jsonl'))

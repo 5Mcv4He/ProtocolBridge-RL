@@ -63,7 +63,7 @@ def current_configs(rows):
                     'Suite and history disagree')
             qualified.add(r['config'])
     qualified.update(r['config'] for r in rows if r.get('phase')=='IV.6' and
-                     r.get('study_role') in ('role_comparison','standard','field_calibration','serial_observation'))
+                     r.get('study_role') in ('role_comparison','standard','field_calibration','serial_observation','continuation'))
     return keys|qualified
 
 

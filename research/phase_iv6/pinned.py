@@ -22,3 +22,4 @@ def release(args):
         root = ROOT/name
         args.field.append((root,root/'index.jsonl',index,root/jobs,logs))
     args.serial = True
+    args.continuation = (ROOT/'continuation','cdca2d3fa304f38657000b17e7c2e62d32645ace5fe0cfac6bba255e023f312b')

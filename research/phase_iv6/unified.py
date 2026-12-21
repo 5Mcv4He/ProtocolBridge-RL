@@ -35,7 +35,7 @@ def appended(folder, index, pin):
         yield record,(t,r,'IV.6',visible,parents|set(previous[key]))
 
 
-def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None, serial=False):
+def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None, serial=False, continuation=None):
     require(digest(history)==json.loads((ROOT/'intake.json').read_text())['history'],'Wrong prior ledger')
     old = {x['trial']:x for x in read(history)}
     extra = ()
@@ -57,6 +57,10 @@ def reconcile(packages, history, folder, index, pin, wide=None, field=None, allo
         if allowance:
             from .allowance import rows as load_change
             extra = chain(extra,load_change(*allowance,history,seen))
+        if continuation:
+            from .continuation import append
+            require(wide and allowance,'Missing prior panels')
+            extra = append(extra,old,seen,*continuation)
         if serial:
             from .serial_panel import rows as load_serial
             extra = chain(extra,load_serial(old,seen))
@@ -255,7 +259,8 @@ def main():
     wide = (Path(a.wide[0]),Path(a.wide[1]),a.wide[2]) if a.wide else None
     field = [(Path(r),Path(i),s,Path(j),d) for r,i,s,j,d in a.field]
     cap = (Path(a.allowance[0]),Path(a.allowance[1]),a.allowance[2]) if a.allowance else None
-    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap,a.serial)
+    extension = getattr(a,'continuation',None)
+    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap,a.serial,extension)
     dest = a.destination
     dest.mkdir()
     scope,decisions = eligibility.review(rows,info)
@@ -269,6 +274,8 @@ def main():
         stats['allowance_index'] = cap[2]
     if field:
         stats['field_index'] = [dict(index=g[2],jobs=g[4]) for g in field]
+    if extension:
+        stats['extension_index'] = extension[1]
     if a.serial:
         from .serial_panel import PIN
         stats['serial_index'] = PIN

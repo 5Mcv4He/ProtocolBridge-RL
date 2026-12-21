@@ -567,6 +567,30 @@ python3 -m research.phase_iv6.field current/trials.jsonl "$r" "$r/index.jsonl" b
   --jobs "$r/site-jobs.jsonl" 0ae80419a84ef8cf545e085c264279884a733df863f9dcb71b58055361178882
 ```
 
+## 原开放配置之外的补测
+
+对 B 表的 741 个配置逐项核对，保留 32 个隔离配置，不根据它们的表现挑选任务。先扣除 Standard 和测试额度实验中同配置的已审交互。仍有 52 个配置只有一次完整记录，65 个有两次。补测由公开规格、初稿、文件、反馈、验证器和预算共同限定。控制器采用重新核验的准入记录，历史记录保留原摘要。服务日期不同，只统计同配置的观测次数。
+
+[169 次新求解](continuation/index.jsonl)全部通过交互审计，共 138 次提交、63 次正确、74 次确认失败、32 次空奖励、12 条修复链。5,232,444 个 Token 来自 1,278 次请求。[全部提交复算](continuation/grades.jsonl)重新创建工作目录、重建评分器并核对原文件及终局分类。两个复算过程共用评分逻辑，无法排除相同盲区。
+
+| 公开动作上限 | 测试上限 | 新启动 | 提交 | 正确交付 |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 2 | 16 | 12 | 5 |
+| 10 | 4 | 16 | 5 | 3 |
+| 16 | 2 | 16 | 15 | 3 |
+| 16 | 4 | 16 | 14 | 6 |
+
+上表只列本次补测中的 64 个容量对照。每格有相同的 16 个起点。原实验中，10 动作下将测试上限从 2 提到 4，提交从 19/32 降到 6/32，正确交付从 3/32 升到 5/32。本次提交仍减少，正确交付变化方向相反。小样本和服务日期差异限制了解释。
+
+补测后 B 表每项都有至少三次完整记录。117 个补测配置中，44 个同时出现正确与确认失败，9 个始终没有二值判定。B 表全体中尚有 13 个只有空奖励。未追加抽样追求判定。
+
+```sh
+# 先按下节重建 latest
+python3 -m research.phase_iv6.extension_check current/trials.jsonl latest/ledger.jsonl \
+  experiments/phase-iv6/continuation repeat-grades.jsonl --prefix "$IV"
+cmp repeat-grades.jsonl experiments/phase-iv6/continuation/grades.jsonl
+```
+
 ## 一次重建全部已发布面板
 
 先按[历史复算说明](../phase-iv5/README.md)准备三个历史数据目录及 `current/trials.jsonl`。从仓库根目录运行下列命令，不需要商业工具或模型密钥。
@@ -580,6 +604,7 @@ python3 -m research.phase_iv6.unified combined study released current/trials.jso
 | 各阶段试次、原始奖励、来源和逐项工业证据 | `latest/ledger.jsonl` |
 | 正例复审资格与保留来源排除 | `latest/eligibility.jsonl` |
 | 原 1,471 个配置的启动、审查、二值及正确交付 | `latest/audit/configuration.jsonl` |
+| B 表 741 个配置的历史、重叠和追加记录 | `latest/audit/extension.jsonl` |
 | 148 个历史配对条件和新环境复测状态 | `latest/audit/primary.jsonl` |
 | 预先登记的 91 个需求及能力交叉表 | `latest/audit/coverage/` |
 | 逐研究组汇总、标准面板稳定性、工具及来源统计 | `latest/audit/report.jsonl` |

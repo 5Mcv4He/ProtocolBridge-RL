@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 
 from research.phase_iii import exchange
-from research.phase_iv import bench, delivery
+from research.phase_iv import bench, delivery, episode
 from research.phase_iv5 import consumer
 from . import comparison, edges, panel, stability, uart
 from .coverage import digest, freeze, read, require
@@ -39,8 +39,16 @@ def windows(items):
 
 def measure(doc, item, slot, seen):
     require(slot==doc['slot'] and item['file']==doc['task']['deliverable'] and
-            slot.get('executor','direct')==item['runtime']=='direct','Mismatched entry')
-    audit = (bench if item.get('profile')=='burst-scope' else exchange).replay(doc)
+            slot.get('executor','direct')==item['runtime'] and
+            item['runtime'] in ('sdk','direct'),'Mismatched entry')
+    if item['runtime']=='sdk' or 'meter' in doc:
+        from research.phase_iii.executor_study import checked
+        require('meter' in doc and slot.get('executor')==item['runtime'],'Missing dispatch log')
+        checked(doc,doc['meter'])
+    runtime = bench if item.get('profile')=='burst-scope' else exchange
+    if 'runner' in item:
+        runtime = {'observe':exchange,'episode':episode,'bench':bench}[item['runner']]
+    audit = runtime.replay(doc)
     r = consumer.measure(doc,seen)
     require(all(audit[k]==r[k] for k in ('reward','category','submitted','source','requests','tokens')),
             'Runtime differs from independent reader')
