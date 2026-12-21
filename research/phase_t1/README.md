@@ -43,7 +43,7 @@ run_study check
 `first` 写计划。`run first` 运行三个基础模型、训练以及中点与终点的新进程评测。需要缩小复现实验时，可用 [Plan](plan.py) 单独建立一个研究计划，使用新的运行名称和目录。不要将删减后的实验当作原分母。完整复验可继续执行以下命令。
 
 ```sh
-run_study run r1a c1 r1b coverage r2-21 r2-22 r2-23
+run_study run r1a c1 r1b coverage r2-21 r2-22 r2-23 alignment
 run_study online
 run_study run o1-smoke
 run_study check

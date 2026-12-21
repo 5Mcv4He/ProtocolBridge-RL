@@ -202,16 +202,16 @@ def summarize(root):
             assert [int(x['i'])for x in g]==list(range(len(g)))
             results[name]=describe(key,g)
         report['panels'][key]=results
-        if key not in ('final','blocked','development','history'):
+        if key not in ('final','blocked','development','history','rewritten'):
             continue
         def runs(arm):
             if key=='history':
                 return [f'h1-{arm}-{i}-s112' for i in (21,22,23)]
-            return [dict(final='f-',blocked='b-',development='')[key]+arm+f'-15-{i}'+
-                    ('-s96' if key=='development' else '')for i in (21,22,23)]
+            return [dict(final='f-',blocked='b-',development='',rewritten='')[key]+arm+f'-15-{i}'+
+                    ('-s96' if key=='development' else '-rewritten' if key=='rewritten' else '')for i in (21,22,23)]
         contrasts=[('repair',x)for x in ('reference','feedback','design')] if key=='history' else [
              ('canonical',arm)for arm in ('mixed','fixed-a','fixed-b','low24','mid48','low24multi',
-                 'dedup','format','easyfirst','hardfirst','hybrid','shared')]+[('low24','low24multi')]
+                 'dedup','format','easyfirst','hardfirst','hybrid','shared')]+[('low24','low24multi'),('mid48','fourbugs'),('mid48','twoforms'),('crossed','aligned')]
         for a,b in contrasts:
             left,right=runs(a),runs(b)
             if all(x in by_run for x in left+right):

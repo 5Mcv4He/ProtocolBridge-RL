@@ -76,7 +76,7 @@ def evaluate(d,job,size,args,tables):
     r=read(d/'result.json')
     cfg=read(d/'setup.json')
     dataset=Path(args[args.index('--data')+1])
-    panel={'history-v1':'history','native-v1':'native','r1-v1':'pairs','r2-v1':'orth',
+    panel={'history-v1':'history','native-v1':'native','r1-v1':'pairs','r2-v1':'orth','alignment-v1':'rewritten',
            'blocked-v1':'blocked','panel-v1':'final' if 'final'in cfg['panels'] else 'development'}[dataset.name]
     origin=Path(args[args.index('--adapter')+1]) if '--adapter'in args else None
     policy='base'

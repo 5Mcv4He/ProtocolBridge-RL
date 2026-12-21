@@ -43,6 +43,7 @@ def main():
         call('native',assets/'icarus',data/'native-v1')
         call('blocked',root,assets)
         call('coverage',root,assets)
+        call('alignment',root,assets)
         call('shortcut',root,assets,root/'audit/shortcut.json')
         call('contrast_plan',root,assets,plans/'c1.json')
         call('confirm',root,'declare')

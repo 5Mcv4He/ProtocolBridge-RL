@@ -69,14 +69,14 @@ def inspect(storage,assets,out):
                      labels=len({x['label']for x in g}),contracts=len({x['contract']for x in g}),
                      prompts_n=sorted(len(x['tokens']) for x in g),labels_n=sorted(len(x['label']) for x in g))
     report={}
-    for name in ['strategies-v1','r1-v1','r2-v1','coverage-v1','history-v1']:
+    for name in ['strategies-v1','r1-v1','r2-v1','coverage-v1','alignment-v1','history-v1']:
         for p in sorted((root/name).glob('*.jsonl')):
             if p.stem in ['dev','valid','lineage']:
                 continue
             training=get(p)
             target_sets=['history-v1/dev','history-v1/valid'] if name=='history-v1' else [
                 'panel-v1/dev','panel-v1/valid','panel-v1/final','blocked-v1/final','native-v1/native',
-                'r1-v1/dev','r2-v1/dev']
+                'r1-v1/dev','r2-v1/dev','alignment-v1/dev']
             for q in target_sets:
                 held=get(root/(q+'.jsonl'))
                 state=compare(training,held)
