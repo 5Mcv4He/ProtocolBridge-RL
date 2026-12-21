@@ -4,6 +4,8 @@
 
 [标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。
 
+[Phase T0 本地训练与工程收益](phase-t0-training.md)报告真实 LoRA/QLoRA、输入泄漏修正、匹配预算的数据策略对照和小规模在线奖励更新；[操作入口](../research/phase_t0/README.md)提供独立数据构建、训练、重载及工程评分命令。
+
 [跨阶段评测入口](../experiments/phase-iv6/README.md#跨阶段评测入口)包括任务查询、导出、独立提交评分、历史对照和[当前基线](../experiments/phase-iv6/README.md#跨阶段基线)。
 
 [跨阶段结果和独立复算](../experiments/phase-iv6/consolidation.md)解释哪些数据可以比较，如何核对原始奖励和保留来源。

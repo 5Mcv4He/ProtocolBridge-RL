@@ -1,5 +1,7 @@
 # 当前架构：任务生产、Agent 求解与数据策略
 
+[Phase T0](phase-t0-training.md)在冻结工程基线上增加独立的数据消费、MLX 参数更新、重载和工程对照，以及单次局部修复的在线奖励先导。它没有替换下述工业多轮 Runtime、任务准入或历史轨迹；图中的工业在线 Trainer 仍未接入。[训练代码与复用入口](../research/phase_t0/README.md)单列其实际范围。
+
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)
 
 [配对评测](paired-engineering.md)在同一规格和判据上分别绑定求解起点、工具预算和试次。控制器的独立参考检查与测试生成共享工程契约，分别验收设计和检错能力。门级故障测试用独立的网表求值和有限集合搜索复核模型提交，过程分析不回写终局分数。时序任务由端点计算独立判断，工业路径复核约束实际产生的裕量变化。

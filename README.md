@@ -6,6 +6,8 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
+[Phase T0 本地训练研究](docs/phase-t0-training.md)进一步检查这些材料能否改善模型：已完成真实 LoRA/QLoRA、独立重载、输入隔离后的工程评测、数据策略对照与极小在线奖励更新。152 条训练记录实际只有 40 个输入、8 种控制函数；正式主集结果为基础 0/24、历史答案 SFT 1/24、另一种子 4/24、一致目标 SFT 5/24，跨来源仍为 0/8。数据数量、参数变化和泛化证据分别报告。
+
 [设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv6/consolidation.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
 想比较同一设计的不同起点，可以运行 `python3 -m research.phase_iv5.suite baseline`。在相同的四类工程任务上，给出模块接口时成功 5/48，给出部分实现和缺口提示时为 20/48。两者共享评分要求，模型需要独立完成的工作量不同。
@@ -60,7 +62,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 **换了交付目标，真的多测了一种能力吗？** [批量门禁与目标重叠检查](experiments/activity-v2/README.md)发现，两份限定的 AHB 桥上，只要检出全部缺陷，就一定能区分它们。相同推理用到 FIFO 就会出错。一次满队列交换可能让两个错误检查器同时报错，紧接着复位又会抹去后续差异。新的采样入口保留这类能拉开差别的目标，合并已证实等价的选项。[对寄存器实测](experiments/activity-v3/insertion.json)还发现，多写一次可能抹去原先能区分两种错误的读值。因此缩减测试序列时，每一种删法都要从复位重新执行。
 
-**当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计；任意协议关系或拓扑的组合生成、规模化在线训练采集、参数更新及训练收益评估尚未实现。
+**当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计；[独立 T0](docs/phase-t0-training.md)已完成有限局部任务的参数训练与收益先导。任意协议关系或拓扑的组合生成、工业多轮任务的规模化在线采集和参数训练仍未实现。
 
 [整体架构](#1-整体架构) · [工程资源](#2-工程资源与任务空间) · [任务生产](#3-任务生产) · [验证与准入](#4-验证与奖励) · [Agent 环境](#5-agent-求解环境) · [数据策略](#6-rollout-与数据策略) · [复用入口](#8-项目结构与快速开始)
 
@@ -70,7 +72,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 <p align="center"><img src="docs/diagrams/task-production-architecture.svg" alt="工业资源与工程知识进入有限契约和任务生成器，经实例功能验收与运行资格进入任务池；Agent 求解产生轨迹和独立奖励，数据研究反向指导生产；RL Trainer 尚未接入。" width="760"></p>
 
-[查看原尺寸架构图](docs/diagrams/task-production-architecture.svg)。
+[查看原尺寸架构图](docs/diagrams/task-production-architecture.svg)。图示工业任务生产与多轮求解链路；[T0 本地训练入口](research/phase_t0/README.md)是独立消费研究，尚未接入该工业 Runtime。
 
 | 系统 | 核心职责 | 交付 |
 | :--- | :--- | :--- |
@@ -80,7 +82,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 Task 是一份明确的工程工作契约；Verifier 是独立判断该契约是否满足的程序；Environment 负责模型可以操作的文件、工具及反馈；Quality Gate 则先检验任务及判据是否有足够的准入证据。Task Generator 与 Task Pool 将这套单任务闭环扩展到重复生产和跨域查询。
 
-项目已有两个实际循环：内层是模型使用工具求解，外层是研究者依据结果修订任务、验证器、反馈及生产分布。一次 Rollout 中模型参数保持不变；外层研究迭代也不是训练器参数优化。
+既有工程研究包含两个循环：内层是模型使用工具求解，外层是研究者依据结果修订任务、验证器、反馈及生产分布。历史 Rollout 内模型参数保持不变；这类研究迭代不等于参数优化。T0 另外实现了监督更新和单次局部修复的在线奖励先导，保留独立证据与评测分母。
 
 ## 2. 工程资源与任务空间
 
