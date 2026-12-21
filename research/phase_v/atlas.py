@@ -12,6 +12,8 @@ from . import observations,consolidate,calibration,workbench,history,links,sensi
 DATA = calibration.DATA
 ORIGINAL = 'ed42f80ed43f3d62ef1eb996216789df2d414cdcd830b7f463533564e0d49c31'
 ROLES = dict(consolidate.ROLES, **{
+    'dma_threshold':('data_movement','descriptor issuer','free-count qualification and pending priority'),
+    'spi_capture':('serial','SPI capture','parity and interrupt coalescing'),
     'finite_ahb_apb_v1':('conversion','pipelined bridge','associate write data'),
     'axil_to_apb4_decoupled_004':('conversion','write adapter','independent channel capture'),
     'axil_to_apb4_router_002':('routing','two-target path','target identity'),
@@ -60,7 +62,11 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         name,index,rep,pin = (item[k] for k in ('bank','index','replications','sha256'))
         require(name not in reports and type(rep) is int and 0<=rep<=3 and
                 Path(index).name==index and index.endswith('.jsonl'),'Invalid study manifest')
-        bank = workbench.BANKS[name]
+        if name=='compact':
+            from .pulse_entry import PULSE
+            bank = PULSE
+        else:
+            bank = workbench.BANKS[name]
         rows,batches = observations.collect(bank,rep,folder,folder/index,pin,seen,versions)
         reports[name] = dict(calibration.report(rows,batches),full_repetitions=rep,
                              scope='complete' if rep else 'first-wave prefix')

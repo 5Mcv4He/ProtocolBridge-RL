@@ -1,0 +1,68 @@
+# 用短控制逻辑研究修复与泛化
+
+假设微控制器把新的占空比写到缓冲寄存器，脉宽调制器（PWM）在周期结束时才把缓冲值送到输出。恰好同拍写入，应该生效的是新值还是旧值？两种设计都合理，但对应的更新顺序、待处理标志和数据选择信号不同。只修正其中一个信号仍可能得到错误电路。
+
+[短控制器生成器](../task_families/pulse_controls/design.py)把问题拆成单拍事件、下一拍状态和多输出组合。输入包含当前状态。模型交付一组单比特连续赋值。验收范围是这些局部方程，不包括完整串行总线、跨时钟同步或模拟电路。需要完整模块时转到[工程套件](engineering-suite.md)。
+
+## 先选数据用途
+
+| 视图 | 交付 | 如何解释 |
+|---|---|---|
+| train | 8 条完整错误稿与已验证修复目标 | DMA 描述符发放，含计数门槛、清除优先级及中断组合。工程对照，非模型轨迹 |
+| diagnostic | 14 条仅含问题的对照 | 同规则不同错误稿 3、新门槛 3、未组合过的优先级与门槛 2、Gray 编码 3、串行 SPI 接收 3 |
+| evaluation | 6 条仅含问题的 PWM 任务 | 单独设计的传输顺序规则。与训练候选分离，仍共用表达式语法及仿真框架 |
+| observed | 从模型公开失败稿恢复的真实修复对 | 另行重建，需按最新来源关系复审。不自动并入训练集 |
+
+25 个局部工程契约产生 28 个问题。新初稿对照的三个答案均与训练标签重复，特意留在诊断组。新参数、不同编码和跨接口对照也不计为独立来源。PWM 使用独立规则和起点，发布后无法保证未被模型见过。不要让求解者读取仓库或可信评分端。只把所需视图中单条记录的 `messages` 交给模型。不得把测试题反复用作调参依据。
+
+## 生成和核验
+
+按[分词器准备说明](../experiments/phase-v/README.md#从文件数到实际行为)设置 TOKENIZER。使用相同版本的 tokenizers，在项目根目录执行。PB_IV 为 Icarus 安装前缀。
+
+~~~sh
+python3 -m research.phase_v.pulse_entry controls --prefix "$PB_IV"
+python3 -m research.phase_v.portable "$TOKENIZER" short
+cmp short/index.jsonl experiments/phase-v/short-index.jsonl
+~~~
+
+[冻结索引](../experiments/phase-v/short-index.jsonl)同时记录样本摘要、各分层的不同输入与目标数量、行为和训练样本的重合度。可单独交付指定子目录。使用者有本地完整包时可以做如下检查。
+
+~~~python
+from pathlib import Path
+from research.phase_v import semantics, portable
+import os
+
+codec = semantics.chatml(Path(os.environ["TOKENIZER"]))
+pin = "25d020be04019ae7e5bf691452eb01ffd53ad03baba212061bb64f2cc1794e9a"
+train = portable.load(Path("short"), pin, "train", codec)
+row = train[0]
+print(row["problem"], row["length"], row["answer"])
+messages = row["messages"]
+prefix = codec(messages[:2])
+full = codec(messages)
+assert full[:len(prefix)] == prefix
+labels = [-100] * len(prefix) + full[len(prefix):]
+~~~
+
+上述标签遮蔽了提示部分，保留答案和结束标记。只生成数据，不训练。训练候选合计长度每条 230–386 Token，答案 16–68 Token。三个公开版本的分词器和模板逐字节相同，分别重建索引一致。该证据限于 [0.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct/tree/ea3f2471cf1b1f0db85067f1ef93848e38e88c25)、[1.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/tree/2e1fd397ee46e1388853d2af2c993145b0f1098a) 和 [3B](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/tree/488639f1ff808d1d3d0ba301aef8c11461451ec5) 的指定文件。不推断量化版本的分词一致性或小模型实际能力。
+
+## 评分和行为保持
+
+可信侧调用 `portable.grade(row["problem"], Path("candidate.sv"), prefix)`。按规格解析后只将受限语法树重新生成的逻辑送入仿真。公开检查和终局都遍历相同的完整合法输入域，顺序不同。终局重新编译并比对独立状态步骤与位并行执行结果。任一错误令奖励为 0，格式无效返回空奖励，工具异常中止复核。不存在额外的秘密输入泛化结论。
+
+仅训练规则允许额外指定 `diagnostic=True`。按 `inputs` 从高到低排列输入位，行号从零开始。返回错误集合、修复、新增回归、保留正确行数、各输出错误量以及复位等边界的比较。正确比例是诊断量，不能覆盖严格奖励。独立评测和对照接口拒绝此参数。完整参考逻辑及运行回执留在可信侧。
+
+[开放对照](../experiments/phase-v/compact-open.jsonl)中 50 个合法实现通过，77 个缺陷实现得到预期首个反例，包括清除与写入优先级、复位和使用旧状态。[工业复核](../experiments/phase-v/compact-vcs.jsonl)对每个契约另取一份等价结构和一份缺限定条件的实现，25 对均吻合。VCS 累计编译约 59.93 秒、执行约 16.01 秒。两条路径共享同一测试平台，跨工具一致性只覆盖执行差异。该集合独立于冻结标准面板。
+
+## 恢复真实修复对
+
+按[联合台账说明](../experiments/phase-v/README.md#联合台账和单条轨迹)重建 joint1082 后运行以下命令。
+
+~~~sh
+python3 -m research.phase_v.repair_export joint1082 experiments/phase-v/development/atlas1082.jsonl "$TOKENIZER" pairs --prefix "$PB_IV" --sha256 fa52e2402cd37a7f7f60dc64de40c7cfca4622582bef387be0ee006d87816adf
+cmp pairs/summary.jsonl experiments/phase-v/observed-pairs1082.jsonl
+~~~
+
+[首个开发快照](../experiments/phase-v/observed-pairs1082.jsonl)仅考察时钟逻辑开发样本，排除标准配置和当时与保留或基准相连的组。取已送达的第一个公开引脚失败版本，复现公开失败，再独立执行终稿和实际标签文本，复核修改前后的终局行为。12 条中排除 1 条不满足公开失败条件的记录。11 对来自 7 个契约，只有 1 个保守组。5 对完整样本在 1,024 Token 内，另 6 对在 2,048 Token 内。这些配对是重建的单轮提示，不是原模型完整采样上下文。
+
+`pairs.jsonl` 保存可追溯配对。`review.jsonl` 在同一输入、规范化文本、标签或 Token 串传递相连的组内取短答案代表。使用新数据时必须更新台账和分区，不可直接沿用旧版资格。对其他数据集先对齐分词、提示和父来源标识，再检查跨集合重复。没有做参数训练，也没有证明训练增益。
