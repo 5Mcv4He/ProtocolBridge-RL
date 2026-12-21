@@ -60,6 +60,10 @@ def seal(storage,assets):
         if not r['training']:
             continue
         src=storage/'runs'/r['training']
+        if code=='r2-neutral-21' and not (src/'done.json').exists():
+            # The original loss check aborted before creating the first checkpoint.
+            assert read(src/'guard.json')['exit_code']==1 and not list((src/'model').glob('step-*'))
+            src=storage/'runs'/'r2-neutral-21-retry'
         job=read(src/'done.json')['job']
         checkpoint=src/'model'/r['checkpoint']
         data=Path(job['args'][job['args'].index('--train')+1])

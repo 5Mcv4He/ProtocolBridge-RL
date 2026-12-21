@@ -139,7 +139,7 @@ def fit(a):
         # Identical hidden states, different GEMM shapes. Test the mask separately
         # from BF16 output projection drift (unit roundoff 2**-8).
         assert probe['relative_head_l2'] < 2**-8, probe
-        assert abs(probe['masked_fp32']-probe['short_fp32']) < 2**-8, probe
+        assert probe['ce_residual'] < 1e-5, probe
         assert probe['next_shift_error']>0.1, probe
         mx.clear_cache()
     params = dict(tree_flatten(net.trainable_parameters()))
@@ -159,7 +159,14 @@ def fit(a):
         state = read(a.resume/'state.json')
         for item in ('optimizer','adapters'):
             assert file_digest(a.resume/(item+'.safetensors')) == state[item]
-        assert read(a.resume.parent/'config.json') == config
+        previous=read(a.resume.parent/'config.json')
+        if previous['source']!=config['source']:
+            # R2 spans a diagnostics-only revision. Only the reviewed file pair may resume.
+            from .compatibility import verified_pair
+            assert verified_pair(previous['source'],config['source'])
+            dump(a.out/'resume_sources.json',dict(previous=previous['source'],current=config['source']))
+            previous=dict(previous,source=config['source'])
+        assert previous == config
         assert read(a.resume.parent/'order.json') == order
         opt.state = tree_unflatten(list(mx.load(str(a.resume/'optimizer.safetensors')).items()))
         assert int(opt.step.item()) == state['step']

@@ -24,7 +24,15 @@ def compare(model,t,b):
     assert a==c
     diff=abs(exact-fp(reference).item())
     assert diff<1e-5
-    return dict(dtype=str(short.dtype),sliced=a,full_masked=ce(reference).mean().item(),
+    # CE(z+d)-CE(z) = log E_softmax(z)[exp(d)] - d[label].
+    # BF16 unit roundoff on logits does not bound the absolute loss gap.
+    z=reference.astype(mx.float32)
+    delta=short.astype(mx.float32)-z
+    gold=mx.take_along_axis(delta,labels[:,b-1:,None],axis=-1).squeeze(-1)
+    shift=(mx.log((mx.softmax(z,axis=-1)*mx.exp(delta)).sum(axis=-1))-gold).mean().item()
+    residual=abs(fp(short).item()-exact-shift)
+    assert residual<1e-5
+    return dict(ce_shift=shift,ce_residual=residual,dtype=str(short.dtype),sliced=a,full_masked=ce(reference).mean().item(),
                 masked_fp32=exact,mask_difference=diff,short_fp32=fp(short).item(),
                 head_abs_max=mx.max(mx.abs(reference-short)).item(),
                 head_abs_mean=mx.mean(mx.abs(reference-short).astype(mx.float32)).item(),

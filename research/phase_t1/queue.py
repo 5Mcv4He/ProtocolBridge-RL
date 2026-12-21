@@ -18,13 +18,16 @@ def read(path):
 
 
 def launch(a):
-    lock=(a.storage/'serial.lock').open('a')
-    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    os.nice(10)
+    with (a.storage/'serial.lock').open('a') as lock, (a.storage/'journal.jsonl').open('a') as journal:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        os.nice(10)
+        execute(a,journal)
+
+
+def execute(a,journal):
     plan=read(a.plan)
     plan_id=file_digest(a.plan)
     baseline=snapshot(a.storage)
-    journal=(a.storage/'journal.jsonl').open('a')
     def event(status,job,**fields):
         record=dict(time=time.time(),status=status,job=job,plan=plan_id,**fields)
         journal.write(json.dumps(record)+'\n')
