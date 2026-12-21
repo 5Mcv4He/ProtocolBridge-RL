@@ -585,11 +585,38 @@ python3 -m research.phase_iv6.field current/trials.jsonl "$r" "$r/index.jsonl" b
 补测后 B 表每项都有至少三次完整记录。117 个补测配置中，44 个同时出现正确与确认失败，9 个始终没有二值判定。B 表全体中尚有 13 个只有空奖励。未追加抽样追求判定。
 
 ```sh
-# 先按下节重建 latest
+# 先按文末命令重建 latest
 python3 -m research.phase_iv6.extension_check current/trials.jsonl latest/ledger.jsonl \
   experiments/phase-iv6/continuation repeat-grades.jsonl --prefix "$IV"
 cmp repeat-grades.jsonl experiments/phase-iv6/continuation/grades.jsonl
 ```
+
+## 早期开放配置的复核
+
+Phase III 的 1,598 次研究中，1,515 次对应可重建的 976 个开放配置。其余 83 次仍保留历史位置。按任务、规格、交付文件、起点、评分器、反馈、预算和运行时匹配，另有 IV.5 的 288 次和 Standard 的 30 次已覆盖这些条件。它们参与判断还缺多少次观测，全局总账各算一次。不同日期的服务标识相同，权重版本未知。当前入口还对部分表达式增加了[歧义检查](../../research/phase_iii/assignment_guard.py)。因此下表衡量观测覆盖，严格比较时应分开各批次。
+
+| 范围 | 仅一次 | 仅两次 | 至少三次 |
+| --- | ---: | ---: | ---: |
+| 原 Phase III 开放研究 | 524 | 365 | 87 |
+| 加入已有匹配记录 | 466 | 356 | 154 |
+| 按[固定清单](earlier/plan.jsonl)补测后 | 0 | 0 | 976 |
+
+[1,288 次新启动](earlier/index.jsonl)全部通过交互核对。1,232 次提交中有 340 次正确、784 次确认失败、108 次未判定，另有 56 次未提交。170 条形成完整修复链。共使用 30,210,287 个 Token。新增结果与原有观测合并后，316 个配置同时出现过成功和确认失败。19 个仅有空奖励的配置共出现 53 次无效提交、6 次耗尽动作未提交。三个任务族共享工程来源，不支持对独立硬件的迁移结论。
+
+[全部 1,232 份提交](earlier/grades.jsonl)在新工作区重新评分。另按任务族、交付文件、原始二值奖励和编译失败分组，组内按试次标识的固定散列取至多两份，编译错误全部保留。多设备序列搜索的两种文件不适用此检查。[IV.5 补测的 23 份](continuation/industrial.jsonl)和[早期补测的 28 份](earlier/industrial.jsonl)在 VCS 中复核。50 份与 Icarus 的首个差异、完成计数或编译拒绝相同。一份在 Icarus 编译失败，VCS 运行到索引 13 时报警输出为 0011，预期为 0000。两条路径都没有支持正确交付。
+
+对[回归见证](../../task_families/patch_review/verify.py)，仿真完成只表示观察符合已记录的电路行为。还要证明旧电路在该输入上正确、新电路发生错误且变化距离最短。五份负例在两种仿真器上都完成观察，仍未满足交付目标。共享测试台的跨工具复核只检验执行一致性。
+
+先按下节生成 latest。以下命令重做开放评分并核实抽样、编译输入和公开的工业证据摘要，不会重新启动 VCS。
+
+~~~sh
+python3 -m research.phase_iv6.earlier_check experiments/phase-iv6/earlier \
+  experiments/phase-iv6/earlier/index.jsonl \
+  5625867d1d4dc34fb7064736853ed083872e37b3d8ae52779869664949666b34 \
+  earlier-grades.jsonl --prefix "$IV"
+cmp earlier-grades.jsonl experiments/phase-iv6/earlier/grades.jsonl
+python3 -m research.phase_iv6.followup_checks latest/ledger.jsonl --prefix "$IV"
+~~~
 
 ## 一次重建全部已发布面板
 
@@ -606,6 +633,7 @@ python3 -m research.phase_iv6.unified combined study released current/trials.jso
 | 原 1,471 个配置的启动、审查、二值及正确交付 | `latest/audit/configuration.jsonl` |
 | B 表 741 个配置的历史、重叠和追加记录 | `latest/audit/extension.jsonl` |
 | 148 个历史配对条件和新环境复测状态 | `latest/audit/primary.jsonl` |
+| Phase III 开放配置和后续匹配记录 | `latest/audit/earlier.jsonl` |
 | 预先登记的 91 个需求及能力交叉表 | `latest/audit/coverage/` |
 | 逐研究组汇总、标准面板稳定性、工具及来源统计 | `latest/audit/report.jsonl` |
 

@@ -35,7 +35,7 @@ def appended(folder, index, pin):
         yield record,(t,r,'IV.6',visible,parents|set(previous[key]))
 
 
-def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None, serial=False, continuation=None):
+def reconcile(packages, history, folder, index, pin, wide=None, field=None, allowance=None, serial=False, continuation=None, earlier=None):
     require(digest(history)==json.loads((ROOT/'intake.json').read_text())['history'],'Wrong prior ledger')
     old = {x['trial']:x for x in read(history)}
     extra = ()
@@ -61,6 +61,10 @@ def reconcile(packages, history, folder, index, pin, wide=None, field=None, allo
             from .continuation import append
             require(wide and allowance,'Missing prior panels')
             extra = append(extra,old,seen,*continuation)
+        if earlier:
+            from .earlier_check import append as append_earlier
+            require(wide,'Missing Standard for early comparison')
+            extra = append_earlier(extra,old,seen,*earlier)
         if serial:
             from .serial_panel import rows as load_serial
             extra = chain(extra,load_serial(old,seen))
@@ -229,6 +233,10 @@ def evidence(rows,field=None):
                          'different first event' if j['opened']!=j['industrial'] else 'matched event')
             links[trial].extend(dict(tool=tool,stage=stage,file='windows/check-wide.jsonl',index=i)
                                 for tool in tools)
+    if any(r.get('study_role')=='early_calibration' for r in rows):
+        from .followup_checks import links as followups
+        for trial,job in followups(rows):
+            links[trial].append(job)
     for r in rows:
         entries = links.get(r['trial'],[])
         yield dict(r,industrial_evidence=sorted({x['tool'] for x in entries}) or ['not linked in panel'],
@@ -260,7 +268,8 @@ def main():
     field = [(Path(r),Path(i),s,Path(j),d) for r,i,s,j,d in a.field]
     cap = (Path(a.allowance[0]),Path(a.allowance[1]),a.allowance[2]) if a.allowance else None
     extension = getattr(a,'continuation',None)
-    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap,a.serial,extension)
+    earlier = getattr(a,'earlier',None)
+    rows,info = reconcile(packages,a.history,a.folder,index,a.sha256,wide,field,cap,a.serial,extension,earlier)
     dest = a.destination
     dest.mkdir()
     scope,decisions = eligibility.review(rows,info)
@@ -274,6 +283,8 @@ def main():
         stats['allowance_index'] = cap[2]
     if field:
         stats['field_index'] = [dict(index=g[2],jobs=g[4]) for g in field]
+    if earlier:
+        stats['earlier_index'] = earlier[1]
     if extension:
         stats['extension_index'] = extension[1]
     if a.serial:

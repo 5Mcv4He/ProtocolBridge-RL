@@ -97,6 +97,11 @@ def publish(joint, out, expected):
         scope = list(continuation(rows))
         outputs['extension'] = freeze(out/'extension.jsonl',scope)
         summary['extension'] = {k:distribution(scope,k) for k in ('historical','starts','reviewed','binary')}
+    if 'earlier_index' in manifest:
+        from .earlier_check import compare
+        scope = list(compare(rows,read(ROOT/'earlier/plan.jsonl')))
+        outputs['earlier'] = freeze(out/'earlier.jsonl',scope)
+        summary['earlier'] = {k:distribution(scope,k) for k in ('history','starts','added','binary')}
     coverage = matrix.build(ledger,out/'coverage',list(matrix.new_starts()))
     for name in ('requirements','matrices'):
         outputs[name] = digest(out/'coverage'/(name+'.jsonl'))
