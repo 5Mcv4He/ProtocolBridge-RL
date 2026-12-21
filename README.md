@@ -6,7 +6,7 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv6/consolidation.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
+[查询任务、提交文件与接入 Agent](docs/engineering-suite.md) · [设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv6/consolidation.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
 
 想比较同一设计的不同起点，可以运行 `python3 -m research.phase_iv5.suite baseline`。在相同的四类工程任务上，给出模块接口时成功 5/48，给出部分实现和缺口提示时为 20/48。两者共享评分要求，模型需要独立完成的工作量不同。
 

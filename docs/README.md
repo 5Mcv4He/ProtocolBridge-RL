@@ -1,5 +1,7 @@
 # 人类阅读入口
 
+[统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。
+
 这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。
 
 [标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。

@@ -1,0 +1,36 @@
+# 从工程任务到可核对的评分
+
+假设传感器输入在时钟边沿附近抖动。过滤器需要等到信号连续稳定几拍才上报变化。若中断发生时软件同时要求清除，中断会不会丢失？同一对象可交给设计者实现控制器，也可交给验证者检查输出。两种工作共享信号语义，交付物和判据不同。
+
+[任务目录](../experiments/phase-v/catalog.jsonl)的每一行描述一种可执行**配置**。同一任务从空白模块、部分实现或带错实现开始，规格可以相同。请用 `task` 关联工程问题，用 `config` 精确匹配起点、反馈、资源和判据，用试次身份查询单次求解。共享参考逻辑、生成器和交付文件还会形成更大的来源组。
+
+## 先验证一份文件
+
+在仓库根目录运行 Python 3.11 或更高版本。列举无需模型服务。本例需要 Icarus Verilog 工具前缀，指向包含 `bin/iverilog` 和 `bin/vvp` 的目录。为每次导出和评分指定新路径。
+
+~~~sh
+python3 -m research.phase_v.catalog list --view quick
+python3 -m research.phase_v.catalog list --view comprehensive --family qualified_edge
+python3 -m research.phase_v.catalog export --key v-5115592ac4c95a --out sensor --prefix "$PB_IV"
+python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor/target.sv --out check-sensor --prefix "$PB_IV"
+~~~
+
+未经修改的初稿带有稳定时间判断错误。读 `sensor/spec.md`，修改 `target.sv` 后再用新目录评分。终局返回文件摘要、类别和严格奖励。0 表示确认失败，1 表示通过该版判据，空值不计为有效判定。评分端复核结果身份。工具故障或摘要错误应调查，不能代填失败。对不受信任的实现应使用隔离的执行环境。
+
+## 按用途选择
+
+| view | 内容与边界 |
+|---|---|
+| quick | 第二版标准面板中的 16 项，用于连通性和基础回归 |
+| standard | 默认 122 项，其中 27 项继承旧版，95 项来自扩展集合。按[冻结协议](../experiments/phase-v/README.md#跨阶段评测第二版)比较 |
+| comprehensive | 1,091 个配置，229 个任务身份，31 个任务族。含历史面板和研究条件，未要求每行都有五次实测 |
+| research | 1,064 个扩展配置，含有亲缘关系的起点和环境对照，部分也入选标准面板 |
+| production | 加上 `--root` 和 `--sha256` 指定已核验的[联合台账](../experiments/phase-v/README.md#联合台账和单条轨迹)。仅列出面板外、至少三次完整开发交互、存在不与保留组或评测组相连的正例复审候选的配置 |
+
+例如 620 个时钟逻辑配置只有 62 种任务族与行为模式组合，每种含两项不同工程角色，各有五个起点。文件名相同不代表模型承担的工作相同。目录不替代[历史清单和工业复验条件](../experiments/phase-iv6/consolidation.md)。生产筛选只给出复审线索，仍需检查输入、标签和行为重复。
+
+## 接入 Agent
+
+[标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `suite.interact(item, out, send, prefix)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。
+
+[实验记录和复算](../experiments/phase-v/README.md)说明如何按来源、活动和起点读取基线。比较模型时固定配置和重复数，分别核对提交、二值结果与成功。已有公开任务可能被见过，不能单凭通过率推断陌生工程上的表现。
