@@ -3,6 +3,8 @@ from argparse import ArgumentParser
 import json
 from pathlib import Path
 
+from .radio_entry import RADIO
+from .isolate_entry import ISOLATE
 from .bridge_entry import BRIDGES
 from .cones_entry import CONES
 from .vector_entry import VECTORS
@@ -15,7 +17,7 @@ from .property_suite import Properties
 from .repairs import RepairBank
 from research.phase_iv6.coverage import digest,require
 
-BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,Properties(),RepairBank())}
+BANKS = {b.stem:b for b in (PATHS,SERVICES,BRIDGES,MEDIA,SLOTS,CONES,VECTORS,HANDOFFS,RADIO,ISOLATE,Properties(),RepairBank())}
 
 
 def inventory():

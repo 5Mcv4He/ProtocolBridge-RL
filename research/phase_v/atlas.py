@@ -27,6 +27,8 @@ ROLES = dict(consolidate.ROLES, **{
     'saturating_fir':('arithmetic','filter cone','rounding and saturation'),
     'sampled_receiver':('sampled_data','converter','sample to delivery'),
     'page_ingress':('storage','calibration page','integrity before publication'),
+    'pin_atpg':('test','scan pins','separate stuck-at signatures'),
+    'structured-stimulus-task-v1':('verification','bus translation','separate transaction faults'),
     'rffe-register-v1':('radio','serial register','turnaround and parity'),
     'bitfold-synth-v1':('synthesis','encoder','functional equivalence'),
 })
