@@ -60,7 +60,7 @@ def describe(panel,data):
             both=sum(passed(x)*passed(y)for x,y in pairs))
     if panel=='blocked':
         result['multi']=sum(x['correct']>1 for x in result['objects'].values())
-    if panel=='history':
+    if panel in ('history','legacy'):
         result['forms']={k:tally(v)for k,v in groups(g,'form').items()}
     if panel=='development':
         result['exact_train']=tally([x for x in data if x['prompt_seen']=='1'])
@@ -202,20 +202,22 @@ def summarize(root):
             assert [int(x['i'])for x in g]==list(range(len(g)))
             results[name]=describe(key,g)
         report['panels'][key]=results
-        if key not in ('final','blocked','development','history','rewritten'):
+        if key not in ('final','blocked','development','history','legacy','rewritten'):
             continue
         def runs(arm):
+            if key=='legacy':
+                return [f'legacy-{arm}-{i}' for i in (21,22,23)]
             if key=='history':
                 return [f'h1-{arm}-{i}-s112' for i in (21,22,23)]
             return [dict(final='f-',blocked='b-',development='',rewritten='')[key]+arm+f'-15-{i}'+
                     ('-s96' if key=='development' else '-rewritten' if key=='rewritten' else '')for i in (21,22,23)]
-        contrasts=[('repair',x)for x in ('reference','feedback','design')] if key=='history' else [
+        contrasts=[('repair',x)for x in ('reference','feedback','design')] if key in ('history','legacy') else [
              ('canonical',arm)for arm in ('mixed','fixed-a','fixed-b','low24','mid48','low24multi',
                  'dedup','format','easyfirst','hardfirst','hybrid','shared')]+[('low24','low24multi'),('mid48','fourbugs'),('mid48','twoforms'),('crossed','aligned')]
         for a,b in contrasts:
             left,right=runs(a),runs(b)
             if all(x in by_run for x in left+right):
-                report['effects'][key+'-'+a+'-'+b]=compare(by_run,left,right,'contract' if key=='history' else 'obj')
+                report['effects'][key+'-'+a+'-'+b]=compare(by_run,left,right,'contract' if key in ('history','legacy') else 'obj')
     assert set(meta)=={name for panel in report['panels'].values()for name in panel}
     return report
 

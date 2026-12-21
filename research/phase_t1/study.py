@@ -59,6 +59,7 @@ def main():
     elif a.stage=='history':
         call('repairs',assets,data/'history-v1')
         call('repair_plan',root,assets)
+        call('legacy',root,assets)
     elif a.stage=='online':
         for name in ('smoke','observe','continue','strict','dense','mean'):
             call('online_plan',root,assets,name,plans/('o1-'+name+'.json'))
