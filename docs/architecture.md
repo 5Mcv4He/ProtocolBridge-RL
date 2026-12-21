@@ -1,5 +1,7 @@
 # 当前架构：任务生产、Agent 求解与数据策略
 
+[Phase T1](phase-t1-training.md)在独立研究目录串联控制契约、行为与分区审计、MLX 监督训练及在线策略梯度、独立进程重载和本地仿真。训练反馈来自训练契约，锁定评测另行执行。[统一执行入口](../research/phase_t1/README.md)只调度本地研究作业。下图工业多轮链路保持原有范围。
+
 [Phase T0](phase-t0-training.md)在冻结工程基线上增加独立的数据消费、MLX 参数更新、重载和工程对照，以及单次局部修复的在线奖励先导。它没有替换下述工业多轮 Runtime、任务准入或历史轨迹；图中的工业在线 Trainer 仍未接入。[训练代码与复用入口](../research/phase_t0/README.md)单列其实际范围。
 
 [项目首页](../README.md) · [当前任务目录](task-catalog.md) · [跨域生产与准入](banked-crossdomain-production.md) · [路由生产研究](task-space-production.md)

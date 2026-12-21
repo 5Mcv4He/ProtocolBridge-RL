@@ -225,8 +225,30 @@ def planned(report,by_run,key):
             effect('rules-'+a+'-'+b,arm(a),arm(b),lambda x:x['level'] in ('G1','G3'))
 
 
+def matched(root):
+    """Descriptive contrast. Follow blocked.build's first occurrence rule, retaining failures."""
+    original=groups(read(root,'cases-final'),'run')
+    shared=groups(read(root,'cases-blocked'),'run')
+    table={}
+    for name,g in shared.items():
+        rows=original['f-'+name[2:]]
+        by_contract=groups(rows,'contract')
+        base=[by_contract[x['contract']][0] for x in g]
+        assert len({x['contract'] for x in g})==len(g)==124
+        assert all((a['level'],a['obj'])==(b['level'],b['obj']) for a,b in zip(base,g,strict=True))
+        scores={}
+        for tag,levels in [('known_objects',('G1','G3')),('other_objects',('G5','G6'))]:
+            pairs=[(passed(x),passed(y)) for x,y in zip(base,g,strict=True) if y['level'] in levels]
+            scores[tag]=dict(n=len(pairs),original=sum(x for x,y in pairs),shared=sum(y for x,y in pairs),
+                             gained=sum(x<y for x,y in pairs),lost=sum(x>y for x,y in pairs))
+        table[name[2:]]=scores
+    return table
+
+
 def summarize(root):
     report=dict(training=costs(root),panels={},effects={})
+    if all((root/f'cases-{x}.csv').exists() for x in ('final','blocked')):
+        report['matched']=matched(root)
     if (root/'online.csv').exists():
         report['online']=online(root)
     meta={x['run']:x for x in read(root,'evaluation')}

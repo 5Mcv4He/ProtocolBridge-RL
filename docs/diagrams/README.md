@@ -6,6 +6,8 @@ SVG 内含系统深色偏好样式，不支持时仍可使用浅色画布；不�
 
 新图与文档的叙事、图形语义、配色数值及渲染验收见[文档设计规范](../documentation-guidelines.md)。复用现有样式，不机械复制布局；此目录保存图源，临时预览留在本地。
 
+[同契约修复对照](phase-t1-transfer.svg)展示[训练研究](../phase-t1-training.md)的实测值。两种初稿上的三种子配对可由[公开表](../../experiments/phase-t1/README.md)复算。
+
 新增 [reward-distribution.svg](reward-distribution.svg) 用于说明二值奖励的组内差异，数据为明确标注的示意，不是实测分布；其绿色和灰色单元分别表示 1 和 0，数字标签同时承担含义。实际成功率仍以研究报告为准。
 
 [task-family-production.svg](task-family-production.svg) 用于解释有限任务族从契约特化、候选检查、工业准入到真实求解的责任边界。它复用同一配色与字体；上排从左向右生产候选，下排从右向左经过检查与门禁，底部才启动模型求解。通过证据绑定源码与工具链，不能由生成器自授。
