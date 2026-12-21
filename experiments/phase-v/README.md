@@ -381,3 +381,20 @@ python3 -m research.phase_v.round_check --prefix "$IV" --industrial experiments/
 python3 -m research.phase_v.policy_audit . joint1082 "$TOKENIZER" audit-policy --sha256 fa52e2402cd37a7f7f60dc64de40c7cfca4622582bef387be0ee006d87816adf
 cmp audit-policy/summary.jsonl experiments/phase-v/policy-census1082.jsonl
 ~~~
+
+## 取消正在进行的访问
+
+一次复位修复把寄存器输出恢复成零，同一版本公开通过，终局却报警。检查器应当预测设备输出并在观测值与预测不符时报警。当复位取消了正在等待的访问，检查器没有同时阻止就绪预测，于是把设备正确的低电平当成错误。
+
+[原提交](development/reset-round2-from024/records.jsonl)中的 `reset-round2-032` 可以用三拍重现。先复位，随后建立一次读请求，最后同时给出复位、选择、使能和允许完成。此时正确设备保持全零，检查器应当静默。Icarus 与 VCS 都观察到误报。只需在就绪预测中加入复位排除条件，就能通过三拍检查及原来的 3,628 个采样点。另一个合法结构也通过三拍检查。[五份双工具回执](posted-witness.jsonl)只用于[按原始试次和制品身份复核](../../research/phase_v/posted_review.py)，原始奖励仍为 0。人工定位产生的修订文件不计为模型成功。
+
+在相邻的 17 个任务族上，把复位插到事务的不同位置，包括输入仍在变化的周期。复位后重启预测，要求后续行为不受旧历史影响。对检查器还注入单比特观测错误，检验它是否在复位期间完全关闭。每个工程对象的两个合法结构及一个故障结构均按预期区分，共 [372 份控制](cancel27.jsonl)。在首个 1,082 次快照中，对可执行的 758 份相关提交重新编译仿真，涉及 751 份不同源码。[435 份成功稿通过，323 份失败稿中有 322 份再次失败](recheck27.jsonl)。唯一通过的新检查的原失败稿是 `supervisors-round1-039`，有[另外的确认时序反例](ack-witness.jsonl)。新激励复用事务预测器，独立检查复位边界和激励顺序，无法替代原有功能验收。
+
+~~~sh
+python3 -m research.phase_v.cancellation control-check.jsonl --prefix "$IV"
+cmp control-check.jsonl experiments/phase-v/cancel27.jsonl
+python3 -m research.phase_v.cancellation delivered-check.jsonl --prefix "$IV" --root joint1082 --sha256 fa52e2402cd37a7f7f60dc64de40c7cfca4622582bef387be0ee006d87816adf
+cmp delivered-check.jsonl experiments/phase-v/recheck27.jsonl
+~~~
+
+[1,672 次开发快照](development/atlas1672.jsonl)保留全部对照及中断。[重算结果](development/summary1672.jsonl)中 790 次成功，756 次确认失败，126 次无二值结果。60 份复位错误稿每种提示各两轮，加入公开引脚反例的条件下成功 36/120，普通提示成功 26/120。两组均使用加强后的复位判据。这是重复试验中的中间观测，同一来源的多次求解相关。
