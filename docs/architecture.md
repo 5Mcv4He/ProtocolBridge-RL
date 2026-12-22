@@ -14,7 +14,7 @@
 
 [响应与取消测试](../experiments/phase-v/response-probes/README.md)从接口规则或已归档的真实错误生成设备组合。生成器计算哪些指令序列合法，独立的引脚模型判断哪些设备可以区分，仿真器再逐拍核验电路输出。求解者只能提交指令数组。评测端保留故障组合、父稿关联和最短答案集合，分别复查初次编辑与终稿。
 
-[流控制任务](../experiments/phase-v/stream/README.md)从同一行为契约派生设备、记分板和诊断测试。诊断侧独立压缩控制状态，再用真实 RTL 检查提交的每一拍。[交叉复验](../experiments/phase-v/stream/study.md)还会固定提交文件，切换调度规则，分开记录指定规格和其他规格的结果。
+[流控制任务](../experiments/phase-v/stream/README.md)从同一行为契约派生设备、记分板和诊断测试。诊断侧独立压缩控制状态，再用真实 RTL 检查提交的每一拍。[交叉复验](../experiments/phase-v/stream/study.md)还会固定提交文件，切换调度规则，分开记录指定规格和其他规格的结果。[测试设计](../experiments/phase-v/probe-study/README.md)则先重建可见读数，再检查相同历史下是否采取相同的下一步。
 
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 

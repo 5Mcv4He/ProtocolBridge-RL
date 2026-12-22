@@ -27,15 +27,29 @@ def previous():
     return seen
 
 
-def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,programs):
+def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,programs,*,followup=None):
     info = consume.single(diagnosis.table('integration'))
     samples_pin = sample_release.table('integration')
     earlier = [*consume.authenticated(clock,consume.single(clock_release.table('summary'))['ledger']),
                *consume.authenticated(samples,samples_pin['ledger']),
                *consume.authenticated(tests,info['ledger'])]
     require(clock_delivery.merged(root,earlier)==info['census'],'Prior totals changed')
+    old = [*consume.authenticated(history,sample_data.HISTORY),
+           *consume.authenticated(increment,sample_data.INCREMENT),
+           *consume.authenticated(prior,samples_pin['identities']),
+           *consume.authenticated(programs,info['identities'])]
+    folder = ROOT
+    if followup:
+        flow_ledger,flow_ids,folder = followup
+        last = consume.single(table('integration'))
+        earlier.extend(consume.authenticated(flow_ledger,last['ledger']))
+        old.extend(consume.authenticated(flow_ids,last['identities']))
+        require(clock_delivery.merged(root,earlier)==last['census'],'Earlier increment drift')
+    parents = {}
     edges = defaultdict(set)
     for row in [*consume.rows(root,snapshots.CHANNELS.current),*earlier]:
+        if row['phase']=='V':
+            parents[row['trial']] = row
         for field in ('source','initial'):
             if row.get(field):
                 edges[row[field]].add(row.get('joint') or 'unknown')
@@ -44,15 +58,18 @@ def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,pr
         row['artifact_links'] = {k:sorted(edges.get(row.get(k),())) for k in ('source','initial')}
         groups.update(link for links in row['artifact_links'].values()
                       for link in links if link!='unknown')
-    # One shared implementation and fixture. Do not split the two devices.
+        for trial,source in row.get('fault_parents',{}).items():
+            parent = parents[trial]
+            require(parent['source']==source and parent['reward']==0,'Invalid fault origin')
+            groups.add(parent['joint'])
+    # Shared devices in the first study. All subsequent probe pairs share
+    # one blank artifact and connect to the archived fault parents.
+    if followup:
+        require(len(groups)==1,'Missing antecedent')
     require(len(groups)<=1,'Recompute prior components before publishing any merge')
     for row in rows:
         row['joint'] = next(iter(groups),'stream-ownership-1')
-    new = list(clock_delivery.identities(rows,ROOT/'sessions',semantics.chatml(codec)))
-    old = [*consume.authenticated(history,sample_data.HISTORY),
-           *consume.authenticated(increment,sample_data.INCREMENT),
-           *consume.authenticated(prior,samples_pin['identities']),
-           *consume.authenticated(programs,info['identities'])]
+    new = list(clock_delivery.identities(rows,folder/'sessions',semantics.chatml(codec)))
     overlaps = {k:len({r[k] for r in new if k in r} & {r[k] for r in old if k in r})
                 for k in (*diversity.INPUTS,*diversity.OUTPUTS,'initial','spec','delivery')}
     matrix = list(sample_coverage.bridge(root,[],earlier+rows))

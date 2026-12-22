@@ -2,7 +2,7 @@
 
 推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/channel-change/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，多周期问题包括[一对总线先导](../experiments/phase-v/clocked/README.md)和[其余 61 对三轮测量](../experiments/phase-v/clock-wave/README.md)，分协议版本报告。由后一组派生的连续字节修复、检出与区分任务只计工程验证。另有[检查器诊断和边界修复](../experiments/phase-v/pin-faults/README.md)，33 对观察任务与六个修复起点可独立评分，尚未计入正式目录或模型样本。
 
-[音频诊断](../experiments/phase-v/channel-change/README.md)沿用同一接收器来源。9 种规则辨识目标与 3 种真实错误检出目标各有两种起点，另有 10 份历史错误稿可作局部修复。公开试错能解出小型封闭答案库中的全部检出题，建议先比较第一次编辑。以上为工程对照，单独列举。
+[音频诊断](../experiments/phase-v/channel-change/README.md)沿用同一接收器来源。9 种规则辨识目标与 3 种真实错误检出目标各有两种起点，另有 10 份历史错误稿可作局部修复。公开试错能解出小型封闭答案库中的全部检出题，建议先比较第一次编辑。[配对实测](../experiments/phase-v/probe-study/README.md)覆盖规则辨识和边界搜索。
 
 [诊断会话](engineering-suite.md#诊断会话)默认将九组研究任务接入同一接口。374 个配置含扩展目录的 34 个短控制器，不能与目录直接相加。[工程对照导出](../experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)覆盖流控制和生产测试，单独列出可接受答案跨契约复用的范围。
 
@@ -12,13 +12,13 @@
 
 [采样历史](../experiments/phase-v/sample-history/README.md)另列 72 个硬件与 6 个测试程序配置，覆盖事件计时、有符号滤波和配置掉电保持。96 个公开反馈对照复用同一批硬件问题。[真实求解与故障拆解](../experiments/phase-v/sample-history/study.md)再增加 18 个拆解配置和 12 个波形条件。在合计 204 个研究配置中，有 124 个具备真实求解记录。其余 80 个仅有工程对照，均不计入正式基准。
 
-另有[读桥、双标签和取消测试](../experiments/phase-v/response-probes/README.md)。同一份初稿分别要求区分单条规则或多条规则，交付最短的事务程序。三个任务族共 15 个契约、30 个诊断配置，复用了两个已有工程对象。已核对工业与开放控制，尚无这些新题上的模型成绩。
+另有[读桥、双标签和取消测试](../experiments/phase-v/response-probes/README.md)。同一份初稿分别要求区分单条规则或多条规则，交付最短的事务程序。三个任务族共 15 个契约、30 个诊断配置，复用了两个已有工程对象。[三轮实测](../experiments/phase-v/probe-study/README.md)分别列出控制合规和正确区分的结果。
 
-[测试程序与读回诊断](../experiments/phase-v/production-test/README.md)另列 20 份检出或区分契约、30 份复测契约，合计 70 个研究配置。两种仿真器已检验工程对照，尚无模型求解。
+[测试程序与读回诊断](../experiments/phase-v/production-test/README.md)另列 20 份检出或区分契约、30 份复测契约，合计 70 个研究配置。[实测](../experiments/phase-v/production-test/study.md)纳入默认目录，计数一次。
 
-[自适应故障诊断](../experiments/phase-v/adaptive/README.md)从上述两个设备派生 8 对批次要求，各有空白和固定程序两个起点，共 32 个配置。独立于原九组面板，已完成开放和工业工程对照，尚无真实模型成绩。
+[自适应故障诊断](../experiments/phase-v/adaptive/README.md)从上述两个设备派生 8 对批次要求，各有空白和固定程序两个起点，共 32 个配置。独立于原九组面板，已完成开放和工业工程对照。[96 次交互](../experiments/phase-v/probe-study/README.md)均未成功。
 
-[分发与报文合并](../experiments/phase-v/stream/README.md)另外提供 72 个设备与记分板起点、4 个最短测试生成任务。开放和工业对照已经复验，尚无模型求解。
+[分发与报文合并](../experiments/phase-v/stream/README.md)另外提供 72 个设备与记分板起点、4 个最短测试生成任务。对应上文的流控制与仲裁，全部配置已实测。
 
 [对比两种设备行为](../experiments/phase-v/contrast/README.md)提供 31 道定位、31 道激励生成和 18 道序列缩减题。只读波形和反事实配对是诊断变体。三类设备已接受真实求解，缩减题只有工程对照。
 
