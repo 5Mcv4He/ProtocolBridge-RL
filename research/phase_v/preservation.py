@@ -78,7 +78,8 @@ def inspect(rows,folder,prefix):
             catalogs[name] = {i['config']:(s,p) for i,s,p in workbench.BANKS[name].catalog()}
         slot,p = catalogs[name][r['config']]
         if r['window'] not in docs:
-            directory = folder/('calibration' if r['study_role']=='calibration' else 'development')
+            directory = folder/{'calibration':'calibration','repeat':'supplement',
+                                'development':'development'}[r['study_role']]
             docs = {r['window']:{d['slot']['trial']:d for d in
                     read(directory/r['window']/'records.jsonl')}}
         doc = docs[r['window']][r['trial']]
@@ -103,8 +104,17 @@ def inspect(rows,folder,prefix):
         g = workbench.BANKS[name].engine.Grade(p,prefix)
         require(not g.policy(src) and not g.policy(end),'Unapproved solver input')
         mat = g.steps.material(p,'terminal')
-        first = outcomes(prefix,mat,ports.strip_comments(src))
-        last = first if src==end else outcomes(prefix,mat,ports.strip_comments(end))
+        # A first-mismatch monitor can terminate before a later zero-time
+        # loop. Do not count a truncated full-map replay as a functional result.
+        stage = 'before'
+        try:
+            first = outcomes(prefix,mat,ports.strip_comments(src))
+            stage = 'after'
+            last = first if src==end else outcomes(prefix,mat,ports.strip_comments(end))
+        except subprocess.TimeoutExpired as exc:
+            yield dict(job,status='incomplete_replay',stage=stage,tool=Path(exc.cmd[0]).name,
+                       seconds_limit=exc.timeout,bench=fingerprint(mat[0]),vectors=fingerprint(mat[1]))
+            continue
         require((not last)==bool(r['reward']),'Staggered final result differs')
         job.update(bench=fingerprint(mat[0]),vectors=fingerprint(mat[1]),changed=src!=end)
         if not first:

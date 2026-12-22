@@ -1,0 +1,91 @@
+"""Compare complete Quick or Standard panels. Only trusted operators read session folders."""
+from argparse import ArgumentParser
+from collections import defaultdict
+import json
+from pathlib import Path
+from statistics import mean
+
+from research.phase_iv6.coverage import read,digest,require,freeze
+from research.phase_iv6.stability import repeats
+from . import consume,reference,suite,revision
+
+
+def read_panel(root,items,model,prefix=None,recheck=None):
+    """Local operator files, not proof of service identity. No network or missing-slot retries."""
+    require(model.strip() and root.is_dir(),'Missing service label or results')
+    if recheck:
+        recheck.mkdir(parents=True)
+    for item,slot in suite.schedule(items):
+        trial = slot['trial']
+        folder = root/trial
+        plan = json.loads((folder/'plan.json').read_bytes())
+        require(plan==dict(slot=dict(item['slot'],trial='custom-'+item['key']),enrollment=suite.PIN),
+                'Different experiment plan')
+        for file,key in (('spec.md','spec'),(item['file'],'initial')):
+            require(digest(folder/'input'/file)==slot[key],'Changed initial file')
+        row = consume.single(read(folder/'current.jsonl'))
+        stop = json.loads((folder/'stop.json').read_bytes())
+        require(item['key']==row['key'] and type(row['submitted']) is bool
+                and row['submitted']==stop['submitted'],'Wrong submission')
+        if row['submitted']:
+            src = folder/'session/submission'/item['file']
+            require(digest(src)==row['source'],'Submitted bytes changed')
+            if recheck:
+                raw = suite.evaluate(item,src,recheck/trial,prefix)
+                checked = revision.apply(slot,src,raw,prefix)
+                require(checked['reward']==row['reward'] and checked['category']==row['category'],
+                        'Independent score mismatch')
+        yield dict(row,trial=trial,config=item['config'],model=model,provider='operator')
+
+
+def summarize(rows,items):
+    expected = {slot['trial']:item for item,slot in suite.schedule(items)}
+    by = defaultdict(list)
+    for r in rows:
+        require(r['trial'] in expected,'Unknown or duplicate slot')
+        item = expected.pop(r['trial'])
+        require(item['config']==r['config'] and r['reward'] in (0,1,None) and
+                (r['submitted'] or r['reward'] is None),'Misaligned result')
+        by[r['config']].append(r)
+    require(not expected and len({(r['provider'],r['model']) for r in rows})==1,
+            'Missing slots or mixed service')
+    def stats(group):
+        n = len(group)
+        hits = sum(r['reward']==1 for r in group)
+        binary = sum(r['reward'] is not None for r in group)
+        return dict(starts=n,success=hits,submitted=sum(r['submitted'] for r in group),
+                    binary=binary,null=n-binary,per_start=hits/n,per_binary=hits/binary if binary else None)
+    return dict(model=rows[0]['model'],totals=stats(rows),repeat=repeats(rows),
+                configs={k:stats(v) for k,v in by.items()})
+
+
+def compare(a,b,items):
+    first,second = (summarize(data,items) for data in (a,b))
+    def delta(item):
+        k = item['config']
+        return second['configs'][k]['per_start']-first['configs'][k]['per_start']
+    weighted = {}
+    for attr in ('domain','family','engineering_object','group','activity','origin','file'):
+        groups = defaultdict(list)
+        for i in items:
+            groups[i[attr]].append(delta(i))
+        effect = {k:mean(g) for k,g in groups.items()}
+        weighted[attr] = dict(equal=mean(effect.values()),groups=effect)
+    return dict(panel=suite.PIN,baseline=first,candidate=second,delta_per_start=mean(map(delta,items)),
+                changes=weighted)
+
+
+if __name__=='__main__':
+    cli = ArgumentParser(description=__doc__)
+    cli.add_argument('sessions',type=Path)
+    cli.add_argument('out',type=Path)
+    cli.add_argument('--model',required=True)
+    cli.add_argument('--quick',action='store_true')
+    cli.add_argument('--prefix',type=Path)
+    cli.add_argument('--recheck',type=Path,help='Fresh directory for open rescoring')
+    args = cli.parse_args()
+    items = suite.roster(args.quick)
+    keys = {i['config'] for i in items}
+    current = [r for r in reference.load()[1] if r['config'] in keys]
+    other = list(read_panel(args.sessions,items,args.model,args.prefix,args.recheck))
+    print(freeze(args.out,[compare(current,other,items)]))
