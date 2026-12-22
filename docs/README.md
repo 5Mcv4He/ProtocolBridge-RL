@@ -1,5 +1,7 @@
 # 人类阅读入口
 
+[同一份初稿，两种相反的工程要求](../experiments/phase-v/capture/README.md)给出接收器、队列和调试接口的复验方法。
+
 [从一次提交查到工程证据](trial-index.md)提供离线检索、原始轨迹和现判对照。
 
 首次使用可先读[一次复位修复怎样引入跨行错误](../experiments/phase-v/monitor/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时可对照[同一初稿下的两份规格](specification-pairs.md)和[只改一位就不能沿用的答案](../experiments/phase-v/contrast/README.md)。[联合基线](../experiments/phase-v/channel-change/README.md)处理声道切换时的误奖。[配对增量](../experiments/phase-v/clock-wave/README.md)提供三轮真实求解、中间版本复验、工业抽查和累计结果。下文入口保留原始研究版本及当时的统计范围。

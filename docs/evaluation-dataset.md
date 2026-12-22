@@ -1,5 +1,7 @@
 # 离线交付与独立消费
 
+在 [交互索引](trial-index.md) 使用 `--latest` 可同时读取接收与入队研究数据。缺回执的请求保留派发摘要和已知前缀，模型费用与 Token 只对完整响应计算。研究面板不自动进入训练候选。
+
 在[交互索引](trial-index.md)中查询单条试次或筛选修复链，不需要先重建历史台账。
 
 [联合基线](../experiments/phase-v/channel-change/README.md#独立复算)从多个冻结产品重建 17,541 条研究记录，17,446 条具有完整交互。加上[配对诊断增量](../experiments/phase-v/clock-wave/README.md)、[采样历史研究](../experiments/phase-v/sample-history/study.md)、[生产测试](../experiments/phase-v/production-test/study.md)、[流控制](../experiments/phase-v/stream/study.md)、[测试设计](../experiments/phase-v/probe-study/README.md)和[停止时机](../experiments/phase-v/probe-study/stopping/README.md)共 1,728 条，合计 19,269 条，19,174 条完整交互。增量单独读取，整组排除在训练候选之外。历史奖励与修订评分分别保留。应从新台账读取 current_reward 和 eligibility，防止将已撤销的 35 项成功混入正例。用 [短控制入口](short-controls.md)提取经过复验的实际修复对，用[配对诊断](specification-pairs.md)识别共用代码与等价行为。回放、工程参考和实际采样分开。下文保留早期独立包的消费方法。

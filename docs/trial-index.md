@@ -4,7 +4,13 @@
 
 [查询程序](../research/phase_v/registry.py) · [冻结索引](../experiments/phase-v/trial-index.jsonl) · [需求对照](../experiments/phase-v/probe-study/stopping/requirements.jsonl) · [研究扩展](../experiments/phase-v/probe-study/stopping/extensions.jsonl)
 
-## 无需模型密钥和工业环境
+## 最新合并口径
+
+运行 `python3 -m research.phase_v.registry --latest summary` 或 `python3 -m research.phase_v.registry --latest audit`。新增[接收与入队实验](../experiments/phase-v/capture/README.md)后，本阶段 6,157 次启动，6,151 次完整，5,701 次提交。原判正确 2,348 次，当前正确 2,313 次、失败 3,098 次、空奖励 746 次，完整修复链 644 条。跨阶段共 19,377 条记录，19,280 条完整。18,926 条有关联信息，共 22 组，最大组 16,559 条。
+
+`--latest` 置于子命令之前，同样适用于 list 和 trace。合并数据有 53,332 份模型响应及两次缺回执的请求。已知用量 187,042,668 Token，按批次估算 151.03 元。工业检查直接覆盖 693 份提交，涉及 686 份不同文件。新增的两份工业编译拒绝未计入此覆盖，新增 48 次工业门禁另列。
+
+## 复现扩展前的冻结索引
 
 在仓库根目录用 Python 3.11 或更高版本运行。summary 输出总体数据，可按工程活动、任务族、起点、实验用途或来源组拆分。list 每行一条，多个条件同时生效。trace 返回台账记录和原始公开交互。audit 逐份核对 631 个文件的摘要、会话和响应标识、交付内容与使用量，不重跑仿真。
 

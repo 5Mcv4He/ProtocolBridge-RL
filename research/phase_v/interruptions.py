@@ -79,9 +79,13 @@ def replay(doc,slot,seen):
 
 
 def measure(item,slot,doc,seen):
-    if doc['schema']!=SCHEMA:
+    from . import transport_stop
+    if doc['schema']==transport_stop.SCHEMA:
+        r = transport_stop.replay(doc,slot,seen)
+    elif doc['schema']==SCHEMA:
+        r = replay(doc,slot,seen)
+    else:
         return baseline.measure(doc,item,slot,seen)
-    r = replay(doc,slot,seen)
     require(item['file']=='target.sv' and item['runtime']=='direct','Wrong activity')
     return dict(r,model=doc['model'],provider=doc['provider'],config=item['config'],
                 family=item['family'],file=item['file'],runtime=item['runtime'],activity=item['activity'],

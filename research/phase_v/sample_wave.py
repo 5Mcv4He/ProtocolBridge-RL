@@ -55,7 +55,7 @@ def blocks(entries,study=None):
 
 def witness(entries, slot, text, prefix):
     bank = entries[slot['trial']][0]
-    require(bank.stem in ('sample','common','status','stream'),'Unexpected program discrepancy')
+    require(bank.stem in ('sample','common','status','stream','capture','collector'),'Unexpected program discrepancy')
     with TemporaryDirectory() as tmp:
         p = Path(tmp)
         _,_,g,replay = bank.bind(slot,p/'files',prefix)

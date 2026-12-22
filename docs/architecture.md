@@ -1,5 +1,7 @@
 # 当前架构：任务生产、Agent 求解与数据策略
 
+[接收和入队实验](../experiments/phase-v/capture/README.md)复用工程文件接口、公开反馈与固定时钟采样。独立检查器另行构造事件和预期结果。工业编译拒绝、通过编译后的仿真结果和原终评分别记录。
+
 [交互索引](trial-index.md)把多轮研究台账与原始会话文件关联。消费端只读冻结索引，重建端验证上游摘要、提交版本和模型回执。
 
 [工程生产与复查](../experiments/phase-v/results/README.md)使用两种身份。运行配置冻结规格、初稿、判据和交互额度，求解试次另存版本历史。研究者还可以把多个问题按工程来源、故障行为和目标行为关联。[反事实生成器](specification-pairs.md)从同一份实际失败稿出发，为两种规则生成不同的问题身份。求解者只见单题公开文件，可信评测端校验父稿、规则差异和两侧合法对照。[诊断轨迹](../experiments/phase-v/paired/README.md)单独标记，保留父任务、输入和交付摘要，不参与训练候选筛选。[波形对比](../experiments/phase-v/contrast/README.md)把已验证的两套设计与对应检查器装在同一个仿真平台上，检查模型交付的激励能否区分不同规则。[复位窗口检查](../experiments/phase-v/monitor/README.md)另行记录局部行为、换规则复验和真实交付的终评。[桥接器时序诊断](../experiments/phase-v/clocked/README.md)用独立周期表区分提前启动和延迟响应。[引脚扰动和交付窗口](../experiments/phase-v/pin-faults/README.md)进一步区分观察到的输出有误、真实请求变化和同拍状态冲突。[声道切换复核](../experiments/phase-v/channel-change/README.md)进一步把有界状态搜索给出的反例交给两份合法电路和独立的逐拍模型检查。复验发现的真实错误可以反过来定义激励任务。受影响的原始奖励、修订判决和正例资格分别保存。诊断结果与私有验收信息均不回流给求解者。

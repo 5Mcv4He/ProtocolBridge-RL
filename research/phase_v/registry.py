@@ -88,6 +88,8 @@ def build(paths,out):
     groups = []
     ids = set()
     for path in sorted(ROOT.rglob('records.jsonl')):
+        if (ROOT/'capture') in path.parents:
+            continue  # Separate release and index extension.
         records = []
         for doc in read(path):
             t = doc['slot']['trial']
@@ -109,24 +111,31 @@ def build(paths,out):
     return freeze(out,[meta,*groups])
 
 
-def batches():
+def batches(latest=False):
     records = consume.authenticated(ROOT/'trial-index.jsonl',PIN)
     meta = next(records)
     require(meta['fields']==list(FIELDS),'Schema drift')
+    if latest:
+        from itertools import chain
+        from . import capture_results
+        extension = capture_results.table('index')
+        meta = next(extension)
+        require(meta['fields']==list(FIELDS) and meta['prior']==PIN,'Index mismatch')
+        records = chain(records,extension)
     return meta,records
 
 
-def query(**filters):
+def query(*,latest=False,**filters):
     require(filters.keys()<=set(FIELDS),'Unsupported filter')
-    for group in batches()[1]:
+    for group in batches(latest)[1]:
         for data in group['rows']:
             row = dict(zip(FIELDS,data,strict=True))
             if all(row[k]==v for k,v in filters.items()):
                 yield row
 
 
-def trace(trial):
-    group,row = consume.single((g,dict(zip(FIELDS,data,strict=True))) for g in batches()[1]
+def trace(trial,*,latest=False):
+    group,row = consume.single((g,dict(zip(FIELDS,data,strict=True))) for g in batches(latest)[1]
                                for data in g['rows'] if data[0]==trial)
     docs = consume.authenticated(ROOT/group['file'],group['sha256'])
     doc = consume.single(d for d in docs if d['slot']['trial']==trial)
@@ -146,9 +155,9 @@ def counts(rows):
                 requests=sum(r['requests'] for r in rows),tokens=sum(r['tokens'] for r in rows))
 
 
-def audit():
+def audit(*,latest=False):
     """Read every published archive once, without EDA, API access or a prebuilt joint ledger."""
-    meta,groups = batches()
+    meta,groups = batches(latest)
     files,seen,replies = set(),set(),set()
     actual = Counter()
     for group in groups:
@@ -169,15 +178,18 @@ def audit():
             actual.update({k:doc['audit'][k] for k in ('requests','tokens','submitted')})
     require(all(actual[k]==meta['resources'][k] for k in ('tokens','requests')) and
             actual['submitted']==meta['industry']['submissions'] and
-            len(seen)==report()['stage']['starts'],'Incorrect archive accounting')
+            len(seen)==report(latest=latest)['stage']['starts'],'Incorrect archive accounting')
     return dict(actual,files=len(files),trials=len(seen),unique_responses=len(replies))
 
 
-def report():
-    meta,groups = batches()
-    rows = list(query())
+def report(*,latest=False):
+    meta,groups = batches(latest)
+    rows = list(query(latest=latest))
     totals = counts(rows)
-    ref = consume.single(stop_results.table('integration'))['census']
+    release = stop_results
+    if latest:
+        from . import capture_results as release
+    ref = consume.single(release.table('integration'))['census']
     require(len({r['trial'] for r in rows})==totals['starts']==ref['stage'] and
             totals['complete']==ref['stage_reviewed'] and totals['correct']==ref['current_stage']['1']
             and totals['submitted']==ref['stage_submitted']==meta['industry']['submissions']
@@ -195,6 +207,7 @@ def report():
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
+    cli.add_argument('--latest',action='store_true',help='Include the capture and collector panels')
     commands = cli.add_subparsers(dest='action',required=True)
     rollup = commands.add_parser('summary')
     rollup.add_argument('--by',choices=('study_role','activity','family','origin','joint'))
@@ -212,16 +225,17 @@ if __name__=='__main__':
                          metavar='PATH',help='Root, then clock, sample, production, stream, probe and stop ledgers')
     args = cli.parse_args()
     if args.action=='summary':
-        result = report()
+        result = report(latest=args.latest)
         grouped = result.pop('by')
         if args.by:
             result[args.by] = grouped[args.by]
         print(json.dumps(result,indent=2))
     elif args.action=='audit':
-        print(json.dumps(audit()))
+        print(json.dumps(audit(latest=args.latest)))
     elif args.action=='trace':
-        print(json.dumps(trace(args.trial)))
+        print(json.dumps(trace(args.trial,latest=args.latest)))
     elif args.action=='verify':
+        require(not args.latest,'Use capture_results to rebuild the extension')
         require(build(args.inputs,args.out)==PIN,'Rebuild mismatch')
         print(PIN)
     else:
@@ -230,5 +244,5 @@ if __name__=='__main__':
             options['current_reward'] = dict(success=1,failure=0,null=None,withdrawn=0)[args.outcome]
             if args.outcome=='withdrawn':
                 options['reward'] = 1
-        for row in query(**options):
+        for row in query(latest=args.latest,**options):
             print(json.dumps(row))
