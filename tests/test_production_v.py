@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from research.phase_v import production_audit as audit,production_gate as gate,retest_gate
+from research.phase_v import production_overlap as overlap
 from research.phase_v import production_policy as policy,production_selection as selection
 from research.phase_v.production_entry import PROGRAM,RETEST,DATA,read
 from task_families.production_test import design,memory,retention,search,retest
@@ -73,6 +74,18 @@ class TestProduction(unittest.TestCase):
         self.assertEqual(sum(not r['intersection'] for r in retest_gate.comparison()),9)
         with self.assertRaises(ValueError),TemporaryDirectory() as tmp:
             PROGRAM.bind(dict(rows[0][2],initial='changed'),Path(tmp)/'forged')
+
+    def test_target_intersections_not_just_representatives(self):
+        row, = overlap.consume.authenticated(DATA/'overlap.jsonl',
+                'e914e50973c5f3b9989ed0caa2523eeee7982132c56af94513b562fe6cba4590')
+        labels = [audit.accepted(c) for bank in (design,retest) for c in bank.objects()]
+        self.assertEqual(row['overlap'],overlap.collisions(labels))
+        self.assertEqual(len(set.union(*labels)),row['canonical_targets'])
+        self.assertEqual(row['overlap']['shared']-row['overlap']['same_representative'],4)
+        self.assertEqual(row['identities'],overlap.containment.metadata(overlap.V)['identities'])
+        self.assertEqual(overlap.canonical(r'[ "U\u0031", "UR"]'),design.encode(['U1','UR']))
+        self.assertIsNone(overlap.canonical('not an array'))
+        self.assertIsNone(overlap.canonical(' '*512+'[]'))
 
     def test_screen_and_blind_policy(self):
         rows = list(selection.decisions())
