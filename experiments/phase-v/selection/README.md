@@ -23,6 +23,18 @@
 
 [原始选择记录](original.jsonl)和[共有行为记录](common.jsonl)逐项保存候选顺序、公开响应和交付摘要。比较的是固定面板，不存在独立抽取 172 个工程来源的假设。历史检索组换成共有行为后，22 份原先正确的交付失败，另外 102 份正确与否不变。改变公开测试还改变了覆盖和实际尝试次数。不能把差额直接作为模型利用捷径的比例。
 
+## 如果候选库里没有同题交付
+
+原程序最后选中的文件有 75 份曾在相同任务上提交过。72 次成功全部在其中。为了区分“碰到相同初稿”和“拿到同一规则的其他答案”，按顺序收紧候选库。每对任务使用相同过滤规则，选择器只看到候选文本和原有公开反馈。无候选时保留初稿，照常测试、提交和评分。
+
+| 入库限制 | 有候选的问题 | 候选顺序或内容改变 | 正确交付 | 两边都对 |
+|---|---:|---:|---:|---:|
+| 原检索组 | 124/124 | 不适用 | 72/124 | 21/62 |
+| 删除初稿文件相同的历史记录 | 124/124 | 4/124 | 71/124 | 20/62 |
+| 再同时删除配对双方任务的全部记录 | 104/124 | 106/124 | 0/124 | 0/62 |
+
+[两次重新选答](exclusions.jsonl)均从 864 份提交重新按文件频数和摘要排序。第一层过滤删除的是相同**起点**的会话，同题从别的起点交来的文件仍可能被选中。第二层中有 20 题缺少接口匹配的候选，另外 104 题也没有选对。该结果表明只按初稿隔离仍可能留下可直接使用的答案。它只测固定程序从已有交付中选择的能力，没有测模型能否综合出新实现。配对双方之外仍可能共享生成器和验证组件。
+
 ## 隐藏规则也会损失调试能力
 
 [试验判据](../../../research/phase_v/common_feedback.py)仅使用公开输入，遇到规则有分歧的周期便换成复位并重新预测。记分板接收相同的观测污染。原终评不变。[控制结果](controls.jsonl)显示，136 项任务中有 8 项漏掉原有组合错误，集中在两类 AXI-Lite 写桥。地址映射或字节排列很容易产生分歧，提前复位让下游等待过程消失了。
@@ -47,6 +59,15 @@
 
 [最后通过版本](saved.jsonl)另按 1,860 次原始会话核算。982 次没有收到公开通过，864 次提交了最后通过的版本，11 次交了不同版本，3 次通过后没有提交。仅对后两类进行当前判据复验，14 份旧版本均通过，11 份终稿有 7 份通过、4 份失败。例如 `frames-round2-011` 在第 4 步收到通过，后来两次测试都失败，仍提交了另一份未经测试的 SPMI 记分板。原奖励和缺交记录不变。样本支持保留可恢复版本，不能证明自动回退会普遍改善模型表现。
 
+## 同一文件的公开测试和终评为何会不同
+
+对每个共用初稿问题，分别提交另一种合法实现、对侧规格实现和原稿。要求对侧实现可以编译，并在本侧功能检查中失败。[逐项记录](lifecycle.jsonl)将公开、终局、保留三种结果分开。124 份合法实现全部通过三种检查，124 份对侧实现全部失败。124 份原稿在终评和保留检查中均失败，其中两份通过了公开测试。全部 372 项都是工程对照。
+
+- [中断确认](../ack-witness.jsonl)时，已有的中断要到时钟边沿后才撤销。原稿在边沿前就关掉了输出。
+- [突发读监控器](../pin-faults/reduced.jsonl)在复位与返回同拍时错误报警。合法输出此刻都为零，一个周期就能复现。
+
+旧的轨迹复核发现同一文件的两次判断相反时会暂停。共用初稿入口可使用[专用复核](../../../research/phase_v/clocked_disagreement.py)的 `validate` 和 `project`。只有原任务、文件、判据和已归档工业反例都匹配且开放仿真复现时，才允许记录这两种分歧。终评仍记失败，不能入选正例。使用历史读取器时，以 `with review(slot, source, prefix)` 包裹单次复核。修改后的新候选或未知冲突仍会暂停。
+
 ## 工业复核覆盖多少原始提交
 
 [本次对账](industry.jsonl)从[上次抽查](../pin-faults/industry.jsonl)继续计算。流控制增加 84 组实现检查和 4 组诊断激励检查，桥接器增加 40 组对照。三份历史文件各执行两次。合计新增 134 次编译、134 次仿真，用时分别为 162.91 和 43.40 秒。
@@ -62,17 +83,20 @@ cmp totals.jsonl experiments/phase-v/selection/industry.jsonl
 
 ## 独立复算
 
-仓库根目录运行。首行只需 Python。其余命令需要 Icarus 前缀，输出文件必须不存在。工业复现需要合法 VCS 环境，开放复核对照提交、输入、结果与已发布回执。
+仓库根目录运行。前两行只需 Python。其余命令需要 Icarus 前缀，输出文件必须不存在。工业复现需要合法 VCS 环境，开放复核对照提交、输入、结果与已发布回执。
 
 ```sh
 python3 -m research.phase_v.selection_report
+python3 -m research.phase_v.donor_exclusion
+python3 -m research.phase_v.donor_exclusion exclusions-check.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.clocked_disagreement lifecycle-check.jsonl --prefix "$PB_IV"
 python3 -m research.phase_v.selection_report --prefix "$PB_IV"
 python3 -m research.phase_v.public_selection original-check.jsonl --prefix "$PB_IV"
 python3 -m research.phase_v.common_feedback compare common-check.jsonl --prefix "$PB_IV"
 python3 -m research.phase_v.common_feedback controls controls-check.jsonl --prefix "$PB_IV"
 python3 -m research.phase_v.first_edit first-check.jsonl --prefix "$PB_IV"
 python3 -m research.phase_v.last_passing saved-check.jsonl --prefix "$PB_IV"
-for f in original common controls first saved
+for f in original common controls first saved exclusions lifecycle
 do
     cmp "$f-check.jsonl" "experiments/phase-v/selection/$f.jsonl"
 done
