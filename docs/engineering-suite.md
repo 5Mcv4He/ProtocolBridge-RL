@@ -105,7 +105,9 @@ def evaluate_quick(send, prefix):
         reference.interact(item, Path("sessions") / slot["trial"], send, Path(prefix), boundaries=True)
 ~~~
 
-将比较命令中的目录改为 sessions，模型名改为实际服务标识，并加上 `--boundaries`。该选项要求全部会话使用[页接收和双声道的新边界检查](../experiments/phase-v/pin-faults/README.md)。目录直接评分已启用新检查。复现旧版会话时，同时省略 Python 和比较命令中的边界选项。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
+将比较命令中的目录改为 sessions，模型名改为实际服务标识，并加上 `--boundaries`。该选项要求全部会话使用[页接收和双声道的新边界检查](../experiments/phase-v/pin-faults/README.md)。目录直接评分已启用新检查。复现旧版会话时，同时省略 Python 和比较命令中的边界选项。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
+
+回调应保留响应中的唯一标识 `id` 和模型名 `model`。比较器重放记录，核对每一步请求和版本，拒绝在同一面板内复用响应标识或混用模型。不同求解交出同样的代码仍然有效。启用边界检查时，报告中的 `response_audit` 列出返回的模型名和响应数。`--model` 是操作者的实验标签，回执一致不能证明服务身份或权重相同。参阅[全量复验和只靠公开反馈选稿的结果](../experiments/phase-v/selection-review/README.md)。
 
 [测试生成与读回诊断](../experiments/phase-v/production-test/README.md)提供固定测试程序、相同日志下的两种复测条件和批量评分。用 `python3 -m research.phase_v.production_entry retest list` 查询复测任务。
 

@@ -7,7 +7,7 @@ from statistics import mean
 
 from research.phase_iv6.coverage import read,digest,require,freeze
 from research.phase_iv6.stability import repeats
-from . import consume,reference,suite,revision
+from . import consume,reference,suite,revision,panel_receipts
 
 
 def valid_result(row):
@@ -21,6 +21,7 @@ def read_panel(root,items,model,prefix=None,recheck=None,*,boundaries=False):
     if boundaries:
         from . import boundary_release
     require(model.strip() and root.is_dir(),'Missing service label or results')
+    seen, models = set(), set()
     if recheck:
         recheck.mkdir(parents=True)
     for item,slot in suite.schedule(items):
@@ -29,14 +30,15 @@ def read_panel(root,items,model,prefix=None,recheck=None,*,boundaries=False):
         plan = json.loads((folder/'plan.json').read_bytes())
         require(plan==dict(slot=dict(item['slot'],trial='custom-'+item['key']),enrollment=suite.PIN),
                 'Different experiment plan')
-        for file,key in (('spec.md','spec'),(item['file'],'initial')):
-            require(digest(folder/'input'/file)==slot[key],'Changed initial file')
         row = consume.single(read(folder/'current.jsonl'))
         require(row.get('assessment')==(boundary_release.gate.VERSION if boundaries else None),
                 'Different assessment protocol')
         stop = json.loads((folder/'stop.json').read_bytes())
         require(item['key']==row['key'] and valid_result(row)
                 and row['submitted'] is stop['submitted'],'Wrong submission')
+        calls = panel_receipts.receipts(folder,seen,models)
+        raw_grade = panel_receipts.replay(folder,item,calls)
+        panel_receipts.verdict(item,raw_grade,row,boundaries)
         if row['submitted']:
             src = folder/'session/submission'/item['file']
             require(digest(src)==row['source'],'Submitted bytes changed')
@@ -44,9 +46,18 @@ def read_panel(root,items,model,prefix=None,recheck=None,*,boundaries=False):
                 raw = suite.evaluate(item,src,recheck/trial,prefix)
                 check = boundary_release.apply if boundaries else revision.apply
                 checked = check(slot,src,raw,prefix)
-                require(checked['reward']==row['reward'] and checked['category']==row['category'],
+                require(checked['source']==row['source'] and checked['reward']==row['reward']
+                        and checked['category']==row['category']
+                        and checked.get('boundary_check')==row.get('boundary_check'),
                         'Independent score mismatch')
-        yield dict(row,trial=trial,config=item['config'],model=model,provider='operator')
+        yield dict(row,trial=trial,config=item['config'],model=model,provider='operator',
+                   returned_model=next(iter(models)),requests=len(calls))
+
+
+def response_audit(rows):
+    labels = {r['returned_model'] for r in rows}
+    require(len(labels)==1,'Missing or mixed response model')
+    return dict(returned_model=labels.pop(),unique_responses=sum(r['requests'] for r in rows))
 
 
 def summarize(rows,items):
@@ -103,4 +114,5 @@ if __name__=='__main__':
     if args.boundaries:
         from .boundary_checks import VERSION
         report['assessment'] = VERSION
+        report['response_audit'] = response_audit(other)
     print(freeze(args.out,[report]))

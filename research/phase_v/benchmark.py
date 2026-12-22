@@ -70,8 +70,9 @@ def summarize(rows,items):
     configs = {i['config']:i for i in items}
     require(configs and len(configs)==len(items) and Counter(r['config'] for r in rows)==
             {k:i['standard_repeats'] for k,i in configs.items()},'Incomplete panel')
-    require({r['trial'] for r in rows}=={s['trial'] for i,s in suite.schedule(items)},
-            'Unknown launch')
+    scheduled = Counter((s['trial'],i['config']) for i,s in suite.schedule(items))
+    require(scheduled == Counter((r['trial'],r['config']) for r in rows),
+            'Duplicate, unknown or misassigned launch')
     axes = ['domain','family','engineering_object','group','activity','origin','file','capability','config']
     if all(r.get('joint') for r in rows):
         axes.append('joint')
