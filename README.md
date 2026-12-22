@@ -18,7 +18,9 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [一份视频检查器](experiments/phase-v/monitor/README.md)修好了复位时的报警，却在换行时丢失此前累积的数据。[短控制器实验](docs/short-controls.md#实际求解后还剩多少不同的目标)逐项枚举输入，24 份失败交付里有 21 份出现这种回归。39 份成功交付只对应 15 个行为函数。计算学习数据的多样性需要同时看输入、输出行为和来源。
 
-[同初稿异规格的对照](docs/specification-pairs.md)揭示了另一种风险。一个只会组合相邻任务补丁的程序，无需读取目标规格也能通过 328/372 个修复起点。排除同族补丁后只通过 84 个。为区分局部修复与规则理解，[实测面板](experiments/phase-v/paired/README.md)让两份规格共用初稿。DeepSeek 三轮都答对 43/64，但 16 对共用初稿的问题中，只有 1 对在三轮里都能把两条规则做对。[公开测试也能帮助程序选答案](experiments/phase-v/selection/README.md)。在另一个多周期面板中，脚本忽略规格内容，仅凭历史提交和公开测试就同时答对了 21/62 对。[诊断会话](docs/engineering-suite.md#诊断会话)可以分别复查首次编辑与终稿，区分写出候选和利用反馈选稿。
+[同初稿异规格的对照](docs/specification-pairs.md)揭示了另一种风险。一个只会组合相邻任务补丁的程序，无需读取目标规格也能通过 328/372 个修复起点。排除同族补丁后只通过 84 个。为区分局部修复与规则理解，[实测面板](experiments/phase-v/paired/README.md)让两份规格共用初稿。DeepSeek 三轮都答对 43/64，但 16 对共用初稿的问题中，只有 1 对在三轮里都能把两条规则做对。[公开测试也能帮助程序选答案](experiments/phase-v/selection/README.md)。在另一个多周期面板中，脚本忽略规格内容，仅凭历史提交和公开测试就同时答对了 21/62 对。
+
+[共用错误稿的真实求解](experiments/phase-v/clock-wave/README.md)给出更严格的检验。比如串口校验方式改变后，记分板应当改变报警时机。61 对多周期问题中，17 对至少有一轮双方都对，只有 2 对连续三轮都对。[诊断会话](docs/engineering-suite.md#诊断会话)可以分别复查首次编辑与终稿，区分写出候选和利用反馈选稿。
 
 [存储器和断电保持电路的复测](experiments/phase-v/production-test/README.md)给出另一个判断标准。同一份读回记录，复测前是否重置可能让最短测试从一拍变成七拍。用脚本和两种仿真器可以独立核对这些题。[比较全部最短答案](experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)还能找出哪些题允许交同一份程序。例如，[验证请求是否按时释放](experiments/phase-v/response-probes/README.md)和验证能否立即接收下一个请求，有时可以共用同一组输入。
 

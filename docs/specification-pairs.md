@@ -4,7 +4,7 @@
 
 [先生成，再选稿](../experiments/phase-v/session/README.md)比较首次编辑和终稿。公开测试本身可能区分两份规则，因此要分别测量不借助测试写出答案和利用反馈选稿。
 
-这里给出两个研究面板和一组[维护任务](#该修复还是该保留)。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。[真实求解](../experiments/phase-v/paired/README.md)覆盖全部 64 个短控制问题和 12 个维护问题，各三次。其中的复位错误还产生了[三种观测规则和 18 次新求解](../experiments/phase-v/monitor/README.md)。62 对多周期设计与检查器问题已完成工程对照。[总线设计先导](../experiments/phase-v/clocked/README.md)在其中一对上使用共用错误稿，各求解三次。[从这批对象派生的验证任务](../experiments/phase-v/contrast/README.md)另有 54 次真实启动，检查相同初稿会不会泄漏可重复使用的答案。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
+这里给出两个研究面板和一组[维护任务](#该修复还是该保留)。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。[真实求解](../experiments/phase-v/paired/README.md)覆盖全部 64 个短控制问题和 12 个维护问题，各三次。其中的复位错误还产生了[三种观测规则和 18 次新求解](../experiments/phase-v/monitor/README.md)。62 对多周期设计与检查器问题已完成工程对照。[总线设计先导](../experiments/phase-v/clocked/README.md)在其中一对上使用共用错误稿，各求解三次。[其余 61 对](../experiments/phase-v/clock-wave/README.md)已按当前评分版本完成 366 次求解。[从这批对象派生的验证任务](../experiments/phase-v/contrast/README.md)另有 54 次真实启动，检查相同初稿会不会泄漏可重复使用的答案。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
 
 [复测前是否重置](../experiments/phase-v/production-test/README.md)用全部最短答案划分配对。9 对不存在共用正确答案，其中 1 对仍能由预先见过候选库的程序靠公开试错答对两侧。评测应同时保留首次答案。
 
@@ -77,7 +77,7 @@ python3 -m research.phase_v.counterfactual score results.jsonl --answers answers
 
 [当前配对判据](../experiments/phase-v/channel-change/transition.jsonl)对其中 16 个声道接收问题再加一项检查。接收了七位就换声道，新位不能补齐旧字节。[11 份真实反例](../experiments/phase-v/channel-change/README.md)说明即使选对了两种合法行为中的一种，也可能违反共有的工程要求。新增测评使用 `clocked_entry --channels`，Agent 接口使用 `diagnostic.interact` 的 `panel="clockv5"`。
 
-[三轮配对方案](../experiments/phase-v/clock-wave/README.md)将早期桥接器另列，对其余 61 对按轮次检查两份终稿和首次编辑，禁止跨轮次挑选成功稿配对。
+[三轮实测](../experiments/phase-v/clock-wave/README.md)将早期桥接器另列，对其余 61 对按轮次检查两份终稿和首次编辑。183 个同轮配对中，首次编辑有 9 对双方都正确，终稿有 25 对。三轮中任何一次双对的有 17/61，三轮都双对的有 2/61。这个指标禁止跨轮次挑选成功稿配对。完整机制包括测试反馈，无法把变化全部归因于阅读规格。
 
 以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
 

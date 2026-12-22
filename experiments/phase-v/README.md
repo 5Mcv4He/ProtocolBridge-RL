@@ -12,7 +12,9 @@
 
 [首次编辑和终稿的完整复验](rule-review/README.md)给出上一版判据下的规则配对结果、起点对照修订和工业复核计量。
 
-[联合结果和复算入口](channel-change/README.md)覆盖 4,321 次启动，含[54 次波形诊断](contrast/README.md)和[六次共用初稿桥接器求解](clocked/README.md)。[复位观测](monitor/README.md)保留从真实报警错误派生的三种复位规则。[规格与维护配对](paired/README.md)记录了 228 次诊断求解和独立复验。[回归稿配对补齐](closed/README.md)把 20 个未启动位置补齐到 4,015 次。[原快照和独立复算](results/README.md)汇总 3,995 次启动、修订评分、工业复核、数据用途和 91 项需求变化。[配对诊断](../../docs/specification-pairs.md)另行测量不看规格可以修对多少任务。下文按冻结研究批次保留问题、方法和反例，批次统计有重叠。
+[配对增量及当前合计](clock-wave/README.md)在联合基线上新增 366 次，合计 4,687 次启动。冻结的 Standard 保持原分母。
+
+[联合基线和复算入口](channel-change/README.md)覆盖 4,321 次启动，含[54 次波形诊断](contrast/README.md)和[六次共用初稿桥接器求解](clocked/README.md)。[复位观测](monitor/README.md)保留从真实报警错误派生的三种复位规则。[规格与维护配对](paired/README.md)记录了 228 次诊断求解和独立复验。[回归稿配对补齐](closed/README.md)把 20 个未启动位置补齐到 4,015 次。[原快照和独立复算](results/README.md)汇总 3,995 次启动、修订评分、工业复核、数据用途和 91 项需求变化。[配对诊断](../../docs/specification-pairs.md)另行测量不看规格可以修对多少任务。下文按冻结研究批次保留问题、方法和反例，批次统计有重叠。
 
 一份能正确排队的电路和一个能检出队列错误的记分板，需要交付不同文件，也需要不同的证据。模型在其中一项成功，并不能填补另一项的空白。
 

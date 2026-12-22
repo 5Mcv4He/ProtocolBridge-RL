@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-首次使用可先读[一次复位修复怎样引入跨行错误](../experiments/phase-v/monitor/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时可对照[同一初稿下的两份规格](specification-pairs.md)和[只改一位就不能沿用的答案](../experiments/phase-v/contrast/README.md)。[当前联合结果](../experiments/phase-v/channel-change/README.md)覆盖声道切换时的误奖、真实故障派生任务与配对复验。下文入口保留原始研究版本及当时的统计范围。
+首次使用可先读[一次复位修复怎样引入跨行错误](../experiments/phase-v/monitor/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时可对照[同一初稿下的两份规格](specification-pairs.md)和[只改一位就不能沿用的答案](../experiments/phase-v/contrast/README.md)。[联合基线](../experiments/phase-v/channel-change/README.md)处理声道切换时的误奖。[配对增量](../experiments/phase-v/clock-wave/README.md)提供三轮真实求解、中间版本复验、工业抽查和累计结果。下文入口保留原始研究版本及当时的统计范围。
 
 [生成与选稿对照](../experiments/phase-v/session/README.md)把只读初稿的编辑脚本、拿到备选答案的选稿脚本和历史模型求解分开比较。[工程对照导出](../experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)另行核对输入、答案复用和历史分区。
 
