@@ -88,7 +88,7 @@ def build(paths,out):
     groups = []
     ids = set()
     for path in sorted(ROOT.rglob('records.jsonl')):
-        if (ROOT/'capture') in path.parents:
+        if any((ROOT/k) in path.parents for k in ('capture','host')):
             continue  # Separate release and index extension.
         records = []
         for doc in read(path):
@@ -122,6 +122,13 @@ def batches(latest=False):
         meta = next(extension)
         require(meta['fields']==list(FIELDS) and meta['prior']==PIN,'Index mismatch')
         records = chain(records,extension)
+        if latest is True:
+            from . import host_results
+            host = host_results.table('index')
+            meta = next(host)
+            require(meta['fields']==list(FIELDS) and meta['prior']==capture_results.PIN,
+                    'Host index mismatch')
+            records = chain(records,host)
     return meta,records
 
 
@@ -187,7 +194,9 @@ def report(*,latest=False):
     rows = list(query(latest=latest))
     totals = counts(rows)
     release = stop_results
-    if latest:
+    if latest is True:
+        from . import host_results as release
+    elif latest=='capture':
         from . import capture_results as release
     ref = consume.single(release.table('integration'))['census']
     require(len({r['trial'] for r in rows})==totals['starts']==ref['stage'] and
@@ -207,7 +216,7 @@ def report(*,latest=False):
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
-    cli.add_argument('--latest',action='store_true',help='Include the capture and collector panels')
+    cli.add_argument('--latest',action='store_true',help='Include the receivers, collectors and local assertions')
     commands = cli.add_subparsers(dest='action',required=True)
     rollup = commands.add_parser('summary')
     rollup.add_argument('--by',choices=('study_role','activity','family','origin','joint'))

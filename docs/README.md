@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-[同一份初稿，两种相反的工程要求](../experiments/phase-v/capture/README.md)给出接收器、队列和调试接口的复验方法。
+[同一份初稿，两种相反的工程要求](../experiments/phase-v/capture/README.md)给出接收器、队列和调试接口的复验方法。[短断言与完整电路](../experiments/phase-v/host/README.md)说明如何区分交付文件和行为。
 
 [从一次提交查到工程证据](trial-index.md)提供离线检索、原始轨迹和现判对照。
 

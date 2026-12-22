@@ -55,6 +55,9 @@ def blocks(entries,study=None):
 
 def witness(entries, slot, text, prefix):
     bank = entries[slot['trial']][0]
+    if bank.stem=='host':
+        from .host_wave import witness as assertion_witness
+        return assertion_witness(entries,slot,text)
     require(bank.stem in ('sample','common','status','stream','capture','collector'),'Unexpected program discrepancy')
     with TemporaryDirectory() as tmp:
         p = Path(tmp)
