@@ -14,6 +14,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [标准评测](experiments/phase-v/README.md#五次独立启动的实测基线)覆盖 31 个任务族、122 个配置，快速检查取其中 16 个。运行 `python3 -m research.phase_v.reference` 可离线复算。DeepSeek 在 610 次启动中提交 562 次，获得 549 次二值判定。两份原本通过的设计在帧重启时出错，[修订评分](experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)后正确交付由 310 降至 308。旧版 [27 项基线](experiments/phase-iv6/README.md#跨阶段基线)独立保留。
 
+一份修复能同时解决旧错误、引入新错误。[短控制器实验](docs/short-controls.md#实际求解后还剩多少不同的目标)逐项枚举输入，24 份失败交付里有 21 份出现这种回归。39 份成功交付只对应 15 个行为函数。计算学习数据的多样性需要同时看输入、输出行为和来源。
+
 [覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)显示，原有 1,471 个配置都取得了至少三次完整交互，只有 1,209 个取得至少三次二值判定。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
 
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。

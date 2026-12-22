@@ -12,6 +12,8 @@ from . import observations,consolidate,calibration,workbench,history,links,sensi
 DATA = calibration.DATA
 ORIGINAL = 'ed42f80ed43f3d62ef1eb996216789df2d414cdcd830b7f463533564e0d49c31'
 ROLES = dict(consolidate.ROLES, **{
+    'quadrature_decoder':('sensor','sampled encoder','cyclic direction and illegal transitions'),
+    'temperature_trip':('sensor','threshold alarm','hysteresis and edge qualification'),
     'dma_threshold':('data_movement','descriptor issuer','free-count qualification and pending priority'),
     'spi_capture':('serial','SPI capture','parity and interrupt coalescing'),
     'finite_ahb_apb_v1':('conversion','pipelined bridge','associate write data'),
@@ -65,6 +67,9 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         if name=='compact':
             from .pulse_entry import PULSE
             bank = PULSE
+        elif name=='sensor':
+            from .sensor_entry import SENSOR
+            bank = SENSOR
         else:
             bank = workbench.BANKS[name]
         rows,batches = observations.collect(bank,rep,folder,folder/index,pin,seen,versions)

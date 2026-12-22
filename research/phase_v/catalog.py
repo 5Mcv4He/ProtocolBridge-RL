@@ -15,6 +15,8 @@ VIEWS = ('comprehensive','quick','standard','research','production')
 
 
 def evidence(rows):
+    from . import revision,withdrawal
+    additional = revision.OBJECTS | withdrawal.OBJECTS.keys()
     groups = defaultdict(list)
     for r in rows:
         if r.get('config'):
@@ -23,7 +25,7 @@ def evidence(rows):
     for cid,group in groups.items():
         development = [r for r in group if r['phase']=='V' and r['study_role'] in ('development','calibration')]
         passed = [r for r in development if r['eligibility']['outside_panels']
-                  and (r.get('family') not in ('display_monitor','stereo_mailbox')
+                  and (r.get('task') not in additional
                        or r.get('priority_check')=='pass')]
         result[cid] = dict(records=len(group),formal=sum(r.get('study_role')=='standard'
             and r['phase']=='V' for r in group),development=len(development),

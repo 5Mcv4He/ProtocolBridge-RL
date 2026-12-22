@@ -78,3 +78,18 @@ python3 -m research.phase_v.short_runs experiments/phase-v/development/compact-7
 ~~~
 
 这一步读取完整交互，按指定分词器重新计算输入与监督标签，并对能解析的提交检查完整输入空间。行为相同仅限给定端口和局部方程。输出中的统计与诊断供研究使用，只有 review 视图经过上述分组过滤。
+
+## 把同一个验证流程迁移到新规则
+
+旋转编码器用两根线的组合表示位置。从 00 到 01 是一步，从 00 直接跳到 11 则应报告非法转换，不能据此改变方向。温度保护器在读数达到 5 时置位，不超过 2 时清零，读数 3、4 要保留状态。二者都要区分“没有采样”和“采到了零”。
+
+[传感器设计](../task_families/sensor_decisions/design.py)分别给出事件、下一状态和联合输出任务，每个任务有忽略采样有效位与决策条件错误两种初稿。独立规则通过状态表或数值范围判断，重用[表达式检查与 HDL 重建](../task_families/pulse_controls/verify.py)。6 份契约、12 个起点单列为开发集，不计入 Standard。只考查采样后的数字决策，不能评价模拟采样或同步电路。
+
+~~~sh
+python3 -m research.phase_v.sensor_entry list
+python3 -m research.phase_v.sensor_entry controls --prefix "$PB_IV"
+python3 -m research.phase_v.sensor_entry start --task quadrature_decoder_joint_v1 --origin decision --out encoder
+python3 -m research.phase_v.sensor_entry evaluate --task quadrature_decoder_joint_v1 --origin decision --src encoder/target.sv --prefix "$PB_IV"
+~~~
+
+最后一条命令直接运行时应拒绝错误初稿。修改后可再次判定。[24 次 Icarus 对照](../experiments/phase-v/sensor-open.jsonl)覆盖每份契约的两种合法结构和两种错误。[12 次 VCS 对照](../experiments/phase-v/sensor-vcs.jsonl)覆盖另一种合法结构与决策错误。两种工具重用相同向量。另由位并行求值和按输入独立计算的规则逐行比对。完整参考样本按上述分词配置为 303 到 501 个 Token。这里没有训练小模型。

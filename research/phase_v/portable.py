@@ -36,7 +36,14 @@ def compare(p,start,answer):
     old,new = execute(start),execute(answer)
     stats = surface.diagnose(want,old,new)
     boundaries = {'reset':lambda b:b[0]}
-    if p.family=='pwm_shadow':
+    if p.family in ('quadrature_decoder','temperature_trip'):
+        boundaries.update(disabled=lambda b:not b[0] and not b[1])
+        if p.family=='quadrature_decoder':
+            boundaries.update(opposite=lambda b:not b[0] and b[1] and b[2]!=b[4] and b[3]!=b[5])
+        else:
+            boundaries.update(deadband=lambda b:not b[0] and b[1] and 4*b[2]+2*b[3]+b[4] in (3,4),
+                              threshold=lambda b:not b[0] and b[1] and 4*b[2]+2*b[3]+b[4] in (2,5))
+    elif p.family=='pwm_shadow':
         boundaries.update(wrap_write=lambda b:not b[0] and b[1] and b[3],
                           trip=lambda b:not b[0] and b[2])
     elif p.level!='pulse':

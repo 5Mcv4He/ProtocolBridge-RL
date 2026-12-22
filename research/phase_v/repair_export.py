@@ -22,7 +22,7 @@ def extract(root,pin,index,codec,prefix,excluded):
                 or not r['eligibility']['outside_panels'] or name not in preservation.CLOCKED
                 or r['config'] in config_panel):
             continue
-        if name=='media' and r.get('priority_check')!='pass':
+        if name in ('media','frames') and r.get('priority_check')!='pass':
             excluded['missing_priority_review'] += 1
             continue
         bank = workbench.BANKS[name]
@@ -62,6 +62,10 @@ def extract(root,pin,index,codec,prefix,excluded):
             for text,role,verdict in [(start,'public',0),(answer,'terminal',1),(target,'terminal',1)]:
                 path.write_bytes(text.encode())
                 result = grade.evaluate(path,role)
+                if role=='terminal' and name in ('media','frames'):
+                    from .revision import apply
+                    checked = apply(r,path,dict(result,source=result['source_sha256']),prefix)
+                    require(checked['reward']==verdict,'Supplemental failure after formatting')
                 require(result['reward']==verdict and result['source_sha256']==fingerprint(text),
                         'Public failure or final version did not reproduce')
         material = grade.steps.material(p,'terminal')

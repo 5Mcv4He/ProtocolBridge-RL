@@ -470,3 +470,5 @@ python3 -m unittest discover -s tests -p 'test_reference_v.py'
 [开发 3,093 次与正式 610 次的联合快照](current3093.jsonl)中，3,406 次提交，3,361 次二值判定。音视频优先级与帧读出两类复核共撤销 18 次成功，当前成功 1,645、确认失败 1,716、无判定 342。原奖及历史复核版本均保留。重建 product 时指定上述开发清单及 formal 清单，随后运行 revision 并加 `--frames` 生成第三版。旧版未加此选项只重查音视频。当前 reference 与 catalog evaluate 已纳入两类检查。
 
 公开测试与终局结果不一致时也要核对实现本身。一份控制器在下降沿修改状态，[改变采样位置](falling-witness.jsonl)即可看到偏差。另一份中断信号由多个过程驱动，[两种编译器的行为不同](procedural-witness.jsonl)。编译被拒不等于在两边都观测到同一功能反例。
+
+对上述 5 份串行帧误奖进行[双工具对照](probe-withdraw-vcs.jsonl)，Icarus 和 VCS 在原终评均通过，在新增的同拍读出检查均失败。10 次 VCS 编译仿真对应 5 次模型提交。原始行为判断依据来自协议读出规则，跨工具一致仅支持执行可复现。
