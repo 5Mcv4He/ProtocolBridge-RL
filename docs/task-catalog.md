@@ -16,7 +16,7 @@
 
 [测试程序与读回诊断](../experiments/phase-v/production-test/README.md)另列 20 份检出或区分契约、30 份复测契约，合计 70 个研究配置。[实测](../experiments/phase-v/production-test/study.md)纳入默认目录，计数一次。
 
-[自适应故障诊断](../experiments/phase-v/adaptive/README.md)从上述两个设备派生 8 对批次要求，各有空白和固定程序两个起点，共 32 个配置。独立于原九组面板，已完成开放和工业工程对照。[96 次交互](../experiments/phase-v/probe-study/README.md)均未成功。
+[自适应故障诊断](../experiments/phase-v/adaptive/README.md)从上述两个设备派生 8 对批次要求，各有空白和固定程序两个起点，共 32 个配置。独立于原九组面板，已完成开放和工业工程对照。[96 次交互](../experiments/phase-v/probe-study/README.md)均未成功。随后将[停止时机](../experiments/phase-v/probe-study/stopping/README.md)独立为 8 个问题、16 个配置。
 
 [分发与报文合并](../experiments/phase-v/stream/README.md)另外提供 72 个设备与记分板起点、4 个最短测试生成任务。对应上文的流控制与仲裁，全部配置已实测。
 

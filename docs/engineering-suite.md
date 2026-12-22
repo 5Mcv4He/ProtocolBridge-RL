@@ -39,6 +39,8 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 ### 诊断会话
 
+[停止时机](../experiments/phase-v/probe-study/stopping/README.md)是一个短答案入口。使用 --stopping 或在 Python 接口选择 panel='stopping'，对同一份测试程序比较有无原始读数的影响。
+
 [诊断入口](../research/phase_v/diagnostic.py)默认把九组共 374 个研究配置接入同一种回调。包括多周期修复、流控制、短控制器、测试生成与读回诊断。它与扩展目录有重叠，不改变 Standard 或 Quick。下面的命令从同初稿冲突面板取一份任务。运行环境与前面相同，使用新目录。最后一行故意给初稿评分。
 
 查询[采样历史对照](../experiments/phase-v/sample-history/README.md)时使用 `--samples list`。其中设备和记分板交付 `target.sv`，测试程序交付 `stimulus.json`。`--common list` 只列公开反馈变体。按对应选项执行 start、score、first 和 audit，回调的 panel 取 samples 或 common。

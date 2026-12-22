@@ -27,7 +27,7 @@ def previous():
     return seen
 
 
-def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,programs,*,followup=None):
+def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,programs,*,followup=None,probes=None):
     info = consume.single(diagnosis.table('integration'))
     samples_pin = sample_release.table('integration')
     earlier = [*consume.authenticated(clock,consume.single(clock_release.table('summary'))['ledger']),
@@ -45,6 +45,14 @@ def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,pr
         earlier.extend(consume.authenticated(flow_ledger,last['ledger']))
         old.extend(consume.authenticated(flow_ids,last['identities']))
         require(clock_delivery.merged(root,earlier)==last['census'],'Earlier increment drift')
+    if probes:
+        from . import probe_results
+        require(followup is not None,'Missing predecessor')
+        ledger,ids = probes
+        last = consume.single(probe_results.table('integration'))
+        earlier.extend(consume.authenticated(ledger,last['ledger']))
+        old.extend(consume.authenticated(ids,last['identities']))
+        require(clock_delivery.merged(root,earlier)==last['census'],'Lost diagnostic cohort')
     parents = {}
     edges = defaultdict(set)
     for row in [*consume.rows(root,snapshots.CHANNELS.current),*earlier]:
@@ -58,6 +66,10 @@ def integrate(rows,root,clock,samples,tests,out,codec,history,increment,prior,pr
         row['artifact_links'] = {k:sorted(edges.get(row.get(k),())) for k in ('source','initial')}
         groups.update(link for links in row['artifact_links'].values()
                       for link in links if link!='unknown')
+        for trial in row.get('study_parents',()):
+            parent = parents[trial]
+            require(parent['stem']=='adaptive' and parent['reward']!=1,'Changed parent experiment')
+            groups.add(parent['joint'])
         for trial,source in row.get('fault_parents',{}).items():
             parent = parents[trial]
             require(parent['source']==source and parent['reward']==0,'Invalid fault origin')
