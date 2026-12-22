@@ -6,23 +6,30 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[查询任务、提交文件与接入 Agent](docs/engineering-suite.md) · [设计、修复、故障测试与时序评测](docs/paired-engineering.md) · [查询实验覆盖](experiments/phase-iv6/consolidation.md) · [重建任务与接入 Agent](docs/phase-iv-consumption.md) · [独立读取轨迹](docs/phase-iv-consumption.md#从公开记录重建独立数据包) · [跨来源研究报告](docs/phase-iv-report.md) · [全部工程证据](docs/README.md)
+[查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/results/README.md#独立复算) · [评测证据](experiments/phase-v/results/README.md) · [研究档案](docs/README.md)
 
-想比较同一设计的不同起点，可以运行 `python3 -m research.phase_iv5.suite baseline`。在相同的四类工程任务上，给出模块接口时成功 5/48，给出部分实现和缺口提示时为 20/48。两者共享评分要求，模型需要独立完成的工作量不同。
+## 从一个工程问题开始
 
-运行 `python3 -m research.phase_iv.suite summary --current` 查看六类开放工程问题的 52 份基础契约、392 种规格与起点及判据组合、1,471 种运行配置。Phase IV 研究中，增加公开测试机会让每百万 Token 得到的完整修复链从 1.67 增至 2.50，同时让成功候选从 17.46 降至 11.48。两种数据用途需要不同的采样策略。
+运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.release summary --axis activity` 查看工程活动、样本和判定。两条命令均可离线使用。
+
+[扩展目录](experiments/phase-v/extended.jsonl)提供 35 个任务族、254 个任务身份和 1,125 个运行配置。例如，同一条队列规则可以让设计者实现硬件，也可以让验证者检查硬件的每一次输出。两种任务复用接口和激励，交付物承担不同职责。更换初稿或反馈还会产生不同配置。
 
 [标准评测](experiments/phase-v/README.md#五次独立启动的实测基线)覆盖 31 个任务族、122 个配置，快速检查取其中 16 个。运行 `python3 -m research.phase_v.reference` 可离线复算。DeepSeek 在 610 次启动中提交 562 次，获得 549 次二值判定。两份原本通过的设计在帧重启时出错，[修订评分](experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)后正确交付由 310 降至 308。旧版 [27 项基线](experiments/phase-iv6/README.md#跨阶段基线)独立保留。
 
 一份修复能同时解决旧错误、引入新错误。[短控制器实验](docs/short-controls.md#实际求解后还剩多少不同的目标)逐项枚举输入，24 份失败交付里有 21 份出现这种回归。39 份成功交付只对应 15 个行为函数。计算学习数据的多样性需要同时看输入、输出行为和来源。
 
-[覆盖矩阵](experiments/phase-iv6/README.md#一次重建全部已发布面板)显示，原有 1,471 个配置都取得了至少三次完整交互，只有 1,209 个取得至少三次二值判定。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
+[同初稿异规格的对照](docs/specification-pairs.md)揭示了另一种风险。一个只会组合相邻任务补丁的程序，无需读取目标规格也能通过 328/372 个修复起点。排除同族补丁后只通过 84 个。为区分局部修复与规则理解，新研究面板让两份规格共用一个初稿，并用同一组引脚输入验证两者确实要求不同结果。
+
+[原始 91 项需求的复审](experiments/phase-v/results/README.md)补上了全部 32 项缺失观测，仍有 88 项缺少第二个确认来源。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
 
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。
 
 [发送器与检查器示例](experiments/phase-iv6/README.md#从同一串行帧派生发送器和引脚检查器)展示如何在同一接口上分别实现串行传输、识别引脚错误，并用公开工具复验。
 
-| 当前公开成果 | 范围 |
+<details>
+<summary>展开查看分阶段工程资产与冻结统计</summary>
+
+| 公开成果 | 封存范围 |
 | :--- | :--- |
 | 工程研究基础 | 35 个历史任务身份：11 个 X2P、24 个有限工程交付 |
 | 自动生产 | 路由两轮共 40 份候选；跨域 36 份、4 份单目标与 2 份多目标 AHB 契约完成工业准入 |
@@ -35,6 +42,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 | [Phase IV 跨来源研究](docs/phase-iv-report.md) | [17 批](experiments/phase-iv/publication.json)共 1,640 次 DeepSeek 启动，1,628 条完整交互。754 次终局成功，复核排除两份误判，留下 752 份示范候选，含 191 条完整修复链。当时累计 4,701 条研究记录、4,624 条完整工具轨迹。没有进行模型参数训练 |
 | [Phase IV 配置补测](experiments/phase-iv/README.md#配置覆盖补测) | 216 个未运行配置和 90 个仅有空奖励的配置各启动一次，另有一次中断后独立补测。当时 1,471 个配置中 1,442 个有二值结果 |
 | [系统性能力评测](experiments/phase-iv5/README.md) | 追加 3,382 次 DeepSeek 求解，793 次成功、2,145 次失败、444 次未判定。原配置中 1,465 个取得二值结果。当时累计 8,390 条研究记录、8,310 条完整交互 |
+
+</details>
 
 [从一个补丁理解新任务怎样产生](experiments/phase-iii/README.md#找出补丁引入的最近回归)。模型修掉了测试指出的错误，是否也破坏了别的输入？项目将修改前后的两份真实电路交给下一次求解，要求只改变尽量少的引脚就能复现新错误。枚举和独立逻辑检查验证答案，允许存在多种同样短的解。
 
@@ -62,7 +71,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 **换了交付目标，真的多测了一种能力吗？** [批量门禁与目标重叠检查](experiments/activity-v2/README.md)发现，两份限定的 AHB 桥上，只要检出全部缺陷，就一定能区分它们。相同推理用到 FIFO 就会出错。一次满队列交换可能让两个错误检查器同时报错，紧接着复位又会抹去后续差异。新的采样入口保留这类能拉开差别的目标，合并已证实等价的选项。[对寄存器实测](experiments/activity-v3/insertion.json)还发现，多写一次可能抹去原先能区分两种错误的读值。因此缩减测试序列时，每一种删法都要从复位重新执行。
 
-**当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计；任意协议关系或拓扑的组合生成、规模化在线训练采集、参数更新及训练收益评估尚未实现。
+**适用范围**　现有证据覆盖具体工程契约的生产、工业准入、Agent 求解和数据审计。任意拓扑组合及大规模在线训练采集尚未验证。独立的 [T0](https://github.com/5Mcv4He/ProtocolBridge-RL/blob/8db83c6ff9502d83784feaaaed0e2a7dd33e2fef/docs/phase-t0-training.md) 和 [T1](https://github.com/5Mcv4He/ProtocolBridge-RL/blob/97aefd8c10475c7baac41b3d56fedeaf07d3ae09/docs/phase-t1-training.md) 研究考察有限任务上的参数更新。本评测流程不更新参数，不能由通过率推断训练收益。
 
 [整体架构](#1-整体架构) · [工程资源](#2-工程资源与任务空间) · [任务生产](#3-任务生产) · [验证与准入](#4-验证与奖励) · [Agent 环境](#5-agent-求解环境) · [数据策略](#6-rollout-与数据策略) · [复用入口](#8-项目结构与快速开始)
 
@@ -309,6 +318,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 
 | 已有实际证据 | 尚待验证或扩展 |
 | :--- | :--- |
+| [同一初稿下的不同规格](docs/specification-pairs.md)已有短方程穷举和多周期交叉检查 | 新模型对规则变化的响应与跨来源泛化 |
 | 五个生成域共 53 份来源匹配实例，覆盖单目标和多目标 AHB 桥 | 更广 AMBA 角色、跨协议转换、多接口异构拓扑及更大生成域 |
 | [AHB 转换候选及漏检复验](docs/ahb-conversion-production.md)、[独立评分与两份实例准入](docs/ahb-independent-grading.md)、[两域共用消费入口](docs/material-task-consumer.md)、[三条真实试次及复位质量挑战](docs/material-calibration-quality.md) 与[寄存器 v2 重新准入](docs/register-readmission-v2.md) | 更广参数与交互义务的独立挑战 |
 | 五类有限任务级协议 VIP、独立功能判据、结构预算任务 | 任意协议的可组合验证器、完整属性证明、真实工艺 PPA |
@@ -316,7 +326,7 @@ Task003 的容量契约要求请求直至 B/R 响应握手才释放未退休名�
 | 原生四动作路径、特定 X2P 九动作工具 | 更广工具资格、受控阶段级定位与完整对抗性隔离 |
 | [独立消费、来源隔离与工程复验](docs/phase-iv-consumption.md) | 验证激励的跨缺陷迁移、更多语义组合采样、在线 Collector 与参数训练 |
 
-目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。任务池查询覆盖五个生成域。单目标 AHB 的两条修订入口都已完成[工业复核、真实求解和轨迹核验](experiments/semantic-calibration-v1/ahb.md)。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。寄存器重新准入后的单条试次首编辑通过，随后两条历史 AHB 修复均失败；这些不同条件不能合并解释为能力升降。[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
+目前的关键瓶颈不仅是工业执行成本，也包括提交规则是否忠实于任务契约。历史工业任务池查询覆盖五个生成域。单目标 AHB 的两条修订入口都已完成[工业复核、真实求解和轨迹核验](experiments/semantic-calibration-v1/ahb.md)。等价端口声明误拒绝曾触发质量暂停；[新分层准入与 v16 真实求解](docs/semantic-consumer-readmission.md)验证了修正后的消费链路，并保留旧失败、暂停和停止批次。寄存器重新准入后的单条试次首编辑通过，随后两条历史 AHB 修复均失败；这些不同条件不能合并解释为能力升降。[前批研究](docs/banked-task-calibration.md)中的实际修复、持续失败和不可判定记录仍分别解释。各域仍保留专用评分适配，没有任意契约的通用生成器。有限仿真、正反对照和独立参考不能证明全部可能行为。
 
 现有黑盒 API 轨迹缺少 Token IDs、行为策略 log probability 和精确权重版本，不是无损 on-policy 优化器输入。公开代码也可能被模型预训练接触，运行时文件隔离不等于长期未见测试。下一阶段重点是扩大实际合格资源与生产域、降低准入成本，并依据真实模型行为选择值得继续采样的任务。
 

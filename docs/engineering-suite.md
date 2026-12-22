@@ -36,3 +36,40 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 [标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `research.phase_v.reference.interact(item, out, send, prefix)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。读取返回值或 `current.jsonl` 取得修订评分。底层 `suite.interact` 仅复现冻结旧判。
 
 [实验记录和复算](../experiments/phase-v/README.md)说明如何按来源、活动和起点读取基线。比较模型时固定配置和重复数，分别核对提交、二值结果与成功。已有公开任务可能被见过，不能单凭通过率推断陌生工程上的表现。
+
+## 扩展目录和离线对照
+
+`--extended` 在冻结的综合目录外纳入 34 个短控制条件。总计 [1,125 个运行配置](../experiments/phase-v/extended.jsonl)、254 个任务身份、35 个任务族。默认标准面板和快速面板不变。下面先导出一个编码器任务，原稿提交应得到 0。
+
+~~~sh
+python3 -m research.phase_v.catalog rebuild --extended --out inventory.jsonl
+cmp inventory.jsonl experiments/phase-v/extended.jsonl
+python3 -m research.phase_v.catalog export --extended --view comprehensive --key v-3d9c782279d0ff --prefix "$PB_IV" --out encoder-input
+python3 -m research.phase_v.catalog evaluate --extended --view comprehensive --key v-3d9c782279d0ff --prefix "$PB_IV" --src encoder-input/target.sv --out encoder-result
+python3 -m research.phase_v.release summary --axis family
+~~~
+
+[联合重建](../experiments/phase-v/results/README.md#独立复算)完成后，可以查询符合初筛条件的生产配置。25 个结果仍待内容复审。按保守来源分组筛选后，时钟逻辑真实修复对暂时没有合格记录。先前的小批次结果不能沿用到新的分区。
+
+~~~sh
+P=$(shasum -a 256 experiments/phase-v/current3277.jsonl | cut -d' ' -f1)
+python3 -m research.phase_v.catalog list --extended --view production --root joint/revised --sha256 "$P"
+python3 -m research.phase_v.replay offline --prefix "$PB_IV"
+python3 -m research.phase_v.comparison offline/sessions compared.jsonl --model offline-replay --quick
+cmp compared.jsonl experiments/phase-v/results/quick-replay.jsonl
+~~~
+
+最后三步在不调用模型的条件下，检查冻结回应能否重建原交互。要比较自己的 Agent，可用以下 Python 循环替代回放。回调应在每个新会话清空外部状态，不要让求解者跨题读取工作目录。
+
+~~~python
+from pathlib import Path
+from research.phase_v import reference, suite
+
+def evaluate_quick(send, prefix):
+    for item, slot in suite.schedule(suite.roster(quick=True)):
+        reference.interact(item, Path("sessions") / slot["trial"], send, Path(prefix))
+~~~
+
+将比较命令中的目录改为 sessions，模型名改为实际服务标识。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
+
+[规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。它们尚无受测模型基线。不可把工程对照当成新的真实采样。

@@ -93,3 +93,28 @@ python3 -m research.phase_v.sensor_entry evaluate --task quadrature_decoder_join
 ~~~
 
 最后一条命令直接运行时应拒绝错误初稿。修改后可再次判定。[24 次 Icarus 对照](../experiments/phase-v/sensor-open.jsonl)覆盖每份契约的两种合法结构和两种错误。[12 次 VCS 对照](../experiments/phase-v/sensor-vcs.jsonl)覆盖另一种合法结构与决策错误。两种工具重用相同向量。另由位并行求值和按输入独立计算的规则逐行比对。完整参考样本按上述分词配置为 303 到 501 个 Token。这里没有训练小模型。
+
+## 复核真实传感器修复
+
+[36 次开发交互](../experiments/phase-v/results/sensors.jsonl)有 11 次成功、20 次失败和 5 次空结果。10 份失败稿消除了一部分旧错，又破坏了原来的正确行为。33 次提交对应 32 个文件、31 种实际标签序列。可解析稿共 24 种行为，正确稿有 5 种。筛选后可复审的 5 份模型答案和下文的同会话修复来自重叠实验，不应相加。
+
+[同会话修复](../experiments/phase-v/results/sensor-pairs.jsonl)取模型测试过且确实收到失败反馈的版本，再复验原提交和去掉首尾空白后的目标。6 条真实修复对有 4 种目标行为，都在一个保守来源组内。[失败再生产](../experiments/phase-v/results/second-pass.jsonl)从 20 个确认失败稿中取得 19 种初始行为和 6 种目标行为。后一步使用工程参考答复，不能作为模型自行修复的证据。
+
+按照[独立复算](../experiments/phase-v/results/README.md#独立复算)得到 joint。先检查完整输入、分词及与评测面板的关联，再构造两种模型数据视图和一个工程视图。运行命令时使用新的输出目录。
+
+~~~sh
+G=experiments/phase-v
+D=$G/development
+P=$(shasum -a 256 "$G/current3277.jsonl" | cut -d' ' -f1)
+python3 -m research.phase_v.diversity joint/revised "$D/atlas3277.jsonl" "$TOKENIZER" identities --sha256 "$P" --formal "$G/formal/formal.jsonl" --extra "$G/supplement/extra-38.jsonl"
+cmp identities/summary.jsonl "$G/results/diversity.jsonl"
+I=identities/identities.jsonl
+python3 -m research.phase_v.transfer "$D/sensor-4.jsonl" "$I" "$TOKENIZER" solutions --prefix "$PB_IV" --sha256 "$(shasum -a 256 "$D/sensor-4.jsonl" | cut -d' ' -f1)" --identity-pin "$(shasum -a 256 "$I" | cut -d' ' -f1)"
+python3 -m research.phase_v.sensor_pairs joint "$TOKENIZER" "$I" observed --prefix "$PB_IV"
+python3 -m research.phase_v.second_pass "$TOKENIZER" generated --prefix "$PB_IV"
+cmp solutions/summary.jsonl "$G/results/sensors.jsonl"
+cmp observed/summary.jsonl "$G/results/sensor-pairs.jsonl"
+cmp generated/summary.jsonl "$G/results/second-pass.jsonl"
+~~~
+
+研究者可从 solutions/review.jsonl 读取模型交付，从 observed/review.jsonl 读取行为去重的修复对，从 generated/examples.jsonl 读取工程对照。诊断字段只供评测者使用。测量对规格的响应时改用[配对任务](specification-pairs.md)。只传单题公开消息，同一来源内的多次成功不能作为独立泛化证据。

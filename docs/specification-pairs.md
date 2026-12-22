@@ -85,3 +85,40 @@ python3 -m research.phase_v.combine_edits joint/revised combined-edits.jsonl --p
 python3 -m research.phase_v.combine_edits joint/revised transfer-edits.jsonl --prefix "$PB_IV" --transfer
 python3 -m research.phase_v.shortcut_report joint/revised shortcut-report.jsonl
 ~~~
+
+## 原有求解能否同时满足两份规格
+
+这 62 对规则在开发时都曾用过相同的空模块，其中 46 对还有逐字节相同的骨架。可以先用[真实 DeepSeek 交付](../experiments/phase-v/results/observed-rules.jsonl)检验规则差异。取开发和校准的前三轮，先导占原第一轮的位置。按任务对、起点和轮次匹配，核对模型服务标识、工具环境、反馈、预算、初稿与判据。每个配对轮次含两次独立启动，空结果留在分母。没有重用后续补测或正式成绩。
+
+| 起点与范围 | 单题正确 | 空结果 | 两边都对 | 三轮始终双对 |
+|---|---:|---:|---:|---:|
+| 空模块，全部 62 对 | 76/372 | 52 | 14/186 | 0/62 |
+| 空模块，匹配子集 | 39/276 | 43 | 4/138 | 0/46 |
+| 骨架，匹配子集 | 126/276 | 36 | 34/138 | 2/46 |
+
+第二行是第一行的子集。匹配的 138 组里，33 组仅骨架双对，3 组仅空模块双对，1 组两种起点均双对，101 组均未双对。逐一去掉一个任务族后，两种起点的双对率相差 18.25 至 26.32 个百分点。这是来源构成敏感性检查。设计的双对数从 3/69 增至 22/69，记分板从 1/69 增至 12/69。三轮均成功的是 AHB 传输宽度和 SPMI 在途读取处理两对设计。骨架同时提供结构信息并减少实现工作，旧题面还可能保留名称提示。数据无法分离这些因素，也没有测量模型在新共用错误稿上的表现。
+
+以下命令复验 648 次不同启动。对其中原始仿真通过或有引脚反例的 557 份交付，在两侧使用相同的有限激励，记分板还接收相同的被观察输出。210 份通过，347 份失败，其余 91 次启动没有本项判断。202 份修订成功稿全部通过这项补充检查。单独通过有限激励不改变原有失败结论。
+
+~~~sh
+python3 -m research.phase_v.observed_rules joint/revised observed-rules.jsonl --prefix "$PB_IV"
+cmp observed-rules.jsonl experiments/phase-v/results/observed-rules.jsonl
+~~~
+
+## 一份正确答案恰好是另一道题的故障
+
+连续三个有效采样确认输入翻转时，硬件上报事件。若软件在第三拍同时确认旧事件，置位优先的设计会保留新事件，清零优先的设计会取消它。负责检查引脚的记分板必须在下一拍给出不同判断。
+
+[跨字段检查](../experiments/phase-v/results/containment.jsonl)发现，三次真实成功提交是同一个文件，逐字节等于另一项标准任务的错误初稿。两种任务正好要求相反的优先级。[终局和保留复验](../experiments/phase-v/results/priority-case.jsonl)确认该文件在前者通过、后者失败。用复位、三次采样和一次观察单独检验。保持被观察的引脚值不变，去掉同时确认，两种规则均认可这组引脚。恢复同时确认，清零优先的记分板应报错，候选却保持沉默。另一种合法结构作对照。[8 次 VCS 执行](../experiments/phase-v/results/priority-vcs.jsonl)与开放仿真的首个差异和结果相同。一个任务的正确稿可能携带另一个任务的关键信息，不能把两者跨区分配。
+
+在[短控制消费](short-controls.md#复核真实传感器修复)的基础上，用下列命令复核。把已提交的答案去除会话结束标记后，在完整提示中检查连续 Token 串，另用规范化文本在用户消息中查找。题面采用统一单轮重建。覆盖本轮 3,995 次启动和两个新诊断面板的 188 个输入，后者采用工程参考。多轮历史中出现过的中间稿不在此检查内。
+
+~~~sh
+python3 -m research.phase_v.containment joint/revised identities/identities.jsonl "$TOKENIZER" cross-field
+cmp cross-field/summary.jsonl experiments/phase-v/results/containment.jsonl
+cmp cross-field/edges.jsonl experiments/phase-v/results/containment-edges.jsonl
+python3 -m research.phase_v.priority_collision joint/revised witness.jsonl --prefix "$PB_IV"
+cmp witness.jsonl experiments/phase-v/results/priority-case.jsonl
+~~~
+
+得到 513 条不同的标签与提示关联，其中 479 条同时命中两种方法，34 条仅命中文本。按出现位置拆分，一个关联可能涉及多个试次。短于 8 个 Token 的标签单列，短串、原稿照交和父任务派生均可能产生包含关系。历史分组和标签相等的连通关系全部保留，新增包含边后再排除可达的评测、预留、诊断问题及其父稿。本轮原有的 62 个面板外正例复审候选仍有 62 个，三次重合已在之前的隔离范围内。此处没有证明其余样本不存在语义泄漏。其他任务或分词方式应重新计算。

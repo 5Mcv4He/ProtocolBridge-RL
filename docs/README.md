@@ -1,5 +1,7 @@
 # 人类阅读入口
 
+首次使用可先读[一份修改如何引入回归](../experiments/phase-v/results/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时请查看[同一初稿下的两份规格](specification-pairs.md)。下文入口保留原始研究版本及当时的统计范围。
+
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 
 这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。

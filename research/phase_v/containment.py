@@ -1,0 +1,170 @@
+"""Check label reuse inside prompts, distinct from equality of whole inputs or labels."""
+from argparse import ArgumentParser
+from collections import Counter,defaultdict
+from pathlib import Path
+
+from research.phase_iv6.coverage import freeze,require
+from . import consume,counterfactual as cf,diversity,policy_audit,release,rule_pairs as rp,semantics as sem
+
+PIN = '615565bdc93c3a86f780122d30296f0245b367e40f13b5da42a45354857ef383'
+
+
+def samples(root):
+    meta = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+    require(meta['root']==release.CURRENT and meta['tokenizer']==sem.VOCAB and
+            meta['template']==sem.TEMPLATE,'Incompatible format')
+    scope = dict(release.summary()['scope'],manifest=release.DEVELOPMENT.name,
+                 formal_index=release.FORMAL.relative_to(release.DATA),
+                 extra_index=release.EXTRA.relative_to(release.DATA))
+    for _,d in diversity.documents(release.DATA,scope):
+        t = d['slot']['trial']
+        start = d['initial']
+        file, = start.keys()-{'spec.md'}
+        yield t,policy_audit.messages(start['spec.md'],file,start[file],d.get('submission',''))
+    for p,arm,m in cf.enrollment():
+        yield m['problem'],cf.public(p,arm)+[dict(role='assistant',content=p.source('good').strip())]
+    parents = rp.drafts(root)
+    rows = consume.authenticated(release.DATA/'results/rule-pairs.jsonl',rp.PIN)
+    for (bank,left,right),r in zip(rp.pairs(),rows,strict=True):
+        if r['parent']:
+            doc = consume.single(x for x in parents[r['origin']] if x['trial']==r['parent'])
+            draft = rp.input_text(doc)
+        else:
+            draft = left.source('compound')
+        require(rp.fingerprint(draft)==r['initial'] and r['tasks']==[left.name,right.name],'Wrong pair')
+        for key,p in zip(r['problems'],(left,right),strict=True):
+            ref = p.source(bank.engine.design.LEGAL[0])
+            yield key,policy_audit.messages(rp.prompt(p),'target.sv',draft,ref)
+
+
+def fields(chat,encode):
+    prompt = encode(chat[:2])
+    full = encode(chat)
+    label = full[len(prompt):]
+    end = encode(chat[:2]+[dict(role='assistant',content='')])[len(prompt):]
+    require(end and label[-len(end):]==end and full[:len(prompt)]==prompt,
+            'Unstable assistant boundary')
+    return tuple(prompt),tuple(label[:-len(end)]),sem.key(label)
+
+
+def matches(needles,prompts,width=6):
+    """Exact contiguous token matches including overlaps. Preserve short labels separately."""
+    require(width>0,'Invalid prefix width')
+    index = defaultdict(list)
+    for key,pattern in needles.items():
+        if pattern:
+            index[tuple(pattern[:width])].append((key,tuple(pattern)))
+    lengths = sorted({len(pin) for pin in index})
+    for pid,sequence in prompts.items():
+        tokens = tuple(sequence)
+        hits = set()
+        for n in lengths:
+            for i in range(len(tokens)-n+1):
+                for key,pattern in index.get(tokens[i:i+n],()):
+                    if key not in hits and tokens[i:i+len(pattern)]==pattern:
+                        hits.add(key)
+                        yield key,pid
+
+
+def graph(root,ids,encode):
+    report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+    known = {r['trial']:r for r in consume.authenticated(ids,report['identities'])}
+    prompts,labels = {},{}
+    owners,readers = defaultdict(list),defaultdict(list)
+    texts,answers = {},{}
+    tags = {}
+    for trial,chat in samples(root):
+        require(trial not in tags,'Repeated sample')
+        old = known.pop(trial,None)
+        pid,answer,key = fields(chat,encode)
+        prompt = sem.key(pid)
+        if old:
+            require(old['prompt']==prompt and ('label' not in old or old['label']==key),'Token drift')
+            tags[trial] = 'standard' if old['study_role']=='standard' else (
+                'outside' if old['eligibility'] and not old['panel_collision'] else 'other')
+        else:
+            tags[trial] = 'diagnostic'
+        readers[prompt].append(trial)
+        prompts[prompt] = pid
+        texts[prompt] = sem.normal(chat[1]['content'])
+        if answer:
+            owners[key].append(trial)
+            labels[key] = answer
+            answers[key] = sem.normal(chat[2]['content'])
+    require(not known,'Missing historical inputs')
+    links = defaultdict(set)
+    for k,pid in matches(labels,prompts):
+        links[k,pid].add('tokens')
+    for k,label in answers.items():
+        if label:
+            for pid,text in texts.items():
+                if label in text:
+                    links[k,pid].add('text')
+    for (k,pid),methods in sorted(links.items()):
+        yield dict(label=k,prompt=pid,length=len(labels[k]),matches=sorted(methods),
+                   owners={t:tags[t] for t in owners[k]},readers={t:tags[t] for t in readers[pid]})
+
+
+def closure(records,edges,held):
+    """A collision with a non-candidate can still bridge to another evaluation group."""
+    nodes = [dict(trial=x['trial'],joint=x['joint'],cluster=x['collision_group'],
+                  contact='single/'+x['trial']) for x in records]
+    for pos,edge in enumerate(edges):
+        for trial in set(edge['owners'])|set(edge['readers']):
+            nodes.append(dict(trial=trial,joint='contact/'+trial,cluster='contact/'+trial,
+                              contact='link/'+str(pos)))
+    candidates = {x['trial'] for x in records if x['eligibility'] and not x['panel_collision']}
+    blocked = set()
+    groups = sem.groups(nodes,('trial','joint','cluster','contact'))
+    for group in groups:
+        names = {x['trial'] for x in group}
+        if names & held:
+            blocked |= names & candidates
+    return dict(before=len(candidates),after=len(candidates-blocked),blocked=sorted(blocked),
+                remaining=sorted(candidates-blocked))
+
+
+def partition(root,ids,edges):
+    report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+    rows = list(consume.authenticated(ids,report['identities']))
+    protected = {x['trial'] for x in consume.rows(root,release.CURRENT,phase='V')
+                 if x['eligibility']['shares_reserved_group'] or x['eligibility']['shares_benchmark']
+                 or x['study_role']=='standard'}
+    for edge in edges:
+        for field in ('owners','readers'):
+            protected.update(t for t,role in edge[field].items() if role=='diagnostic')
+    # Include ancestors of diagnostic clocked starts even if tokenization masks the match.
+    parents = {x['parent'] for x in consume.authenticated(release.DATA/'results/rule-pairs.jsonl',rp.PIN)
+               if x['parent']}
+    return dict(whole=closure(rows,edges,protected|parents),
+                sensitivity_ge8=closure(rows,[x for x in edges if x['length']>=8],protected|parents))
+
+
+def summarize(rows):
+    counts = defaultdict(set)
+    block = set()
+    for r in rows:
+        for a,av in r['owners'].items():
+            for b,bv in r['readers'].items():
+                bucket = 'short' if r['length']<8 else 'long'
+                key = 'self' if a==b else f'{av} -> {bv}'
+                counts[bucket,key].add((r['label'],r['prompt']))
+                if av=='outside' and bv in ('standard','diagnostic'):
+                    block.add(a)
+                if bv=='outside' and av in ('standard','diagnostic'):
+                    block.add(b)
+    return dict(root=release.CURRENT,links=len(rows),
+                methods=Counter('+'.join(r['matches']) for r in rows),
+                by_direction=[dict(length=k,relation=d,edges=len(s)) for (k,d),s in sorted(counts.items())],
+                further_exclusions=sorted(block))
+
+
+if __name__=='__main__':
+    cli = ArgumentParser(description=__doc__)
+    for name in ('root','identities','tokenizer','out'):
+        cli.add_argument(name,type=Path)
+    args = cli.parse_args()
+    data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer)))
+    args.out.mkdir(parents=True)
+    pin = freeze(args.out/'edges.jsonl',data)
+    print(freeze(args.out/'summary.jsonl',[dict(summarize(data),edges=pin,partition=partition(args.root,args.identities,data))]))
