@@ -169,3 +169,22 @@ python3 -m research.phase_v.escape_entry evaluate --task "$T" --src paired/stimu
 ~~~
 
 single 只保留目标检查器，使用同一评分命令。每种版本应在独立会话求解。两种题面、配对问题与父稿必须一起隔离。题目旨在测量能否沿着指定的错误实现推导信号，不用于断言独立设计能力。两种题面均未参与真实模型采样。
+
+### 如何比较换目标和换题面
+
+[配对评测器](../research/phase_v/escape_panel.py)按 33 个记录与代码组合，分别指定检查器 A 或 B，再比较双检查器和单检查器两种呈现。评测端生成 132 个问题目录。打乱执行顺序，在隔离会话中把每个目录内的两个文件交给求解者。保留原始目录不动。将每次实际提交保存为 answers 下的 `问题目录名.json`。没有提交时不创建该文件。不要把答案、相邻题目或评测端目录名提供给模型。
+
+~~~sh
+python3 -m research.phase_v.escape_panel prepare assignments
+python3 -m research.phase_v.escape_panel evaluate assignments evaluated --answers answers --prefix "$PB_IV"
+python3 -m research.phase_v.escape_panel controls assignments panel-controls.jsonl --prefix "$PB_IV"
+cmp panel-controls.jsonl experiments/phase-v/pin-faults/panel-controls.jsonl
+~~~
+
+第一条准备任务。第二条独立读取交付，输出 scores.jsonl 和 summary.jsonl。第三条可单独验证评分器，不调用模型。比较时重点看三种分母。
+
+* change_checker 在每种题面上统计 33 对，第一项是 A，第二项是 B。
+* paired_then_single 在同一目标上比较两种题面，共 66 对。只有一侧正确时，对侧也可能缺交。both_binary 单独报告两边都能判分的数量。
+* all_four 要求每组的四份交付都正确，分母为 33。各指标按预定问题统计，缺少交付只说明没有收到文件，不能推断模型是否启动。
+
+[三组程序对照](../experiments/phase-v/pin-faults/panel-controls.jsonl)展示了为什么需要成对测量。给出目标检查器对应的已知正确答案，33 组全部通过。如果总是取第一份可见代码对应的已知答案，双检查器题仍能通过 33/66，但没有一组能在换目标后都正确。这一对照故意提供了答案，用于隔离选择错误。只猜频繁出现的引脚，两种题面各通过 9/66，换目标后同样没有一组都正确。
