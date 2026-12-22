@@ -19,11 +19,18 @@ def banks():
             stream_entry.PROBES,conflict_entry.RULES,alarm_entry.ALARM,clocked_entry.qualified())
 
 
-def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False):
+def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
     entries = {}
     from .catalog import controllers
-    require(sum((adaptive,responses,stereo,channels,search))<=1,'Choose one diagnostic panel')
-    if channels:
+    require(sum((adaptive,responses,stereo,channels,search,samples,common))<=1,'Choose one diagnostic panel')
+    if common:
+        from .sample_common import BANK
+        from .sample_status import BANK as STATUS
+        sources = (BANK, STATUS)
+    elif samples:
+        from .sample_entry import DEVICES, SCREENS
+        sources = (DEVICES,SCREENS)
+    elif channels:
         sources = (clocked_entry.qualified(channels=True),)
     elif search:
         from .search_entry import BANK
@@ -122,27 +129,27 @@ def _check(entry,out,bound):
                 submitted_tests=statuses)
 
 
-def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False):
+def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
     """Reconstruct public actions and validate receipts, without calling the agent."""
     pin = evidence(out)
     require(pin==v.read(out/'summary.json')['evidence'] and (expected is None or expected==pin),
             'Unrecognized session evidence')
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config]
     with TemporaryDirectory() as tmp:
         result = _check(entry,out,binding(entry,Path(tmp)/'input',prefix))
         require(result==v.read(out/'summary.json'),'Session summary mismatch')
         return result
 
 
-def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False):
+def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
     """Operator only. Measure the first edit after the trace has been sealed."""
-    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search)
+    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)
     result = dict(config=config,evidence=summary['evidence'],action=summary['first_edit'],
                   prior_test=summary['test_before_edit'],submitted=summary['submitted'],
                   final_reward=summary['reward'],final_source=summary['source'])
     if summary['first_edit'] is None:
         return dict(result,first=None)
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config]
     suffix = Path(entry[1]['file']).suffix
     src = out/'session'/f"candidate-{summary['first_edit']:02d}{suffix}"
     return dict(result,first=grade_file(entry,src,prefix))
@@ -176,19 +183,23 @@ def interact(config,out,send,prefix=None,*,panel='diagnostic'):
         from . import reference,suite
         item = consume.single(i for i in suite.roster() if i['config']==config)
         return reference.interact(item,out,send,prefix,channels=True)
-    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search'),'Unknown session panel')
+    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search','samples','common'),'Unknown session panel')
     adaptive = panel=='adaptive'
     channels = panel=='clockv5'
+    common = panel=='common'
+    samples = panel=='samples'
     search = panel=='search'
     stereo = panel=='stereo'
     responses = panel=='responses'
-    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search)[config],out,send,prefix)
+    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config],out,send,prefix)
 
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('--prefix',type=Path)
     special = cli.add_mutually_exclusive_group()
+    special.add_argument('--common',action='store_true',help='Rule-neutral public tests for sample history')
+    special.add_argument('--samples',action='store_true',help='Select sampled device and production controls')
     special.add_argument('--channels',action='store_true',help='Use reviewed clocked pairs')
     special.add_argument('--search',action='store_true',help='Select real receiver faults')
     special.add_argument('--stereo',action='store_true',help='Use stereo policy isolation')
@@ -205,10 +216,12 @@ if __name__=='__main__':
     args = cli.parse_args()
     adaptive = args.adaptive
     channels = args.channels
+    common = args.common
+    samples = args.samples
     search = args.search
     stereo = args.stereo
     responses = args.responses
-    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search)
+    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)
     if args.action=='list':
         for entry in register(**options).values():
             if not args.panel or entry[0].stem==args.panel:

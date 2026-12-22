@@ -22,6 +22,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [共用错误稿的真实求解](experiments/phase-v/clock-wave/README.md)给出更严格的检验。比如串口校验方式改变后，记分板应当改变报警时机。61 对多周期问题中，17 对至少有一轮双方都对，只有 2 对连续三轮都对。[诊断会话](docs/engineering-suite.md#诊断会话)可以分别复查首次编辑与终稿，区分写出候选和利用反馈选稿。
 
+如果有两份现成答案，公开测试能否替求解者选出正确的一份？[一次漏采检查](experiments/phase-v/sample-history/README.md)演示怎样在发现错误的同时保留对规格理解的要求。
+
 [存储器和断电保持电路的复测](experiments/phase-v/production-test/README.md)给出另一个判断标准。同一份读回记录，复测前是否重置可能让最短测试从一拍变成七拍。用脚本和两种仿真器可以独立核对这些题。[比较全部最短答案](experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)还能找出哪些题允许交同一份程序。例如，[验证请求是否按时释放](experiments/phase-v/response-probes/README.md)和验证能否立即接收下一个请求，有时可以共用同一组输入。
 
 [原始 91 项需求的复审](experiments/phase-v/results/README.md)补上了全部 32 项缺失观测，仍有 88 项缺少第二个确认来源。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
