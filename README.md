@@ -6,6 +6,8 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
+[Phase T2 规格理解与交互训练](docs/phase-t2-training.md)用同一份错误代码检验两种规格。模型学会选择更有用的测试后，能否根据返回值判对故障？可从[成对评测和复算入口](experiments/phase-t2/README.md)检查每一步。
+
 [Phase T1 训练与迁移研究](docs/phase-t1-training.md)检验模型修复电路时在多大程度上依赖错误初稿。在同样 60 个新契约上，三个种子常规训练后通过 53、50、57 题，换成共用初稿只通过 0、1、1 题。[逐题复算](experiments/phase-t1/README.md)和[训练入口](research/phase_t1/README.md)提供监督训练与在线奖励对照。
 
 [Phase T0 本地训练研究](docs/phase-t0-training.md)进一步检查这些材料能否改善模型：已完成真实 LoRA/QLoRA、独立重载、输入隔离后的工程评测、数据策略对照与极小在线奖励更新。152 条训练记录实际只有 40 个输入、8 种控制函数；正式主集结果为基础 0/24、历史答案 SFT 1/24、另一种子 4/24、一致目标 SFT 5/24，跨来源仍为 0/8。数据数量、参数变化和泛化证据分别报告。
@@ -64,7 +66,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 **换了交付目标，真的多测了一种能力吗？** [批量门禁与目标重叠检查](experiments/activity-v2/README.md)发现，两份限定的 AHB 桥上，只要检出全部缺陷，就一定能区分它们。相同推理用到 FIFO 就会出错。一次满队列交换可能让两个错误检查器同时报错，紧接着复位又会抹去后续差异。新的采样入口保留这类能拉开差别的目标，合并已证实等价的选项。[对寄存器实测](experiments/activity-v3/insertion.json)还发现，多写一次可能抹去原先能区分两种错误的读值。因此缩减测试序列时，每一种删法都要从复位重新执行。
 
-**当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计。[T0](docs/phase-t0-training.md) 与 [T1](docs/phase-t1-training.md) 在独立研究路径完成局部参数训练及分层工程评测。任意协议关系或拓扑的组合生成、工业多轮任务的规模化在线采集和参数训练仍未实现。
+**当前阶段：** 已在有限工程域内贯通自动生产、工业准入、原生 Agent 求解和数据审计。[T0](docs/phase-t0-training.md)、[T1](docs/phase-t1-training.md) 和 [T2](docs/phase-t2-training.md) 在独立研究路径完成局部参数训练及分层工程评测。任意协议关系或拓扑的组合生成、工业多轮任务的规模化在线采集和参数训练仍未实现。
 
 [整体架构](#1-整体架构) · [工程资源](#2-工程资源与任务空间) · [任务生产](#3-任务生产) · [验证与准入](#4-验证与奖励) · [Agent 环境](#5-agent-求解环境) · [数据策略](#6-rollout-与数据策略) · [复用入口](#8-项目结构与快速开始)
 
@@ -74,7 +76,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 <p align="center"><img src="docs/diagrams/task-production-architecture.svg" alt="工业资源与工程知识进入有限契约和任务生成器，经实例功能验收与运行资格进入任务池；Agent 求解产生轨迹和独立奖励，数据研究反向指导生产；RL Trainer 尚未接入。" width="760"></p>
 
-[查看原尺寸架构图](docs/diagrams/task-production-architecture.svg)。图示工业任务生产与多轮求解链路。[T0](research/phase_t0/README.md) 与 [T1](research/phase_t1/README.md) 的本地训练尚未接入该工业 Runtime。
+[查看原尺寸架构图](docs/diagrams/task-production-architecture.svg)。图示工业任务生产与多轮求解链路。[T0](research/phase_t0/README.md)、[T1](research/phase_t1/README.md) 和 [T2](research/phase_t2/README.md) 的本地训练尚未接入该工业 Runtime。
 
 | 系统 | 核心职责 | 交付 |
 | :--- | :--- | :--- |

@@ -4,6 +4,8 @@
 
 [标准评测与字节转换](paired-engineering.md)演示如何重建任务、评分并提取一条真实失败轨迹。
 
+[Phase T2 规格理解与交互训练](phase-t2-training.md)比较监督训练、工程偏好和过程奖励，区分选择测试与读懂反馈。[证据复算](../experiments/phase-t2/README.md) · [本地重跑](../research/phase_t2/README.md)
+
 [Phase T1 训练与工程迁移](phase-t1-training.md)比较行为覆盖、错误初稿、答案表达、真实修复与在线奖励。[分区和数值方法](phase-t1-methods.md) · [证据与复算](../experiments/phase-t1/README.md) · [操作入口](../research/phase_t1/README.md) · [数据生产建议](phase-t1-feedback.md)
 
 [Phase T0 本地训练与工程收益](phase-t0-training.md)报告真实 LoRA/QLoRA、输入泄漏修正、匹配预算的数据策略对照和小规模在线奖励更新；[操作入口](../research/phase_t0/README.md)提供独立数据构建、训练、重载及工程评分命令。

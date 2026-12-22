@@ -61,9 +61,11 @@ def main():
         for j in read(root/'plans/sealed.json')['jobs']:require(j['name'])
         call('audit',root,assets,a.target)
         call('supplement',root,assets,a.target)
+        call('failures',root,a.target)
         call('recompute',a.target,root/'statistics.json')
     else:
-        tags=[f.stem for f in (root/'plans').glob('*.json') if f.stem not in ('extension','r2')]
+        tags=[tag for tag in ('first','sft','trials','methods','agents','extension-pinned','r2-pinned',
+                              'mined','balance','sealed') if (root/'plans'/(tag+'.json')).exists()]
         call('progress',root,*tags)
 
 if __name__=='__main__':main()

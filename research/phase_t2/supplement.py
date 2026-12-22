@@ -100,7 +100,7 @@ def export(root,tools,dest):
         else:continue
         state=read(end/'state.json')
         assert sha(end/'adapters.safetensors')==state['adapters'] and sha(end/'optimizer.safetensors')==state['optimizer']
-        states.append(dict(name=name,initial=params,final=state['adapters'],optimizer=state['optimizer'],
+        states.append(dict(name=name,initial_sha256=params,final=state['adapters'],optimizer=state['optimizer'],
             step=state['step'],validation=state.get('valid'),log=sha(d/'steps.jsonl'),order=sha(d/'order.json') if j['module']=='fit' else None))
     by={x['name']:x['final']for x in states}
     for f in (root/'runs').glob('*/done.json'):
