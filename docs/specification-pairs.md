@@ -65,14 +65,18 @@ python3 -m research.phase_v.counterfactual score results.jsonl --answers answers
 
 [16 次工业复验](../experiments/phase-v/results/rule-vcs.jsonl)在八个生成入口各选首对的第二种合法设计，分别检查原规则和另一规则。组合盲修对共用稿通过 7/124，双对 0/62。其中只有 8 份初稿能匹配到修改块。初稿来源和可编辑结构也变了，不能将降幅直接解释为规格推理难度。约束同一输出不可能同时通过两份规格是判据要求，未证明模型能跟随规则。
 
-按[联合重建](../experiments/phase-v/results/README.md#独立复算)取得 joint。以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
+[更新后的配对判据](../experiments/phase-v/pin-faults/transition.jsonl)覆盖全部 124 个问题，保留每项原规格、共用初稿、公开反馈和额度。页接收与双声道的 24 个配置有新的判据身份。六份曾被误判正确的真实交付也能穿过旧配对判据，现已在终评和保留检查拒绝，公开结果保持不变。详见[逐稿对照](../experiments/phase-v/pin-faults/challenge.jsonl)。保留旧版 rule_pairs 的原始研究入口，新增测评使用 clocked_entry。
+
+以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
 
 ~~~sh
 R=experiments/phase-v/results
 ID=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["problems"][0])' "$R/rule-pairs.jsonl")
-python3 -m research.phase_v.rule_pairs start task --root joint/revised --problem "$ID" --prefix "$PB_IV"
-python3 -m research.phase_v.rule_pairs score result.jsonl --src task/target.sv --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.clocked_entry start task --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.clocked_entry score result.jsonl --src task/target.sv --problem "$ID" --prefix "$PB_IV"
 ~~~
+
+用 `python3 -m research.phase_v.clocked_current rebuilt --prefix "$PB_IV"` 复建配置映射、逐稿复查与[496 项对照](../experiments/phase-v/pin-faults/gate.jsonl)。输出 transition、challenge 和 gate 三张 JSONL 表。三者都可以与归档逐字节比较。若要复现旧方法，先按[历史联合重建](../experiments/phase-v/results/README.md#独立复算)取得 joint。
 
 按以下顺序重建离线证据。最后一项从仓库中固定的研究表关联真实记录。复算时逐一将新表与结果目录相应文件作字节比较。未指定模型或调用 API。
 
