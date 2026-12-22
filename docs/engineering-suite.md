@@ -43,6 +43,8 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 查询[采样历史对照](../experiments/phase-v/sample-history/README.md)时使用 `--samples list`。其中设备和记分板交付 `target.sv`，测试程序交付 `stimulus.json`。`--common list` 只列公开反馈变体。按对应选项执行 start、score、first 和 audit，回调的 panel 取 samples 或 common。
 
+查询[生产测试](../experiments/phase-v/production-test/study.md)的两个后续面板，用 `python3 -m research.phase_v.diagnostic --compact list` 查看缩短程序的 18 项，交付 `stimulus.json`。改为 `--support list` 可查 52 项带读数或分组的复测题，交付 `diagnosis.json`。在下列子命令前保留相应开关。Python 回调使用 `panel="compact"` 或 `panel="support"`，复核时分别传入 `compact=True` 或 `support=True`。
+
 要分开测试生成指令和预测电路响应，可用 `--split list` 查询 18 个配置。`--scope list` 列出其中 12 个固定程序及其逐拍波形对照。对应的回调参数为 `panel="split"` 和 `panel="scope"`，交付文件均为 `stimulus.json`。参见[单条会话与台账复算](../experiments/phase-v/sample-history/study.md#隔离与复算)。
 
 另有 32 个[自适应测试配置](../experiments/phase-v/adaptive/README.md)，可用 `python3 -m research.phase_v.diagnostic --adaptive list` 查询。在下面的 start、score、audit、first 等子命令前加 `--adaptive`，使用新面板的配置编号和交付文件 `policy.json`。Python 回调使用 `interact(..., panel="adaptive")`，复核使用 `audit(..., adaptive=True)` 和 `first_score(..., adaptive=True)`。默认面板与正式基准不变。
