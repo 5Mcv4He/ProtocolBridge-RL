@@ -142,7 +142,7 @@ def operate(row,out,src=None,prefix=None):
     elif row['standard']:
         i = consume.single(x for x in suite.roster() if x['config']==row['config'])
         if src is not None:
-            from .boundary_release import apply
+            from .channel_release import apply
             return apply(row,src,suite.evaluate(i,src,out,prefix),prefix)
         suite.deliver(i,out,prefix)
     else:
@@ -153,7 +153,7 @@ def operate(row,out,src=None,prefix=None):
                 'New generator revision')
         if src is not None:
             r = workbench.evaluate(raw,src,out,prefix)
-            from .boundary_release import apply
+            from .channel_release import apply
             verdict = dict(key=row['key'],config=row['config'],source=digest(src),
                         reward=r['reward'],category=r['category'])
             return apply(row,src,verdict,prefix)

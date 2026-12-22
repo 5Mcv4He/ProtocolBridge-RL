@@ -129,14 +129,17 @@ def replay(folder, item, calls):
         return raw
 
 
-def verdict(item, raw, row, boundaries):
+def verdict(item, raw, row, boundaries, channels=False):
     """Check the direction and reason for an overlay. Fresh simulation is separate."""
     from . import revision, withdrawal, boundary_release as extra
     task = item['slot']['task']
     before = raw['reward']
     require(before is None or (type(before) is int and before in (0, 1)), 'Bad original reward')
     expected = dict(key=item['key'], submitted=row['submitted'], reward=before, category=raw['category'])
-    if boundaries:
+    if channels:
+        from . import channel_change
+        expected['assessment'] = channel_change.VERSION
+    elif boundaries:
         expected['assessment'] = extra.gate.VERSION
     if row['submitted']:
         expected['source'] = raw['source_sha256']
@@ -146,11 +149,19 @@ def verdict(item, raw, row, boundaries):
             if before == 1 and row['reward'] == 0 and 'boundary_check' not in row:
                 expected.update(reward=0, category='frame_withdrawal_mismatch' if frame
                                 else 'capture_priority_mismatch')
-        if boundaries and task in extra.gate.targets() and expected['reward'] == 1:
+        if (boundaries or channels) and task in extra.gate.targets() and expected['reward'] == 1:
             check = row.get('boundary_check', {})
             require(check.get('status') in ('pass', 'counterexample') and
                     check.get('source') == expected['source'], 'Unbound supplementary grade')
             expected.update(prior_reward=1, method=extra.gate.VERSION, boundary_check=check)
             if check['status'] == 'counterexample':
                 expected.update(reward=0, category=extra.LABEL)
+        if channels and task in channel_change.targets() and expected['reward']==1:
+            check = row.get('channel_check', {})
+            require(check.get('status') in ('pass','counterexample') and
+                    check.get('source')==expected['source'] and check.get('task')==task,
+                    'Unbound channel review')
+            expected.update(method=channel_change.VERSION,channel_check=check)
+            if check['status']=='counterexample':
+                expected.update(reward=0, category=channel_change.LABEL)
     require(v.api.digest(expected) == v.api.digest(row), 'Grade and revision disagree')

@@ -8,7 +8,7 @@ from research.phase_iv6.coverage import require,freeze,digest
 from . import consume,first_edit,ladders,observed_rules as original,pin_report,selection_report
 
 
-def grade(bank,job,text,path,prefix):
+def grade(bank,job,text,path,prefix,review=pin_report.review):
     if text is None:
         return dict(source=None,reward=None,stage='missing')
     path.write_bytes(text.encode())
@@ -20,13 +20,13 @@ def grade(bank,job,text,path,prefix):
         if result['reward']!=1:
             require(result['reward']==0 or result['category']=='invalid_submission','No functional result')
             return dict(source=pin,reward=result['reward'],stage=role,category=result['category'])
-    verdict = pin_report.review.apply(dict(task=job.name),path,dict(result,source=pin),prefix)
+    verdict = review.apply(dict(task=job.name),path,dict(result,source=pin),prefix)
     require(verdict['reward'] in (0,1) and digest(path)==pin,'Inconclusive revision')
     return dict(source=pin,reward=verdict['reward'],stage='review',category=verdict['category'])
 
 
-def recheck(root,prefix):
-    ledger = {r['trial']:r for r in consume.rows(root,pin_report.V.current,phase='V')}
+def recheck(root,prefix,version=pin_report.V,review=pin_report.review):
+    ledger = {r['trial']:r for r in consume.rows(root,version.current,phase='V')}
     pairs,docs = first_edit.inputs()
     bank_map = {d.name:(b,d) for b,p,q in first_edit.response.rp.pairs() for d in (p,q)}
     records = selection_report.data('first')
@@ -43,8 +43,8 @@ def recheck(root,prefix):
                     idx==record['first_action'] and tested==record['prior_test'] and
                     r['initial']==first_edit.fingerprint(d.source(r['origin'])) and
                     r['spec']==first_edit.fingerprint(d.spec()),'Wrong cohort')
-            before = grade(bank,d,text,path,prefix)
-            after = grade(bank,d,doc.get('submission'),path,prefix)
+            before = grade(bank,d,text,path,prefix,review)
+            after = grade(bank,d,doc.get('submission'),path,prefix,review)
             require(before['source']==record['first']['source'] and
                     after['source']==record['final']['source']==r['source'] and
                     after['reward']==r['current_reward'],'Unexpected change at '+t)
@@ -52,11 +52,11 @@ def recheck(root,prefix):
     require(not docs and len(pairs)*2==len(records),'Incomplete cohort')
 
 
-def join(root,checks):
+def join(root,checks,version=pin_report.V):
     """Keep diagnostic traces separate from the complete verdict at each edit."""
     pairs = list(consume.authenticated(selection_report.release.DATA/'results'/'observed-rules.jsonl',
                                         first_edit.response.OBSERVED))
-    ledger = {r['trial']:r for r in consume.rows(root,pin_report.V.current,phase='V')}
+    ledger = {r['trial']:r for r in consume.rows(root,version.current,phase='V')}
     original_checks = selection_report.data('first')
     selection_report.history(original_checks)
     table = {}
@@ -97,11 +97,11 @@ def join(root,checks):
     return updated,revisions
 
 
-def structural(root):
+def structural(root,version=pin_report.V):
     """A separate five-arm comparison. Preserve membership, including shared trials."""
     pin = 'ebc0b405ed0f764e2b01b5803016ba5f00fac3bd4a5ba4fde672a9dd2089dd29'
     prior = consume.single(consume.authenticated(selection_report.release.DATA/'results/contrasts.jsonl',pin))
-    rows = list(consume.rows(root,pin_report.V.current,phase='V'))
+    rows = list(consume.rows(root,version.current,phase='V'))
     updated = ladders.report([dict(r,reward=r['current_reward'],category=r['current_category'],
                                    repair=r['current_repair']) for r in rows])
     cohorts = {}
@@ -118,8 +118,8 @@ def structural(root):
     return dict(pin=pin,cohorts=cohorts,distinct=len(ids))
 
 
-def summarize(root,checks):
-    updated,changes = join(root,checks)
+def summarize(root,checks,version=pin_report.V):
+    updated,changes = join(root,checks,version)
     rows = list(zip(checks,selection_report.data('first'),strict=True))
     def before(item):
         probe = item[1]
@@ -154,9 +154,9 @@ def summarize(root,checks):
             counts[k+'_signal'] = sum(a[1][k]['response']==b[1][k]['response']=='own' for a,b in matched)
             counts[k+'_full'] = sum(a[0][k]['reward']==b[0][k]['reward']==1 for a,b in matched)
         groups[origin] = counts
-    return dict(root=pin_report.V.current,observed=first_edit.response.OBSERVED,
+    return dict(root=version.current,observed=first_edit.response.OBSERVED,
                 first=selection_report.PINS['first'],changes=changes,
-                table=list(original.table(updated)),matched=original.matched(updated),ladder=structural(root),
+                table=list(original.table(updated)),matched=original.matched(updated),ladder=structural(root,version),
                 by_role={k:original.matched([r for r in updated if r['observer']==observer])
                          for k,observer in [('design',False),('monitor',True)]},
                 assigned=describe(rows),before_feedback=describe(list(filter(before,rows))),
@@ -168,9 +168,14 @@ if __name__=='__main__':
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('--prefix',type=Path,required=True)
+    parser.add_argument('--channels',action='store_true')
     args = parser.parse_args()
-    rows = list(recheck(args.root,args.prefix))
-    result = summarize(args.root,rows)
+    version,review = pin_report.V,pin_report.review
+    if args.channels:
+        from . import snapshots,channel_release
+        version,review = snapshots.CHANNELS,channel_release
+    rows = list(recheck(args.root,args.prefix,version,review))
+    result = summarize(args.root,rows,version)
     args.out.mkdir()
     pin = freeze(args.out/'checks.jsonl',rows)
     print(freeze(args.out/'summary.jsonl',[dict(result,checks=pin)]))

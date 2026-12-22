@@ -21,8 +21,12 @@ def library():
     return sorted(tagged,key=public_probe.pin), sorted(ordered,key=public_probe.pin)
 
 
-def attempt(entry, prefix, split_invalid):
-    tagged, ordered = library()
+def attempt(entry, prefix, split_invalid, *, choices=None, accepted=None):
+    if choices is None:
+        tagged, ordered = library()
+    else:
+        require(not split_invalid and accepted, 'Unsupported feedback strategy')
+        tagged, ordered = choices, []
     queue = tagged + ordered
     decisions, events, prompts = [], [], []
 
@@ -56,7 +60,7 @@ def attempt(entry, prefix, split_invalid):
             'Unverified scripted submission')
     # Each shorter budget would submit its last choice unchanged. Confirm against
     # every accepted program, including equally short alternatives.
-    solutions = {public_probe.pin(design.encode(w)) for w in search.solutions(entry[-1])}
+    solutions = accepted or {public_probe.pin(design.encode(w)) for w in search.solutions(entry[-1])}
     curve = [int(decisions[min(i,len(decisions)-1)] in solutions) for i in range(4)]
     require(curve[-1]==int(r['reward']==1) and
             all((s=='PASS')==bool(curve[i]) for i,s in enumerate(events)), 'Choice drift')

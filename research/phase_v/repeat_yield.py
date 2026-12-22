@@ -29,8 +29,8 @@ def visible_pass(doc):
     return False
 
 
-def panel(root, identities):
-    rows = list(consume.rows(root, SNAPSHOT.current, phase='V', study_role='standard'))
+def panel(root, identities, version=SNAPSHOT):
+    rows = list(consume.rows(root, version.current, phase='V', study_role='standard'))
     index = {x['trial']: x for x in rows}
     pin = containment.metadata(SNAPSHOT)['identities']
     ids = {r['trial']: r for r in consume.authenticated(identities, pin) if r['trial'] in index}
@@ -93,7 +93,7 @@ def measure(groups, k, ordered):
     return dict(counts, k=k)
 
 
-def report(rows):
+def report(rows, version=SNAPSHOT):
     groups = defaultdict(list)
     for r in rows:
         groups[r['config']].append(r)
@@ -105,7 +105,7 @@ def report(rows):
         return {key: len({r['identity'][key] for r in data if key in r['identity']})
                 for key in ('problem','input','initial','contract','template','joint','delivery','label')}
 
-    return dict(panel=suite.PIN, formal=reference.INDEX, ledger=SNAPSHOT.current,
+    return dict(panel=suite.PIN, formal=reference.INDEX, ledger=version.current,
                 identities=containment.metadata(SNAPSHOT)['identities'],
                 starts=len(rows), submitted=sum(x['submitted'] for x in rows),
                 successes=len(correct), public_pass=sum(x['visible'] for x in rows),
@@ -120,5 +120,8 @@ if __name__ == '__main__':
     cli = ArgumentParser(description=__doc__)
     for key in ('root', 'identities', 'out'):
         cli.add_argument(key, type=Path)
+    cli.add_argument('--channels', action='store_true')
     args = cli.parse_args()
-    print(freeze(args.out, [report(panel(args.root, args.identities))]))
+    from .snapshots import CHANNELS
+    version = CHANNELS if args.channels else SNAPSHOT
+    print(freeze(args.out, [report(panel(args.root, args.identities, version), version)]))

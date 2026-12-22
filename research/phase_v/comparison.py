@@ -16,10 +16,10 @@ def valid_result(row):
             (reward is None or (row['submitted'] and type(reward) is int and reward in (0,1))))
 
 
-def read_panel(root,items,model,prefix=None,recheck=None,*,boundaries=False):
+def read_panel(root,items,model,prefix=None,recheck=None,*,channels=False,boundaries=False):
     """Local operator files, not proof of service identity. No network or missing-slot retries."""
-    if boundaries:
-        from . import boundary_release
+    from . import boundary_release, channel_release
+    layer = channel_release if channels else boundary_release if boundaries else None
     require(model.strip() and root.is_dir(),'Missing service label or results')
     seen, models = set(), set()
     if recheck:
@@ -31,24 +31,25 @@ def read_panel(root,items,model,prefix=None,recheck=None,*,boundaries=False):
         require(plan==dict(slot=dict(item['slot'],trial='custom-'+item['key']),enrollment=suite.PIN),
                 'Different experiment plan')
         row = consume.single(read(folder/'current.jsonl'))
-        require(row.get('assessment')==(boundary_release.gate.VERSION if boundaries else None),
+        require(row.get('assessment')==(layer.gate.VERSION if layer else None),
                 'Different assessment protocol')
         stop = json.loads((folder/'stop.json').read_bytes())
         require(item['key']==row['key'] and valid_result(row)
                 and row['submitted'] is stop['submitted'],'Wrong submission')
         calls = panel_receipts.receipts(folder,seen,models)
         raw_grade = panel_receipts.replay(folder,item,calls)
-        panel_receipts.verdict(item,raw_grade,row,boundaries)
+        panel_receipts.verdict(item,raw_grade,row,boundaries,channels)
         if row['submitted']:
             src = folder/'session/submission'/item['file']
             require(digest(src)==row['source'],'Submitted bytes changed')
             if recheck:
                 raw = suite.evaluate(item,src,recheck/trial,prefix)
-                check = boundary_release.apply if boundaries else revision.apply
+                check = layer.apply if layer else revision.apply
                 checked = check(slot,src,raw,prefix)
                 require(checked['source']==row['source'] and checked['reward']==row['reward']
                         and checked['category']==row['category']
-                        and checked.get('boundary_check')==row.get('boundary_check'),
+                        and checked.get('boundary_check')==row.get('boundary_check')
+                        and checked.get('channel_check')==row.get('channel_check'),
                         'Independent score mismatch')
         yield dict(row,trial=trial,config=item['config'],model=model,provider='operator',
                    returned_model=next(iter(models)),requests=len(calls))
@@ -104,15 +105,16 @@ if __name__=='__main__':
     cli.add_argument('--quick',action='store_true')
     cli.add_argument('--prefix',type=Path)
     cli.add_argument('--recheck',type=Path,help='Fresh directory for open rescoring')
+    cli.add_argument('--channels',action='store_true',help='Use channel-change-v5')
     cli.add_argument('--boundaries',action='store_true',help='Require control-boundaries-v4 sessions')
     args = cli.parse_args()
     items = suite.roster(args.quick)
     keys = {i['config'] for i in items}
-    current = [r for r in reference.load()[1] if r['config'] in keys]
-    other = list(read_panel(args.sessions,items,args.model,args.prefix,args.recheck,boundaries=args.boundaries))
+    current = [r for r in reference.load(channels=args.channels)[1] if r['config'] in keys]
+    other = list(read_panel(args.sessions,items,args.model,args.prefix,args.recheck,boundaries=args.boundaries,channels=args.channels))
     report = compare(current,other,items)
-    if args.boundaries:
-        from .boundary_checks import VERSION
-        report['assessment'] = VERSION
+    if args.boundaries or args.channels:
+        from . import boundary_checks, channel_change
+        report['assessment'] = channel_change.VERSION if args.channels else boundary_checks.VERSION
         report['response_audit'] = response_audit(other)
     print(freeze(args.out,[report]))

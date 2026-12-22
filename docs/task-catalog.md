@@ -1,6 +1,8 @@
 # 多任务入口与准入
 
-推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/pin-faults/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，多周期问题有[一对完成共用初稿求解](../experiments/phase-v/clocked/README.md)，其余 61 对只计工程验证。另有[检查器诊断和边界修复](../experiments/phase-v/pin-faults/README.md)，33 对观察任务与六个修复起点可独立评分，尚未计入正式目录或模型样本。
+推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/channel-change/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，多周期问题有[一对完成共用初稿求解](../experiments/phase-v/clocked/README.md)，其余 61 对只计工程验证。另有[检查器诊断和边界修复](../experiments/phase-v/pin-faults/README.md)，33 对观察任务与六个修复起点可独立评分，尚未计入正式目录或模型样本。
+
+[音频诊断](../experiments/phase-v/channel-change/README.md)沿用同一接收器来源。9 种规则辨识目标与 3 种真实错误检出目标各有两种起点，另有 10 份历史错误稿可作局部修复。公开试错能解出小型封闭答案库中的全部检出题，建议先比较第一次编辑。以上为工程对照，单独列举。
 
 [诊断会话](engineering-suite.md#诊断会话)将九组研究任务接入同一接口。374 个配置含扩展目录的 34 个短控制器，不能与目录直接相加。[工程对照导出](../experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)覆盖流控制和生产测试，单独列出可接受答案跨契约复用的范围。
 

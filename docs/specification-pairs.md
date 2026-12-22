@@ -73,18 +73,20 @@ python3 -m research.phase_v.counterfactual score results.jsonl --answers answers
 
 [16 次工业复验](../experiments/phase-v/results/rule-vcs.jsonl)在八个生成入口各选首对的第二种合法设计，分别检查原规则和另一规则。组合盲修对共用稿通过 7/124，双对 0/62。其中只有 8 份初稿能匹配到修改块。初稿来源和可编辑结构也变了，不能将降幅直接解释为规格推理难度。约束同一输出不可能同时通过两份规格是判据要求，未证明模型能跟随规则。
 
-[更新后的配对判据](../experiments/phase-v/pin-faults/transition.jsonl)覆盖全部 124 个问题，保留每项原规格、共用初稿、公开反馈和额度。页接收与双声道的 24 个配置有新的判据身份。六份曾被误判正确的真实交付也能穿过旧配对判据，现已在终评和保留检查拒绝，公开结果保持不变。详见[逐稿对照](../experiments/phase-v/pin-faults/challenge.jsonl)。保留旧版 rule_pairs 的原始研究入口，新增测评使用 clocked_entry。
+[上一版配对判据](../experiments/phase-v/pin-faults/transition.jsonl)覆盖全部 124 个问题，保留每项原规格、共用初稿、公开反馈和额度。页接收与双声道的 24 个配置有新的判据身份。六份曾被误判正确的真实交付也能穿过旧配对判据，现已在终评和保留检查拒绝，公开结果保持不变。详见[逐稿对照](../experiments/phase-v/pin-faults/challenge.jsonl)。
+
+[当前配对判据](../experiments/phase-v/channel-change/transition.jsonl)对其中 16 个声道接收问题再加一项检查。接收了七位就换声道，新位不能补齐旧字节。[11 份真实反例](../experiments/phase-v/channel-change/README.md)说明即使选对了两种合法行为中的一种，也可能违反共有的工程要求。新增测评使用 `clocked_entry --channels`，Agent 接口使用 `diagnostic.interact` 的 `panel="clockv5"`。
 
 以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
 
 ~~~sh
 R=experiments/phase-v/results
 ID=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["problems"][0])' "$R/rule-pairs.jsonl")
-python3 -m research.phase_v.clocked_entry start task --problem "$ID" --prefix "$PB_IV"
-python3 -m research.phase_v.clocked_entry score result.jsonl --src task/target.sv --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.clocked_entry --channels start task --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.clocked_entry --channels score result.jsonl --src task/target.sv --problem "$ID" --prefix "$PB_IV"
 ~~~
 
-用 `python3 -m research.phase_v.clocked_current rebuilt --prefix "$PB_IV"` 复建配置映射、逐稿复查与[496 项对照](../experiments/phase-v/pin-faults/gate.jsonl)。输出 transition、challenge 和 gate 三张 JSONL 表。三者都可以与归档逐字节比较。若要复现旧方法，先按[历史联合重建](../experiments/phase-v/results/README.md#独立复算)取得 joint。
+用 `python3 -m research.phase_v.channel_pairs joint/boundaries rebuilt-v5 "$PB_IV"` 复算[当前对照](../experiments/phase-v/channel-change/gate.jsonl)。输入取自[联合重建](../experiments/phase-v/channel-change/README.md#独立复算)。上一版用 `python3 -m research.phase_v.clocked_current rebuilt --prefix "$PB_IV"` 复建配置映射、逐稿复查与[496 项对照](../experiments/phase-v/pin-faults/gate.jsonl)。输出 transition、challenge 和 gate 三张 JSONL 表。三者都可以与归档逐字节比较。若要复现旧方法，先按[历史联合重建](../experiments/phase-v/results/README.md#独立复算)取得 joint。
 
 按以下顺序重建离线证据。最后一项从仓库中固定的研究表关联真实记录。复算时逐一将新表与结果目录相应文件作字节比较。未指定模型或调用 API。
 
@@ -100,17 +102,17 @@ python3 -m research.phase_v.shortcut_report joint/revised shortcut-report.jsonl
 
 ## 原有求解能否同时满足两份规格
 
-这 62 对规则在开发时都曾用过相同的空模块，其中 46 对还有逐字节相同的骨架。可以先用[真实 DeepSeek 交付](../experiments/phase-v/results/observed-rules.jsonl)检验规则差异。[现行复核](../experiments/phase-v/rule-review/README.md)逐版本重验 648 次启动，含两次页接收撤奖。取开发和校准的前三轮，先导占原第一轮的位置。按任务对、起点和轮次匹配，核对模型服务标识、工具环境、反馈、预算、初稿与判据。每个配对轮次含两次独立启动，空结果留在分母。没有重用后续补测或正式成绩。
+这 62 对规则在开发时都曾用过相同的空模块，其中 46 对还有逐字节相同的骨架。可以先用[真实 DeepSeek 交付](../experiments/phase-v/results/observed-rules.jsonl)检验规则差异。[现行复核](../experiments/phase-v/channel-change/rules/summary.jsonl)逐版本重验 648 次启动，含两次页接收和四次声道撤奖。取开发和校准的前三轮，先导占原第一轮的位置。按任务对、起点和轮次匹配，核对模型服务标识、工具环境、反馈、预算、初稿与判据。每个配对轮次含两次独立启动，空结果留在分母。没有重用后续补测或正式成绩。
 
 | 起点与范围 | 单题正确 | 空结果 | 两边都对 | 三轮始终双对 |
 |---|---:|---:|---:|---:|
-| 空模块，全部 62 对 | 76/372 | 52 | 14/186 | 0/62 |
-| 空模块，匹配子集 | 39/276 | 43 | 4/138 | 0/46 |
-| 骨架，匹配子集 | 124/276 | 36 | 32/138 | 2/46 |
+| 空模块，全部 62 对 | 75/372 | 52 | 14/186 | 0/62 |
+| 空模块，匹配子集 | 38/276 | 43 | 4/138 | 0/46 |
+| 骨架，匹配子集 | 121/276 | 36 | 31/138 | 2/46 |
 
-第二行是第一行的子集。匹配的 138 组里，31 组仅骨架双对，3 组仅空模块双对，1 组两种起点均双对，103 组均未双对。逐一去掉一个任务族后，两种起点的双对率相差 16.67 至 24.56 个百分点。这是来源构成敏感性检查。设计的双对数从 3/69 增至 20/69，记分板从 1/69 增至 12/69。三轮均成功的是 AHB 传输宽度和 SPMI 在途读取处理两对设计。骨架同时提供结构信息并减少实现工作，旧题面还可能保留名称提示。数据无法分离这些因素，也没有测量模型在新共用错误稿上的表现。
+第二行是第一行的子集。匹配的 138 组里，30 组仅骨架双对，3 组仅空模块双对，1 组两种起点均双对，104 组均未双对。逐一去掉一个任务族后，两种起点的双对率相差 15.87 至 24.56 个百分点。这是来源构成敏感性检查。设计的双对数从 3/69 增至 19/69，记分板从 1/69 增至 12/69。三轮均成功的是 AHB 传输宽度和 SPMI 在途读取处理两对设计。骨架同时提供结构信息并减少实现工作，旧题面还可能保留名称提示。数据无法分离这些因素，也没有测量模型在新共用错误稿上的表现。
 
-[当前复算命令](../experiments/phase-v/rule-review/README.md#复算)需要最新联合台账。以下旧版命令仅在原始 results 快照上复验 648 次不同启动。对其中原始仿真通过或有引脚反例的 557 份交付，在两侧使用相同的有限激励，记分板还接收相同的被观察输出。210 份通过，347 份失败，其余 91 次启动没有本项判断。旧版判成功的 202 份全部通过这项补充检查，其中 200 份也满足现判。单独通过有限激励不改变原有失败结论。
+[当前复算命令](../experiments/phase-v/channel-change/README.md#独立复算)需要最新联合台账。以下旧版命令仅在原始 results 快照上复验 648 次不同启动。对其中原始仿真通过或有引脚反例的 557 份交付，在两侧使用相同的有限激励，记分板还接收相同的被观察输出。210 份通过，347 份失败，其余 91 次启动没有本项判断。旧版判成功的 202 份全部通过这项补充检查，其中 196 份也满足现判。单独通过有限激励不改变原有失败结论。
 
 ~~~sh
 python3 -m research.phase_v.observed_rules joint/revised observed-rules.jsonl --prefix "$PB_IV"
@@ -147,7 +149,7 @@ cmp witness.jsonl experiments/phase-v/results/priority-case.jsonl
 | 符合对侧有限序列 | 2 | 4 | 6 |
 | 两侧均不满足 | 160 | 181 | 341 |
 
-本侧的 210 份里，8 份没有通过当时的完整检查，另有 2 份在后续边界复核中撤奖。对侧的 6 份中，4 份通过对侧终局、保留和修订检查。另两份均为显示器逐行重试记分板，虽然匹配了局部取消行为，对侧终局及保留检查仍然失败。这 6 份均来自配对顺序中的第二侧，仅涉及两个任务族，不能用来估计普遍的规则误读率。对最先筛出的 7 份交付做了 [24 次 VCS 交叉复验](../experiments/phase-v/results/response-vcs.jsonl)，12 次通过、12 次检出反例，与开放仿真一致。
+[现判](../experiments/phase-v/channel-change/rules/summary.jsonl)中，210 份匹配本侧局部行为的交付只有 196 份整体正确。按前一版判据，本侧的 210 份里，8 份没有通过当时的完整检查，另有 2 份在后续边界复核中撤奖。对侧的 6 份中，4 份通过对侧终局、保留和修订检查。另两份均为显示器逐行重试记分板，虽然匹配了局部取消行为，对侧终局及保留检查仍然失败。这 6 份均来自配对顺序中的第二侧，仅涉及两个任务族，不能用来估计普遍的规则误读率。对最先筛出的 7 份交付做了 [24 次 VCS 交叉复验](../experiments/phase-v/results/response-vcs.jsonl)，12 次通过、12 次检出反例，与开放仿真一致。
 
 从这 6 份稿件分别生成[两种维护要求](../experiments/phase-v/results/change-review.jsonl)。保留原稿可通过 4/12，两边都对 0/6。不同结构的合法对照通过 12/12，交错规则的错误对照通过 0/12，均有功能反例。求解者只接收一份规格与一份初稿，不得看到父试次、原始成绩或是否需要修改的标记。每份交付继续按完整功能评分，不因编辑与否加减分。这是按结果挑选的诊断集，不能代表普通维护工作。六个父试次须连同派生问题整组隔离。
 
