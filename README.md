@@ -10,7 +10,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 ## 从一个工程问题开始
 
-运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.snapshots channel-change summary --axis activity` 查看工程活动、样本和判定。两条命令均可离线使用。
+运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.registry summary --by activity` 查看工程活动、样本和判定。[交互索引](docs/trial-index.md)可直接调出一次提交，核对模型拿到的反馈、当时奖励和后来复验的结论。两条命令均可离线使用。
 
 [扩展目录](experiments/phase-v/extended.jsonl)提供 35 个任务族、254 个任务身份和 1,125 个运行配置。例如，同一条队列规则可以让设计者实现硬件，也可以让验证者检查硬件的每一次输出。两种任务复用接口和激励，交付物承担不同职责。更换初稿或反馈还会产生不同配置。
 
