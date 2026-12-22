@@ -43,15 +43,15 @@ def difference(cells,a,b):
                 per_family=change,omit_family_range=[min(leave),max(leave)] if leave else None)
 
 
-def matrix(rows,arms,match,arm,shared):
+def matrix(rows,arms,match,arm,shared,n=3):
     buckets = defaultdict(lambda:defaultdict(list))
     for r in rows:
         buckets[match(r)][arm(r)].append(r)
     results = []
     for key,group in sorted(buckets.items()):
-        require(set(group)==set(arms) and all(len(g)==3 for g in group.values()),'Unbalanced cells')
+        require(set(group)==set(arms) and all(len(g)==n for g in group.values()),'Unbalanced cells')
         flat = [r for g in group.values() for r in g]
-        require(len({r['trial'] for r in flat})==3*len(arms),'Repeated trial in matched comparison')
+        require(len({r['trial'] for r in flat})==n*len(arms),'Repeated trial in matched comparison')
         base = flat[0]
         fixed = ['provider','model','family','task','runtime','limits','file','feedback','verifier']+shared
         require(all(all(r[k]==base[k] for k in fixed) for r in flat),'Changed control condition')
@@ -67,13 +67,20 @@ def matrix(rows,arms,match,arm,shared):
                 contrasts=[difference(results,a,b) for a,b in combinations(arms,2)])
 
 
-def report(rows):
+def report(rows,partial=False):
     dev = [r for r in rows if r['phase']=='V' and r['study_role']=='development'
            and '-round4-' not in r['trial']]
     changes = {}
     for bank,arms in ARMS.items():
         data = [r for r in dev if r['component']==bank]
-        changes[bank] = matrix(data,arms,lambda r:r['parent_trial'],lambda r:r['arm'],['initial'])
+        cut = partial and bank=='recovery'
+        complete = [r for r in data if not cut or '-round3-' not in r['trial']]
+        contrast = matrix(complete,arms,lambda r:r['parent_trial'],lambda r:r['arm'],['initial'],2 if cut else 3)
+        if cut:
+            tail = [r for r in data if '-round3-' in r['trial']]
+            require(0<len(tail)<len(complete)//2,'No partial third round')
+            contrast['outside_pairs'] = dict(trials=[r['trial'] for r in tail],results=measures(tail))
+        changes[bank] = contrast
     selection = {r['task'] for r in dev if r['component']=='declarations'}
     require(len(selection)==24,'Wrong structural cohort')
     structures = [r for r in dev if r['task'] in selection and r['component'] in (*BASES,'declarations')]
@@ -90,7 +97,8 @@ def report(rows):
         bundles[str(i)] = matrix(included,names,lambda r:r['task'],structural,['spec'])
         bundles[str(i)]['single'] = {k:v[i] for k,v in sorted(policies.items())}
     return dict(contrasts=changes,ladder=bundles,unique_ladder=measures(structures),
-                scope='3 launches per arm; both ladders share all but single; do not sum. '
+                scope=('Recovery: two per arm, incomplete third wave outside pairs. ' if partial else '')+
+                      'Other complete panels: three per arm. Ladders overlap except single. '
                       'No assumption of identical weights across dates. Family sensitivity is not a CI.')
 
 
@@ -99,5 +107,11 @@ if __name__=='__main__':
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('--sha256',required=True)
+    parser.add_argument('--partial-recovery',action='store_true')
+    parser.add_argument('--current',action='store_true')
     args = parser.parse_args()
-    print(freeze(args.out,[dict(root=args.sha256,**report(consume.rows(args.root,args.sha256)))]))
+    rows = list(consume.rows(args.root,args.sha256,phase='V'))
+    if args.current:
+        rows = [dict(r,reward=r['current_reward'],category=r['current_category'],repair=r['current_repair'])
+                for r in rows]
+    print(freeze(args.out,[dict(root=args.sha256,current=args.current,**report(rows,args.partial_recovery))]))

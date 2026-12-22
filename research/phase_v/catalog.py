@@ -83,9 +83,31 @@ def inventory():
     return entries
 
 
-def select(view='standard',counts=None,**filters):
+def controllers():
+    from .pulse_entry import PULSE
+    from .sensor_entry import SENSOR
+    return {b.stem:b for b in (PULSE,SENSOR)}
+
+
+def additions():
+    for bank,source in controllers().items():
+        for i,s,p in source.catalog():
+            item = suite.modern(dict(i,bank=bank,slot=s))
+            dims = dict(inputs=len(p.inputs),outputs=len(p.outputs),combinations=len(p.space.rows))
+            yield describe(item,bank,dict(object=p.family,mode=p.level,dimensions=dims,
+                          kind='finite_controller',quick=False,standard=False))
+
+
+def extended_inventory():
+    rows = inventory()+list(additions())
+    for k in ('config','key'):
+        require(len(rows)==len({r[k] for r in rows}),'Duplicate controller '+k)
+    return rows
+
+
+def select(view='standard',counts=None,*,extended=False,**filters):
     require(view in VIEWS and (view!='production' or counts is not None),'Supply verified production evidence')
-    for row in inventory():
+    for row in (extended_inventory() if extended else inventory()):
         if view in ('standard','quick') and not row[view]:
             continue
         if view=='research' and row['bank']=='legacy':
@@ -101,9 +123,23 @@ def select(view='standard',counts=None,**filters):
 
 
 def operate(row,out,src=None,prefix=None):
-    require(row==consume.single(select('comprehensive',key=row['key'])) and not out.exists(),
+    finite = row['bank'] in controllers()
+    require(row==consume.single(select('comprehensive',key=row['key'],extended=finite)) and not out.exists(),
             'Unknown condition or occupied output')
-    if row['standard']:
+    if finite:
+        bank = controllers()[row['bank']]
+        slot = consume.single(s for i,s,p in bank.catalog() if i['config']==row['config'])
+        if src is None:
+            bank.bind(slot,out,prefix)
+        else:
+            _,_,grader,replay = bank.bind(slot,out/'start',prefix)
+            before = digest(src)
+            result = grader.grade(src,out/'terminal','terminal')
+            require(digest(src)==before and result==replay(grader,out/'terminal','terminal',before),
+                    'Controller replay mismatch')
+            return dict(key=row['key'],config=row['config'],source=before,reward=result['reward'],
+                        category=result['category'])
+    elif row['standard']:
         i = consume.single(x for x in suite.roster() if x['config']==row['config'])
         if src is not None:
             from .revision import apply
@@ -138,13 +174,14 @@ if __name__=='__main__':
     for k in ('root','src','out','prefix'):
         parser.add_argument('--'+k,type=Path)
     parser.add_argument('--sha256')
+    parser.add_argument('--extended',action='store_true',help='Include admitted finite controller tasks')
     args = parser.parse_args()
     if args.action=='rebuild':
         require(args.out,'Supply a new output')
-        print(freeze(args.out,build()))
+        print(freeze(args.out,extended_inventory() if args.extended else build()))
     else:
         data = evidence(consume.rows(args.root,args.sha256)) if args.root else None
-        matches = select(args.view,data,**{k:getattr(args,k) for k in keys if getattr(args,k)})
+        matches = select(args.view,data,extended=args.extended,**{k:getattr(args,k) for k in keys if getattr(args,k)})
         if args.action=='list':
             for row in matches:
                 print(json.dumps(row,sort_keys=True))

@@ -60,7 +60,9 @@ def load(ledger,edits,folder,manifest,request_ids=None):
             r.update(component=bank.stem,study_role='calibration')
         added.extend(rows)
     for item in manifest:
-        require(set(item)=={'bank','index','replications','sha256'},'Unexpected manifest fields')
+        partial = item.get('partial') is True
+        fields = {'bank','index','replications','sha256'}
+        require(set(item)==(fields|{'partial'} if partial else fields),'Unexpected manifest fields')
         name,index,rep,pin = (item[k] for k in ('bank','index','replications','sha256'))
         require(name not in reports and type(rep) is int and 0<=rep<=3 and
                 Path(index).name==index and index.endswith('.jsonl'),'Invalid study manifest')
@@ -72,9 +74,9 @@ def load(ledger,edits,folder,manifest,request_ids=None):
             bank = SENSOR
         else:
             bank = workbench.BANKS[name]
-        rows,batches = observations.collect(bank,rep,folder,folder/index,pin,seen,versions)
+        rows,batches = observations.collect(bank,rep,folder,folder/index,pin,seen,versions,partial=partial)
         reports[name] = dict(calibration.report(rows,batches),full_repetitions=rep,
-                             scope='complete' if rep else 'first-wave prefix')
+                             scope='partial third wave' if partial else 'complete' if rep else 'first-wave prefix')
         for r in rows:
             r.update(component=name,study_role='development')
         added.extend(rows)

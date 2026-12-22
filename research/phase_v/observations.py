@@ -6,12 +6,18 @@ from research.phase_iv6.coverage import read,digest,require
 from . import extension,posted_review,edge_review,interruptions,property_review,slot_cases,research,history
 
 
-def collect(bank,repeats,folder,index,pin,seen,versions):
+def collect(bank,repeats,folder,index,pin,seen,versions,*,partial=False):
     from . import capture_review,checksum_review
     require(digest(index)==pin,'Unexpected batch order')
     rows,batches = [],[]
     refs = list(read(index))
     blocks = list(research.blocks(bank,repeats or 1))
+    if partial:
+        # A resource stop can close after any sealed block of the third wave.
+        # No holes, substitutions or newly randomized order are allowed.
+        full = list(research.blocks(bank,3))
+        require(repeats==2 and len(blocks)<len(refs)<len(full),'Expected two waves and a partial third')
+        blocks = full[:len(refs)]
     extended = repeats==3 and len(refs)==len(blocks)+1
     if extended:
         blocks.append(extension.fourth(bank))
@@ -39,7 +45,7 @@ def collect(bank,repeats,folder,index,pin,seen,versions):
                              parent_trial=doc['slot'].get('parent_trial')))
     expected = Counter(item['config'] for name,pairs in blocks for item,slot in pairs)
     require(Counter(r['config'] for r in rows)==expected,'Substituted replicate')
-    if repeats:
+    if repeats and not partial:
         if extended:
             extension.verify(bank,rows)
         extra = len(blocks[-1][1]) if extended else 0

@@ -96,12 +96,15 @@ def build(root,pin,out):
         reports[k] = {name:rates(group) for name,group in groups.items()}
     launches = Counter(r['config'] for r in added if r['reviewed'])
     entries = catalog.inventory()
+    extended = catalog.extended_inventory()
     out.mkdir(parents=True)
     coverage = freeze(out/'obligations.jsonl',gaps)
     repeats = freeze(out/'confirmations.jsonl',confirmations)
     return freeze(out/'summary.jsonl',[dict(root=pin,global_counts=summary['counts'],overall=overall,
             confirmations=repeats,confirmed=sum(r['reviewed'] for r in confirmations),moves=moves,
-            obligations=coverage,axes=reports,reviewed_per_catalog_config=Counter(launches[r['config']] for r in entries))])
+            obligations=coverage,axes=reports,
+            reviewed_extended=Counter(launches[r["config"]] for r in extended),
+            reviewed_per_catalog_config=Counter(launches[r['config']] for r in entries))])
 
 
 if __name__=='__main__':
