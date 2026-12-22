@@ -1,0 +1,87 @@
+# 修对代码是否需要读懂规格
+
+一个队列已经满了，此时读和写同时到达。允许立刻复用位置的实现要接收写入，要求等一拍的实现要拒绝。**两题使用完全相同的错误代码。** 如果一套方法不读规格，每次交回同一个答案，最多只能答对其中一题。评测要检查两边是否都正确，还要验证两份规格确实存在能区分它们的合法输入。
+
+这里给出两个研究面板。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。两者均已运行工程对照，尚无新模型在这些面板上的成绩。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
+
+## 为什么要把修复成绩拆开看
+
+对独立研究 [T1 的冻结记录](https://github.com/5Mcv4He/ProtocolBridge-RL/blob/97aefd8c10475c7baac41b3d56fedeaf07d3ae09/docs/phase-t1-training.md)按对象、契约和种子[复算](../experiments/phase-v/results/t1-readout.jsonl)，原面板取契约首次出现的题目。每种训练方法均有 60 个契约、三个种子。保留无效输出。
+
+| T1 训练初稿 | 原初稿正确 /180 | 共用初稿正确 /180 | 两种都对 /180 | 三个种子两边都对 /60 |
+|---|---:|---:|---:|---:|
+| 常规 | 160 | 2 | 2 | 0 |
+| 共用 | 71 | 40 | 23 | 2 |
+
+23 次双对中 15 次来自 APB，两个稳定契约也都来自 APB。开发集中，仅按运算树就能在生成器中定位 38/42 个修复目标。忽略规格的极性对照通过 31/60。固定初稿同时改变了信息量和修复工作量。这些数字不能单独解释模型内部的推理过程。若本地已有该 Git 对象，可执行 `python3 -m research.phase_v.t1_review t1.jsonl`，无需检出研究分支。
+
+## 在旧生成器上测量捷径
+
+[身份审计](../experiments/phase-v/results/shortcut.jsonl)逐阶段去重初稿与规格摘要，字段缺失单列。在本轮 1,232 个输入中，498 个能从初稿摘要唯一对应一个规格摘要。另按当前目录的 35 个任务族分别统计 1,125 行配置。已知任务族时，文件名可唯一定位 34 行的规格，初稿可定位 481 行，配置键可定位全部。这里是库内识别风险。规格文字可以不同而行为相同，知道某项的编号也不意味着能算出答案。求解端只应看到单题公开材料，不能传送内部键、故障名、配对顺序和评分路径。
+
+**短方程。** 在原短控制与传感器的 34 个修复起点上，去掉叶子名和取反后的运算树在各自生成器内唯一对应 24 个位置的目标函数。仅按名字把缺少的 ready 或 sample 条件补回，穷举通过 14/22 和 6/12。复制和固定输出零都没有通过。这是读过生成器之后写的诊断规则。对同一契约有两种初稿的历史 DeepSeek 记录，按原轮次对齐，事件控制两边都对 7/9，传感器为 3/18。含空结果，同轮没有共用采样种子。此前的优先级和采样错误仍可用于局部调试。
+
+**完整硬件与记分板。** [单补丁](../research/phase_v/blind_rtl.py)从同一生成器其他任务的错误稿和第一种参考实现提取完整行修改。排除目标任务、相同规格和相同初稿。只应用能唯一定位的整块修改，按相同结果的票数选择。看到联合缺陷全部失败后，追加[组合补丁](../research/phase_v/combine_edits.py)，按频次和长度选择不重叠的修改，再排除整个目标任务族做迁移检查。每个起点只交一份答案，终局、保留检查和既有修订都要通过。检索库有已标注的相邻实现，算法不读目标规格、任务编号或测试反馈。它和模型获得的材料不同。
+
+| 事后盲修诊断 | 单缺陷 /248 | 联合缺陷 /124 | 合计 /372 |
+|---|---:|---:|---:|
+| [单份补丁](../experiments/phase-v/results/blind-rtl.jsonl) | 212 | 0 | 212 |
+| [组合修改](../experiments/phase-v/results/combined-edits.jsonl) | 208 | 120 | 328 |
+| [组合并排除同族](../experiments/phase-v/results/transfer-edits.jsonl) | 76 | 8 | 84 |
+
+联合缺陷本身没有阻止模板复用。同族来源并非唯一线索，移除同族后仍有 84 个成功。若某生成器只含一个任务族，排除后没有可借用的补丁，此时保留初稿。各组共享问题，不能按三批独立样本统计。
+
+[关联历史启动](../experiments/phase-v/results/shortcut-report.jsonl)覆盖这 372 个配置的 1,288 次真实求解。组合程序能修对的位置上，模型成功 603/1,126，其他位置为 126/162。只有 10 次模型交付与组合程序的结果逐字节相同。选择比例、难度和任务族不同，无法据此判断模型是否用了捷径。**旧奖励不变。** 在能力报告中，这些起点提供局部修复证据，规格理解还要看反事实对照。
+
+## 短控制的配对测量
+
+[规则生成器](../task_families/conflict_rules/design.py)处理队列复用、写一清零与硬件置位、DMA 释放后授权、分频器同步与计数。状态显式输入，所有二值组合合法。每个机制有两条冲突规则。独立的动作顺序模型计算每个输出，表达式解析后分别用位并行求值和重新生成的 HDL 检查。语法无效和未交付保持空结果，合法但行为有误判 0，全域相符判 1，工具异常中止比较。
+
+| 起点 | 测量用途 |
+|---|---|
+| local、polarity、priority | 状态保持、极性、优先级修复。可带强结构提示，互换优先级甚至可能给出另一题的答案 |
+| shared、rewrite | 同一错误函数的两种不同表达，分别在两条规则下使用 |
+| coupled | 两个输出联合出错，初稿也保持不变 |
+| complete、blank | 提供一个输出或从空文件实现整个单拍控制器 |
+
+[身份清单](../experiments/phase-v/results/conflict-manifest.jsonl)有 64 个完整输入、43 份初稿、31 种完整错误函数和 8 种正确函数。分词后输入共 15,694 Token，工程参考标签重复计算为 2,728，按标签串去重只有 341。所有题在同一诊断分区，禁止按行随机切分。输入与输出、规范化文本、来源、表达式模板、故障端口和行为摘要可查。空稿和缺失输出不算错误函数。
+
+[64 次开放仿真](../experiments/phase-v/results/conflict-open.jsonl)包括两种合法表达和六种错误表达。[24 次工业仿真](../experiments/phase-v/results/conflict-vcs.jsonl)选另一合法表达、优先级互换和联合错误。两个仿真器共用输入，独立功能依据来自逐行状态模型。[完整对照](../experiments/phase-v/results/conflict-baselines.jsonl)中，固定翻转第一输出可解 8/48 个完整错误稿，但共用初稿的 16 对无一双对。合法替代实现通过 64/64。
+
+在仓库根目录运行。PB_IV 为 Icarus Verilog 13 安装前缀，TOKENIZER 按[短控制说明](short-controls.md)准备。使用新路径。可信分发器只把一条记录的 messages 给求解方。独立收集每个 problem 的 answer 字符串，未交付用 null。每个重复单独写一份含 64 行的 JSONL，缺行或重复均拒绝。
+
+~~~sh
+python3 -m research.phase_v.counterfactual prompts questions.jsonl
+python3 -m research.phase_v.counterfactual manifest identity.jsonl --tokenizer "$TOKENIZER"
+python3 -m research.phase_v.counterfactual controls checks.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.counterfactual score results.jsonl --answers answers.jsonl --prefix "$PB_IV"
+~~~
+
+输出的 details 区分严格得分、消除旧错和新增回归。pairs 的 both 要求两边都对，same 检查两个答案的完整行为是否相同。same_start 固定初稿改变规则，exact_response 要求应变位置两侧均正确、其余位置不变化。若稳定保留其他位置的错误，仍然无法双对。equivalent_fault 检查错误表达变化后的稳定性。same_rule 可按左右故障类型或起点统计。未执行和非法答案不产生行为比较，仍占双对分母。故障间一致性不能证明训练迁移。要测未见对象还需在接触样本前整组留出新来源。
+
+## 多周期的反事实任务
+
+[62 对任务](../experiments/phase-v/results/rule-pairs.jsonl)覆盖 17 个任务族，设计和记分板各 31 对。每对接口相同，先复位，用相同输入时序找出首个不同输出。检查器还要接收完全相同的被测引脚，一边应报警而另一边不应报警。每个任务有两个结构不同的合法实现。[620 项验收](../experiments/phase-v/results/rule-checks.jsonl)中，248 次本规格通过、248 次对侧规格拒绝、124 次初稿拒绝。58 对起点取自本轮开发失败提交，其余四对使用工程联合缺陷。只接受双方均有确定功能反例的初稿。保留父试次，整对和父来源一起隔离。此处的完整行为证据限于冻结事件序列。
+
+[16 次工业复验](../experiments/phase-v/results/rule-vcs.jsonl)在八个生成入口各选首对的第二种合法设计，分别检查原规则和另一规则。组合盲修对共用稿通过 7/124，双对 0/62。其中只有 8 份初稿能匹配到修改块。初稿来源和可编辑结构也变了，不能将降幅直接解释为规格推理难度。约束同一输出不可能同时通过两份规格是判据要求，未证明模型能跟随规则。
+
+按[联合重建](../experiments/phase-v/results/README.md#独立复算)取得 joint。以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
+
+~~~sh
+R=experiments/phase-v/results
+ID=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["problems"][0])' "$R/rule-pairs.jsonl")
+python3 -m research.phase_v.rule_pairs start task --root joint/revised --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.rule_pairs score result.jsonl --src task/target.sv --problem "$ID" --prefix "$PB_IV"
+~~~
+
+按以下顺序重建离线证据。最后一项从仓库中固定的研究表关联真实记录。复算时逐一将新表与结果目录相应文件作字节比较。未指定模型或调用 API。
+
+~~~sh
+python3 -m research.phase_v.shortcut joint/revised shortcut.jsonl
+python3 -m research.phase_v.blind_rtl blind-rtl.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.rule_pairs build rule-pairs.jsonl --root joint/revised --prefix "$PB_IV"
+python3 -m research.phase_v.paired_gate joint/revised rule-checks.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.combine_edits joint/revised combined-edits.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.combine_edits joint/revised transfer-edits.jsonl --prefix "$PB_IV" --transfer
+python3 -m research.phase_v.shortcut_report joint/revised shortcut-report.jsonl
+~~~
