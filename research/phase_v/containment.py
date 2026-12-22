@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from collections import Counter,defaultdict
 from pathlib import Path
+from itertools import chain
 
 from research.phase_iv6.coverage import freeze,require
 from . import consume,counterfactual as cf,diversity,policy_audit,release,rule_pairs as rp,semantics as sem
@@ -66,14 +67,14 @@ def matches(needles,prompts,width=6):
                         yield key,pid
 
 
-def graph(root,ids,encode):
+def graph(root,ids,encode,extra=()):
     report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
     known = {r['trial']:r for r in consume.authenticated(ids,report['identities'])}
     prompts,labels = {},{}
     owners,readers = defaultdict(list),defaultdict(list)
     texts,answers = {},{}
     tags = {}
-    for trial,chat in samples(root):
+    for trial,chat in chain(samples(root),extra):
         require(trial not in tags,'Repeated sample')
         old = known.pop(trial,None)
         pid,answer,key = fields(chat,encode)
@@ -124,7 +125,7 @@ def closure(records,edges,held):
                 remaining=sorted(candidates-blocked))
 
 
-def partition(root,ids,edges):
+def partition(root,ids,edges,ancestors=()):
     report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
     rows = list(consume.authenticated(ids,report['identities']))
     protected = {x['trial'] for x in consume.rows(root,release.CURRENT,phase='V')
@@ -136,6 +137,7 @@ def partition(root,ids,edges):
     # Include ancestors of diagnostic clocked starts even if tokenization masks the match.
     parents = {x['parent'] for x in consume.authenticated(release.DATA/'results/rule-pairs.jsonl',rp.PIN)
                if x['parent']}
+    parents.update(ancestors)
     return dict(whole=closure(rows,edges,protected|parents),
                 sensitivity_ge8=closure(rows,[x for x in edges if x['length']>=8],protected|parents))
 
@@ -163,8 +165,18 @@ if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     for name in ('root','identities','tokenizer','out'):
         cli.add_argument(name,type=Path)
+    cli.add_argument('--review',action='store_true',help='Include retain-or-change-v1')
     args = cli.parse_args()
-    data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer)))
+    extra,parents = [],set()
+    if args.review:
+        from .change_review import cases
+        for meta,spec,start,(base,bank,d,p,q) in cases(args.root):
+            # Use the starting text as a reference only when it already passes.
+            ref = start if meta['starter_reward'] else d.source(bank.engine.design.LEGAL[1])
+            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
+            parents.update(meta['parents'])
+        require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
+    data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra))
     args.out.mkdir(parents=True)
     pin = freeze(args.out/'edges.jsonl',data)
-    print(freeze(args.out/'summary.jsonl',[dict(summarize(data),edges=pin,partition=partition(args.root,args.identities,data))]))
+    print(freeze(args.out/'summary.jsonl',[dict(summarize(data),edges=pin,partition=partition(args.root,args.identities,data,parents))]))

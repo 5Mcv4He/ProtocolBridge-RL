@@ -2,7 +2,7 @@
 
 一个队列已经满了，此时读和写同时到达。允许立刻复用位置的实现要接收写入，要求等一拍的实现要拒绝。**两题使用完全相同的错误代码。** 如果一套方法不读规格，每次交回同一个答案，最多只能答对其中一题。评测要检查两边是否都正确，还要验证两份规格确实存在能区分它们的合法输入。
 
-这里给出两个研究面板。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。两者均已运行工程对照，尚无新模型在这些面板上的成绩。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
+这里给出两个研究面板和一组[维护任务](#该修复还是该保留)。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。两者均已运行工程对照，尚无新模型在这些面板上的成绩。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
 
 ## 为什么要把修复成绩拆开看
 
@@ -122,3 +122,34 @@ cmp witness.jsonl experiments/phase-v/results/priority-case.jsonl
 ~~~
 
 得到 513 条不同的标签与提示关联，其中 479 条同时命中两种方法，34 条仅命中文本。按出现位置拆分，一个关联可能涉及多个试次。短于 8 个 Token 的标签单列，短串、原稿照交和父任务派生均可能产生包含关系。历史分组和标签相等的连通关系全部保留，新增包含边后再排除可达的评测、预留、诊断问题及其父稿。本轮原有的 62 个面板外正例复审候选仍有 62 个，三次重合已在之前的隔离范围内。此处没有证明其余样本不存在语义泄漏。其他任务或分词方式应重新计算。
+
+## 该修复还是该保留
+
+采样接收器的寄存器已满时，新数据是覆盖旧值，还是被丢弃？在要求覆盖的题目中，有模型实现了保留旧值。改变规则后，维护工程师需要识别原实现何时已经正确。如果承诺每题必有错误，模型就可以跳过这一步。
+
+先把上面的 557 份真实交付放到[两份规格下复验](../experiments/phase-v/results/rule-response.jsonl)。针对记分板，既观察第一种合法设备，也观察第二种。每种输入在两个判据间完全相同。单侧检查时，7 份原任务失败稿符合另一条规则。切换被观察设备后，立体声邮箱的记分板 media-round2-059 在两种情况下都只符合被观察设备自身的规则，不能稳定识别其中一种。这解释了为什么只给检查器看一侧的正常输出可能高估其能力。
+
+| 对照结果 | 设备设计 | 记分板 | 合计 |
+|---|---:|---:|---:|
+| 符合本侧有限序列 | 116 | 94 | 210 |
+| 符合对侧有限序列 | 2 | 4 | 6 |
+| 两侧均不满足 | 160 | 181 | 341 |
+
+本侧的 210 份里有 8 份没有通过原任务完整检查。对侧的 6 份中，4 份通过对侧终局、保留和修订检查。另两份均为显示器逐行重试记分板，虽然匹配了局部取消行为，对侧终局及保留检查仍然失败。这 6 份均来自配对顺序中的第二侧，仅涉及两个任务族，不能用来估计普遍的规则误读率。对最先筛出的 7 份交付做了 [24 次 VCS 交叉复验](../experiments/phase-v/results/response-vcs.jsonl)，12 次通过、12 次检出反例，与开放仿真一致。
+
+从这 6 份稿件分别生成[两种维护要求](../experiments/phase-v/results/change-review.jsonl)。保留原稿可通过 4/12，两边都对 0/6。不同结构的合法对照通过 12/12，交错规则的错误对照通过 0/12，均有功能反例。求解者只接收一份规格与一份初稿，不得看到父试次、原始成绩或是否需要修改的标记。每份交付继续按完整功能评分，不因编辑与否加减分。这是按结果挑选的诊断集，不能代表普通维护工作。六个父试次须连同派生问题整组隔离。
+
+~~~sh
+R=experiments/phase-v/results
+python3 -m research.phase_v.rule_response joint/revised response.jsonl --prefix "$PB_IV"
+cmp response.jsonl "$R/rule-response.jsonl"
+python3 -m research.phase_v.change_review controls joint/revised changes.jsonl --prefix "$PB_IV"
+cmp changes.jsonl "$R/change-review.jsonl"
+ID=$(python3 -c 'import json,sys;print(json.loads(open(sys.argv[1]).readline())["problem"])' changes.jsonl)
+python3 -m research.phase_v.change_review start joint/revised ticket --problem "$ID" --prefix "$PB_IV"
+python3 -m research.phase_v.change_review score joint/revised grade.jsonl --problem "$ID" --src ticket/target.sv --prefix "$PB_IV"
+python3 -m research.phase_v.containment joint/revised identities/identities.jsonl "$TOKENIZER" extended-links --review
+cmp extended-links/summary.jsonl "$R/containment-review.jsonl"
+~~~
+
+示例中第一题原稿应得 1。把维护问题加入原有两个诊断面板后，[包含关系](../experiments/phase-v/results/containment-review.jsonl)从 513 增至 525 条，62 个面板外正例复审候选未再减少。新增问题本身全部排除在训练候选和正式评测之外。没有新增模型求解。

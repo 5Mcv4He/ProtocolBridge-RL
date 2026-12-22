@@ -71,7 +71,9 @@ python3 -m research.phase_v.release summary --axis family
 
 [历史规则对照](../../../docs/specification-pairs.md#原有求解能否同时满足两份规格)另按开发轮次重组 648 次已有启动。在相同的 46 对规则上，空模块两边都对 4/138，骨架为 34/138。它们不增加启动分母。
 
-新增诊断有 64 个有限控制问题和 62 对多周期问题，独立于上述 1,125 配置和 3,995 次真实启动。[40 次额外工业对照](shortcut-report.jsonl)均完成 VCS 编译和仿真，分别用时 47.77 和 12.79 秒。加上这两组工程对照，累计 VCS 编译 708 次、仿真 706 次。另有[8 次优先级检查](priority-vcs.jsonl)，复用 1 个实际提交文件与结构不同的合法对照，编译 9.67 秒、仿真 2.64 秒。连同这组诊断共 716 次编译和 714 次仿真。历史提交抽查比例仍按原面板计算，另一个文件不折算为三次新抽查。新面板没有真实模型成绩，不并入标准基线或训练候选。
+新增的 64 个有限控制问题、62 对多周期问题与 [6 对保留或修改任务](../../../docs/specification-pairs.md#该修复还是该保留)共 200 项，用于诊断，尚无新模型成绩。它们不计入已有 1,125 个配置和 3,995 次真实启动。
+
+[追加工业复查](industry-update.jsonl)包含 [40 次工程对照](shortcut-report.jsonl)、[8 次优先级检查](priority-vcs.jsonl)与 [24 次相反规则检查](response-vcs.jsonl)。72 次编译和仿真分别累计 86.78 和 23.08 秒。与原计量合计，VCS 编译 740 次，仿真 738 次。按明确关联的试次计，补充仿真从 202 份增加至 209/3,684。优先级检查还复用一份由三个试次交付的相同文件，仅在不同文件统计中增加一次。合计覆盖 210/3,496 个不同提交文件。以上均未扩大工业终评范围。
 
 ## 数据能否独立消费
 
@@ -99,6 +101,8 @@ cmp replay/comparison.jsonl experiments/phase-v/results/quick-replay.jsonl
 P=$(shasum -a 256 experiments/phase-v/current3277.jsonl | cut -d' ' -f1)
 python3 -m research.phase_v.ladders joint/revised contrasts.jsonl --sha256 "$P" --current --partial-recovery
 python3 -m research.phase_v.industrial joint/revised --sha256 "$P" industry.jsonl
+python3 -m research.phase_v.industry_update joint/revised updated.jsonl --prefix "$PB_IV"
+cmp updated.jsonl experiments/phase-v/results/industry-update.jsonl
 python3 -m research.phase_v.cancellation cancellation.jsonl --prefix "$PB_IV" --root joint/revised --sha256 "$P"
 python3 -m research.phase_v.preservation joint/revised experiments/phase-v changes.jsonl --sha256 "$P" --prefix "$PB_IV"
 python3 -m research.phase_v.feedback_loop joint "$PB_SAT_BIN" "$PB_IV" loop.jsonl
