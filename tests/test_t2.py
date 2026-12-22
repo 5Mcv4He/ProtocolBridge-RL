@@ -60,3 +60,23 @@ class Checks(unittest.TestCase):
         self.assertFalse(adjudicate(row,dict(o,version='old'),0)['joint'])
         self.assertFalse(adjudicate(row,o,0,[(o['version'],0)])['process'])
         self.assertFalse(bonus(adjudicate(row,o,None),'test'))
+
+@unittest.skipUnless(find_spec('mlx'),'T1 dependencies')
+class EditAudit(unittest.TestCase):
+    def test_version_and_noop(self):
+        from research.phase_t2.edits import inspect_change
+        row=dict(object='fifo',index=0,initial='assign accept = push;')
+        correct='assign accept = push & ~full;'
+        def check(candidate,submission=None,prior=()):
+            return inspect_change(row,candidate,version(candidate),
+                    candidate if submission is None else submission,prior,None)
+        self.assertTrue(check(correct)['accepted'])
+        self.assertFalse(check(correct,prior=[emulate('fifo',correct)])['progress'])
+        self.assertFalse(check('assign accept = ~~push;')['progress'])
+        self.assertFalse(check(correct,'')['accepted'])
+        self.assertFalse(check(correct,correct+' ')['accepted'])
+        self.assertFalse(check('bad')['valid'])
+        trap=check('assign accept = push & ~full & pop;')
+        self.assertTrue(trap['first_fixed'])
+        self.assertGreater(trap['regressions'],0)
+        self.assertFalse(trap['progress'])
