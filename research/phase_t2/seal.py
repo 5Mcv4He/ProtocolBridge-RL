@@ -17,6 +17,10 @@ def roster():
 
 def seal(root,t1):
     specs=read(root/'roster.json')
+    if (root/'extended.json').exists():
+        amended=read(root/'extended.json')
+        assert specs['agents']==amended['agents'] and specs['repairs'].items()<=amended['repairs'].items()
+        specs=amended
     jobs=[]
     native=sha(root/'native.jsonl')
     def identity(name):
