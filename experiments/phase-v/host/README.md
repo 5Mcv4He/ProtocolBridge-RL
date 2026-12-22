@@ -60,3 +60,5 @@ python3 -m research.phase_v.host_results joined-host \
 这四份中间稿的同版公开测试都没有送达。事后分别重放公开测试、追加独立事件检查或断言表检查，并做了[四次工业复验](intermediate-vcs.jsonl)。四份都通过，原始奖励、工业终稿覆盖和模型试次数不变。出现这些问题的会话数很少，不能据此推算增加测试预算的效果。
 
 运行 `python3 -m research.phase_v.edit_review "$PB_IV"` 从两组模型交互重建选择过程并核对工业回执。分析使用了终评，只可用于离线复核，不能当作模型当时可用的版本选择策略。
+
+后续[双路入队对照](../queue-budget/README.md)固定动作上限，比较三次和五次测试，分别记录执行测试、接收结果和提交。

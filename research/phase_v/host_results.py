@@ -82,11 +82,10 @@ def review(pins):
     return selected,evidence
 
 
-def collect(pins):
-    entries = wave.index()
+def history(snapshot):
     seen = set()
     prior_files = set()
-    meta,groups = registry.batches('capture')
+    meta,groups = registry.batches(snapshot)
     for group in groups:
         docs = consume.authenticated(registry.ROOT/group['file'],group['sha256'])
         for values,d in zip(group['rows'],docs,strict=True):
@@ -96,6 +95,12 @@ def collect(pins):
                 prior_files.add(d['audit']['source'])
             seen.update(q['response']['id'] for q in d['calls'])
     require(len(seen)==meta['resources']['requests'],'Earlier response mismatch')
+    return seen,meta,prior_files
+
+
+def collect(pins):
+    entries = wave.index()
+    seen,meta,prior_files = history('capture')
     rows,meters = [],[]
     for ref,jobs in study.sample_release.batches(ROOT,pins,list(wave.blocks(entries))):
         batch,meter = sample_wave.batch(ROOT/'sessions',ref,jobs,seen,entries,None)
@@ -115,6 +120,11 @@ def merge(rows,meta,prior_files,pins,cost):
     checked,vcs = review(pins)
     require(checked=={r['trial']:r['source'] for r in rows if r['reward'] is not None},
             'Industrial coverage differs')
+    meta['industry']['host_controls_separate'] = len(list(read(wave.EVIDENCE)))
+    yield from append_index(rows,meta,prior_files,pins,cost,checked,vcs,ROOT,previous.PIN)
+
+
+def append_index(rows,meta,prior_files,pins,cost,checked,vcs,folder,prior_pin):
     resources = meta['resources']
     resources['dispatches'] += cost['requests']
     for k in resources.keys() & cost.keys():
@@ -123,14 +133,16 @@ def merge(rows,meta,prior_files,pins,cost):
     ind['checked'] += len(checked)
     ind['submissions'] += sum(r['submitted'] for r in rows)
     ind['distinct'] = len(prior_files | set(checked.values()))
-    ind['host_controls_separate'] = len(list(read(wave.EVIDENCE)))
     for tool,key in [('VCS','compile'),('simv','run')]:
         z = ind['tools'][tool]
-        z['jobs'] += len(vcs)
-        z['seconds'] += sum(r[key+'_seconds'] for r in vcs)
-    yield dict(meta,prior=previous.PIN)
-    for ref in consume.authenticated(ROOT/'batches.jsonl',pins['batches']):
-        path = ROOT/'sessions'/ref['batch']/'records.jsonl'
+        # Preserve the frozen order of floating-point sums for historical receipts.
+        jobs = [r for r in vcs if key+'_exit' in r]
+        z['jobs'] += len(jobs)
+        z['seconds'] += sum(r[key+'_seconds'] for r in jobs)
+        z['nonzero_exit'] += sum(r[key+'_exit']!=0 for r in jobs)
+    yield dict(meta,prior=prior_pin)
+    for ref in consume.authenticated(folder/'batches.jsonl',pins['batches']):
+        path = folder/'sessions'/ref['batch']/'records.jsonl'
         block = []
         for r in rows:
             if r['batch']==ref['batch']:
@@ -139,19 +151,23 @@ def merge(rows,meta,prior_files,pins,cost):
         yield dict(file=path.relative_to(registry.ROOT).as_posix(),sha256=digest(path),rows=block)
 
 
-def integrate(rows,paths,out):
+def integrate(rows,paths,out,*,folder=ROOT,name='swd',archives=(previous,)):
     root,events,codec,*rest = paths
-    require(len(rest)==15,'Expected seven ledgers and eight identity files')
-    ledgers,sources = rest[:7],rest[7:]
+    n = 6+len(archives)
+    require(len(rest)==2*n+1,'Missing ledgers or identities')
+    ledgers,sources = rest[:n],rest[n:]
     old,links = capture_links.inputs(root,ledgers[:6],events)
-    earlier = consume.single(previous.table('integration'))
-    capture = list(consume.authenticated(ledgers[-1],earlier['ledger']))
+    capture = []
+    for path,archive in zip(ledgers[6:],archives,strict=True):
+        earlier = consume.single(archive.table('integration'))
+        capture.extend(consume.authenticated(path,earlier['ledger']))
     for r in capture:
         for h in (r['source'],r['spec'],r['initial'],*(e['source'] for e in r['cross']['edits'])):
             if h:
                 links[h].add(r['joint'])
-    family = {r['joint'] for r in old+capture if r.get('family')=='swd' and r.get('joint')}
+    family = {r['joint'] for r in old+capture if r.get('family')==name and r.get('joint')}
     for r in rows:
+        require(r['family']==name,'Mixed families')
         hashes = [r['source'],r['spec'],r['initial'],*(e['source'] for e in r['cross']['edits'])]
         r['artifact_links'] = sorted({g for h in hashes if h for g in links.get(h,())})
         require(set(r['artifact_links'])<=family,'Joint closure required')
@@ -159,9 +175,9 @@ def integrate(rows,paths,out):
     from . import sample_data,sample_release,production_diagnosis,stream_delivery,probe_results,stop_results
     hashes = [sample_data.HISTORY,sample_data.INCREMENT,sample_release.table('integration')['identities']]
     hashes.extend(consume.single(m.table('integration'))['identities']
-                  for m in (production_diagnosis,stream_delivery,probe_results,stop_results,previous))
+                  for m in (production_diagnosis,stream_delivery,probe_results,stop_results,*archives))
     identities = [i for path,h in zip(sources,hashes,strict=True) for i in consume.authenticated(path,h)]
-    new = list(clock_delivery.identities(rows,ROOT/'sessions',semantics.chatml(codec)))
+    new = list(clock_delivery.identities(rows,folder/'sessions',semantics.chatml(codec)))
     overlap = {k:len({r[k] for r in new if k in r} & {r[k] for r in identities if k in r})
                for k in (*diversity.INPUTS,*diversity.OUTPUTS,'initial','spec','delivery')}
     scope = list(capture_links.expansion(root,capture+rows))

@@ -49,6 +49,8 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 要分开测试生成指令和预测电路响应，可用 `--split list` 查询 18 个配置。`--scope list` 列出其中 12 个固定程序及其逐拍波形对照。对应的回调参数为 `panel="split"` 和 `panel="scope"`，交付文件均为 `stimulus.json`。参见[单条会话与台账复算](../experiments/phase-v/sample-history/study.md#隔离与复算)。
 
+在同一个双路入队任务上比较三次与五次公开测试，可用 `python3 -m research.phase_v.diagnostic --queue-budget list` 查看[配对条件和实际交付](../experiments/phase-v/queue-budget/README.md)。调用 interact 时传入 `panel='queue-budget'`，复查轨迹时传入 `queue_budget=True`。
+
 另有 32 个[自适应测试配置](../experiments/phase-v/adaptive/README.md)，可用 `python3 -m research.phase_v.diagnostic --adaptive list` 查询。在下面的 start、score、audit、first 等子命令前加 `--adaptive`，使用新面板的配置编号和交付文件 `policy.json`。Python 回调使用 `interact(..., panel="adaptive")`，复核使用 `audit(..., adaptive=True)` 和 `first_score(..., adaptive=True)`。默认面板与正式基准不变。
 
 运行 `python3 -m research.phase_v.diagnostic --responses list` 可查看 [30 个响应与取消测试配置](../experiments/phase-v/response-probes/README.md)。追加 `--panel responses` 选合法设备规则，或 `--panel cancellation` 选来自历史错误的故障隔离。下列子命令前使用 `--responses`，交付文件为 `stimulus.json`。会话使用 `interact(..., panel="responses")`，复核使用 `audit(..., responses=True)` 和 `first_score(..., responses=True)`。这些控制与来源稿一起隔离。

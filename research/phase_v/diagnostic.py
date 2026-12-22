@@ -19,10 +19,13 @@ def banks():
             stream_entry.PROBES,conflict_entry.RULES,alarm_entry.ALARM,clocked_entry.qualified())
 
 
-def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False):
+def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False,queue_budget=False):
     entries = {}
     from .catalog import controllers
-    require(sum((adaptive,responses,stereo,channels,search,samples,common,split,scope,compact,support,stopping,capture,collector,host))<=1,'Choose one diagnostic panel')
+    require(sum((adaptive,responses,stereo,channels,search,samples,common,split,scope,compact,support,stopping,capture,collector,host,queue_budget))<=1,'Choose one diagnostic panel')
+    if queue_budget:
+        from .queue_budget import index
+        return index()
     if host:
         from .host_wave import index
         return index()
@@ -82,7 +85,7 @@ def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=F
 
 def describe(entry):
     bank,item,slot,_ = entry
-    return dict(version=VERSION,panel=bank.stem,**item,slot=slot)
+    return dict(version=VERSION,panel=getattr(bank,"panel",bank.stem),**item,slot=slot)
 
 
 def binding(entry,path,prefix):
@@ -153,27 +156,27 @@ def _check(entry,out,bound):
                 submitted_tests=statuses)
 
 
-def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False):
+def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False,queue_budget=False):
     """Reconstruct public actions and validate receipts, without calling the agent."""
     pin = evidence(out)
     require(pin==v.read(out/'summary.json')['evidence'] and (expected is None or expected==pin),
             'Unrecognized session evidence')
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host,queue_budget=queue_budget)[config]
     with TemporaryDirectory() as tmp:
         result = _check(entry,out,binding(entry,Path(tmp)/'input',prefix))
         require(result==v.read(out/'summary.json'),'Session summary mismatch')
         return result
 
 
-def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False):
+def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False,compact=False,support=False,stopping=False,capture=False,collector=False,host=False,queue_budget=False):
     """Operator only. Measure the first edit after the trace has been sealed."""
-    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host)
+    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host,queue_budget=queue_budget)
     result = dict(config=config,evidence=summary['evidence'],action=summary['first_edit'],
                   prior_test=summary['test_before_edit'],submitted=summary['submitted'],
                   final_reward=summary['reward'],final_source=summary['source'])
     if summary['first_edit'] is None:
         return dict(result,first=None)
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host,queue_budget=queue_budget)[config]
     suffix = Path(entry[1]['file']).suffix
     src = out/'session'/f"candidate-{summary['first_edit']:02d}{suffix}"
     return dict(result,first=grade_file(entry,src,prefix))
@@ -207,10 +210,11 @@ def interact(config,out,send,prefix=None,*,panel='diagnostic'):
         from . import reference,suite
         item = consume.single(i for i in suite.roster() if i['config']==config)
         return reference.interact(item,out,send,prefix,channels=True)
-    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search','samples','common','split','scope','compact','support','stopping','capture','collector','host'),'Unknown session panel')
+    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search','samples','common','split','scope','compact','support','stopping','capture','collector','host','queue-budget'),'Unknown session panel')
     adaptive = panel=='adaptive'
     channels = panel=='clockv5'
     common = panel=='common'
+    queue_budget = panel=='queue-budget'
     host = panel=='host'
     collector = panel=='collector'
     capture = panel=='capture'
@@ -223,13 +227,14 @@ def interact(config,out,send,prefix=None,*,panel='diagnostic'):
     search = panel=='search'
     stereo = panel=='stereo'
     responses = panel=='responses'
-    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host)[config],out,send,prefix)
+    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host,queue_budget=queue_budget)[config],out,send,prefix)
 
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('--prefix',type=Path)
     special = cli.add_mutually_exclusive_group()
+    special.add_argument('--queue-budget',action='store_true',help='Matched queue test budgets')
     special.add_argument('--host',action='store_true',help='SWD local assertions')
     special.add_argument('--collector',action='store_true',help='Host response and ownership')
     special.add_argument('--capture',action='store_true',help='Serial receivers and two-lane admission')
@@ -257,6 +262,7 @@ if __name__=='__main__':
     adaptive = args.adaptive
     channels = args.channels
     common = args.common
+    queue_budget = args.queue_budget
     host = args.host
     collector = args.collector
     capture = args.capture
@@ -269,10 +275,10 @@ if __name__=='__main__':
     search = args.search
     stereo = args.stereo
     responses = args.responses
-    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host)
+    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope,compact=compact,support=support,stopping=stopping,capture=capture,collector=collector,host=host,queue_budget=queue_budget)
     if args.action=='list':
         for entry in register(**options).values():
-            if not args.panel or entry[0].stem==args.panel:
+            if not args.panel or describe(entry)['panel']==args.panel:
                 print(json.dumps(describe(entry)))
     elif args.action=='start':
         binding(register(**options)[args.config],args.out,args.prefix)

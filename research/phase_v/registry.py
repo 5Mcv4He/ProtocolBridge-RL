@@ -88,7 +88,7 @@ def build(paths,out):
     groups = []
     ids = set()
     for path in sorted(ROOT.rglob('records.jsonl')):
-        if any((ROOT/k) in path.parents for k in ('capture','host')):
+        if any((ROOT/k) in path.parents for k in ('capture','host','queue-budget')):
             continue  # Separate release and index extension.
         records = []
         for doc in read(path):
@@ -111,24 +111,26 @@ def build(paths,out):
     return freeze(out,[meta,*groups])
 
 
+def extensions(latest):
+    from . import capture_results,host_results,queue_results
+    order = (capture_results,host_results,queue_results)
+    require(latest is True or latest in ('capture','host'),'Unknown release')
+    return order[:{'capture':1,'host':2,True:3}[latest]]
+
+
 def batches(latest=False):
     records = consume.authenticated(ROOT/'trial-index.jsonl',PIN)
     meta = next(records)
     require(meta['fields']==list(FIELDS),'Schema drift')
     if latest:
         from itertools import chain
-        from . import capture_results
-        extension = capture_results.table('index')
-        meta = next(extension)
-        require(meta['fields']==list(FIELDS) and meta['prior']==PIN,'Index mismatch')
-        records = chain(records,extension)
-        if latest is True:
-            from . import host_results
-            host = host_results.table('index')
-            meta = next(host)
-            require(meta['fields']==list(FIELDS) and meta['prior']==capture_results.PIN,
-                    'Host index mismatch')
-            records = chain(records,host)
+        pins = PIN
+        for release in extensions(latest):
+            extension = release.table('index')
+            meta = next(extension)
+            require(meta['fields']==list(FIELDS) and meta['prior']==pins,'Index mismatch')
+            records = chain(records,extension)
+            pins = release.PIN
     return meta,records
 
 
@@ -193,11 +195,7 @@ def report(*,latest=False):
     meta,groups = batches(latest)
     rows = list(query(latest=latest))
     totals = counts(rows)
-    release = stop_results
-    if latest is True:
-        from . import host_results as release
-    elif latest=='capture':
-        from . import capture_results as release
+    release = extensions(latest)[-1] if latest else stop_results
     ref = consume.single(release.table('integration'))['census']
     require(len({r['trial'] for r in rows})==totals['starts']==ref['stage'] and
             totals['complete']==ref['stage_reviewed'] and totals['correct']==ref['current_stage']['1']
@@ -216,7 +214,7 @@ def report(*,latest=False):
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
-    cli.add_argument('--latest',action='store_true',help='Include the receivers, collectors and local assertions')
+    cli.add_argument('--latest',action='store_true',help='Include all published follow-up panels')
     commands = cli.add_subparsers(dest='action',required=True)
     rollup = commands.add_parser('summary')
     rollup.add_argument('--by',choices=('study_role','activity','family','origin','joint'))

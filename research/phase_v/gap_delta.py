@@ -1,4 +1,4 @@
-"""Compare the original engineering flags by identity across three fixed scopes."""
+"""Compare the original engineering flags by identity across fixed scopes."""
 from argparse import ArgumentParser
 from collections import Counter
 import json
@@ -22,17 +22,24 @@ def flags(raw):
     return items
 
 
-def rows():
+def rows(*,include_budget=False):
     prior = capture_results.table('requirements')
-    runs = {r['trial']:r for r in registry.query(latest=True)
-            if r['study_role'] in ('capture_research','collector_research','host_assertions')}
+    studies = {'capture_research','collector_research','host_assertions'}
+    panels = {'receivers':capture_results.table('scope'),'with_assertions':host_results.table('scope')}
+    if include_budget:
+        from . import queue_results
+        studies.add('queue_test_budget')
+        panels['with_budget'] = queue_results.table('scope')
+    runs = {r['trial']:r for r in registry.query(latest=True if include_budget else 'host')
+            if r['study_role'] in studies}
     seen = set()
     matched = set()
-    for base,rx,full in zip(prior,capture_results.table('scope'),host_results.table('scope'),strict=True):
+    for base,*blocks in zip(prior,*panels.values(),strict=True):
         key = base['id']
-        require(key==rx['id']==full['id'] and key not in seen,'Changed denominator')
+        require(all(key==x['id'] for x in blocks) and key not in seen,'Changed denominator')
         seen.add(key)
-        for x in (rx,full):
+        members = set()
+        for x in blocks:
             require(x['original']==base['original'] and x['prior']==sorted(base['remaining']),
                     'Changed predecessor')
             added = x['additions']
@@ -42,26 +49,33 @@ def rows():
                     sum(r['current_reward'] is not None for r in actual)==added['binary'] and
                     x['active']['records']==base['prior_active']['records']+len(actual),
                     'Study membership drift')
-        require(set(rx['additions']['trials'])<=set(full['additions']['trials']),'Lost study members')
+            require(members<=set(added['trials']),'Lost study members')
+            members.update(added['trials'])
+        full = blocks[-1]
         matched.update(full['additions']['trials'])
         start = flags(base['original'])
         item = dict(id=key,obligation=base['obligation'],original=sorted(start),
                     additions=full['additions'])
-        for k,group in [('frozen',base['remaining']),('receivers',rx['now']),('with_assertions',full['now'])]:
+        scopes = dict(frozen=base['remaining'])
+        scopes.update({k:x['now'] for k,x in zip(panels,blocks,strict=True)})
+        for k,group in scopes.items():
             current = flags(group)
             item[k] = dict(cleared=sorted(start-current),persistent=sorted(start&current),
                            newly_flagged=sorted(current-start),remaining=sorted(current))
         yield item
-    require(len(seen)==91 and len(runs)==144,'Incomplete history')
+    require(len(seen)==91 and len(runs)==(192 if include_budget else 144),'Incomplete history')
+    unpaired = 30 if include_budget else 18
     require(Counter(runs[t]['activity'] for t in runs.keys()-matched)==
-            {'debug':18,'completion':18},'Unexpected unmatched activity')
+            {'debug':unpaired,'completion':unpaired},'Unexpected unmatched activity')
 
 
 def summarize(data):
     original = Counter(f for r in data for f in r['original'])
     result = dict(requirements=len(data),original=original,
                   matched_trials=len({t for r in data for t in r['additions']['trials']}))
-    for k in ('frozen','receivers','with_assertions'):
+    for k in ('frozen','receivers','with_assertions','with_budget'):
+        if k not in data[0]:
+            continue
         groups = [r[k] for r in data]
         counts = {key:Counter(f for g in groups for f in g[key])
                   for key in ('cleared','persistent','newly_flagged','remaining')}
@@ -75,8 +89,10 @@ def summarize(data):
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('--rows',action='store_true')
-    items = list(rows())
-    if cli.parse_args().rows:
+    cli.add_argument('--include-budget',action='store_true')
+    args = cli.parse_args()
+    items = list(rows(include_budget=args.include_budget))
+    if args.rows:
         for item in items:
             print(json.dumps(item,ensure_ascii=False))
     else:

@@ -4,16 +4,25 @@ from pathlib import Path
 
 from research.phase_ii.audit import fingerprint
 from research.phase_iv6.coverage import require
-from . import (capture_audit, capture_panel, capture_results, consume, host_industry,
+from . import (queue_results, queue_budget, capture_audit, capture_panel, capture_results, consume, host_industry,
                host_results, host_wave, production_results, sample_industry, sample_wave)
 
 ROOT = host_results.ROOT
 PIN = '63f3561751c882a16f2286339b15d5425097b6d192fc015ec6dd1347b2e0467b'
 
 
+BUDGET_PIN = '2715449bfade74164f17d0852cd480a57958aa7e19e277f9b48006af54a36615'
+
+
+def sources(budget):
+    if budget:
+        return [(queue_results,queue_budget)]
+    return [(capture_results,capture_panel),(host_results,host_wave)]
+
+
 def histories(archive, panel):
-    if archive is host_results:
-        pins = consume.single(consume.authenticated(ROOT/'release.jsonl',archive.PIN))
+    if archive in (host_results,queue_results):
+        pins = consume.single(consume.authenticated(archive.ROOT/'release.jsonl',archive.PIN))
     else:
         pins = archive.manifest()
     entries = panel.index()
@@ -39,9 +48,9 @@ def events(doc):
     return edits,exposed
 
 
-def scan(prefix):
+def scan(prefix,*,budget=False):
     seen = set()
-    for archive,panel in [(capture_results,capture_panel),(host_results,host_wave)]:
+    for archive,panel in sources(budget):
         for job,doc,entry in histories(archive,panel):
             key = job['trial']
             require(key not in seen,'Repeated trial')
@@ -49,29 +58,33 @@ def scan(prefix):
             if archive is host_results:
                 measured = archive.replay(entry[3],doc)
             else:
-                measured = archive.stream_replay.revisions(entry,doc,prefix)
+                measured = capture_results.stream_replay.revisions(entry,doc,prefix)
             edits,exposed = events(doc)
             limits = doc['slot']['limits']
             tests = [e['action_index'] for e in doc['trace']
                      if e['executed'] and e['action']['tool']=='test']
+            checked = {e['observation']['source_sha256'] for e in doc['trace']
+                       if e['executed'] and e['action']['tool']=='test'
+                       and e['observation']['status'] in ('PASS','FAIL','INVALID')}
             winners = []
             for e,obs in zip(edits,measured['edits'],strict=True):
                 require(e['observation']['source_sha256']==obs['source'],'Revision mismatch')
                 if obs['assigned']['reward']==1:
                     action = e['action_index']
                     winners.append(dict(action=action,source=obs['source'],
+                                        executed_test=obs['source'] in checked,
                                         tested=obs['source'] in exposed,
                                         actions_left=limits['actions']-action,
                                         tests_left=limits['tests']-sum(t<action for t in tests)))
             a = doc['audit']
             yield dict(trial=key,edits=len(edits),passing=winners,stop=a['stop'],reward=a['reward'],
                        lost=bool(winners and a['reward']!=1),last_edit=edits[-1]['action_index'] if edits else None)
-    require(len(seen)==144,'Partial panel')
+    require(len(seen)==(48 if budget else 144),'Partial panel')
 
 
-def examples(rows,prefix):
+def examples(rows,prefix,*,budget=False):
     targets = {r['trial']:r for r in rows if r['lost']}
-    for archive,panel in [(capture_results,capture_panel),(host_results,host_wave)]:
+    for archive,panel in sources(budget):
         for job,doc,entry in histories(archive,panel):
             if job['trial'] not in targets:
                 continue
@@ -108,9 +121,10 @@ def verify(info,result):
     sample_industry.verify(info,result)
 
 
-def verify_rows(rows,prefix):
-    records = consume.authenticated(ROOT/'intermediate-vcs.jsonl',PIN)
-    for (info,_,_),r in zip(examples(rows,prefix),records,strict=True):
+def verify_rows(rows,prefix,*,budget=False):
+    folder,pin = (queue_results.ROOT,BUDGET_PIN) if budget else (ROOT,PIN)
+    records = consume.authenticated(folder/'intermediate-vcs.jsonl',pin)
+    for (info,_,_),r in zip(examples(rows,prefix,budget=budget),records,strict=True):
         require(info.items()<=r.items(),'Revision evidence drift')
         verify(info,r)
     def opportunity(hit):
@@ -123,12 +137,14 @@ def verify_rows(rows,prefix):
                 any_pass=sum(bool(r['passing']) for r in rows),lost=[r for r in rows if r['lost']])
 
 
-def audit(prefix):
-    return verify_rows(list(scan(prefix)),prefix)
+def audit(prefix,*,budget=False):
+    return verify_rows(list(scan(prefix,budget=budget)),prefix,budget=budget)
 
 
 if __name__=='__main__':
     import argparse,json
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('prefix',type=Path)
-    print(json.dumps(audit(parser.parse_args().prefix),indent=2))
+    parser.add_argument('--queue-budget',action='store_true')
+    args = parser.parse_args()
+    print(json.dumps(audit(args.prefix,budget=args.queue_budget),indent=2))
