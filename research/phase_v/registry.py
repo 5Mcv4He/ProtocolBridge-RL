@@ -114,8 +114,8 @@ def build(paths,out):
 def extensions(latest):
     from . import capture_results,host_results,queue_results
     order = (capture_results,host_results,queue_results)
-    require(latest is True or latest in ('capture','host'),'Unknown release')
-    return order[:{'capture':1,'host':2,True:3}[latest]]
+    require(latest is True or latest in ('capture','host','queue'),'Unknown release')
+    return order[:{'capture':1,'host':2,'queue':3,True:len(order)}[latest]]
 
 
 def batches(latest=False):
@@ -162,6 +162,39 @@ def counts(rows):
                 outside_panels=sum(r['outside_panels'] for r in rows),
                 configs=len({r['config'] for r in rows}),families=len({r['family'] for r in rows}),
                 requests=sum(r['requests'] for r in rows),tokens=sum(r['tokens'] for r in rows))
+
+
+def unsubmitted(*,latest=False):
+    """Associate the last action with the stop reason and actual feedback delivery."""
+    result = []
+    seen = set()
+    for group in batches(latest)[1]:
+        docs = consume.authenticated(ROOT/group['file'],group['sha256'])
+        for data,doc in zip(group['rows'],docs,strict=True):
+            row = dict(zip(FIELDS,data,strict=True))
+            check(row,doc)
+            trial = row['trial']
+            require(trial not in seen,'Duplicate trial')
+            seen.add(trial)
+            if row['submitted']:
+                continue
+            require(row['current_reward'] is None,'Scored a missing submission')
+            trace = doc['trace']
+            last = trace[-1] if trace else None
+            tool = last['action'].get('tool') if last else None
+            tests = [e for e in trace if e['executed'] and e['action'].get('tool')=='test']
+            def passed(test):
+                return test['observation'].get('status')=='PASS'
+            result.append(dict(trial=trial,study=row['study_role'],family=row['family'],
+                               config=row['config'],complete=row['reviewed'],stop=doc['audit']['stop'],
+                               last_tool=tool,executed=last['executed'] if last else None,
+                               delivered=last['observation_delivered'] if last else None,
+                               last_test=last['observation']['status'] if tool=='test' and last['executed'] else None,
+                               any_pass=any(map(passed,tests)),
+                               seen_pass=any(passed(t) and t['observation_delivered'] for t in tests)))
+    totals = report(latest=latest)['stage']
+    require(len(seen)==totals['starts']==len(result)+totals['submitted'],'Missing session')
+    return result
 
 
 def audit(*,latest=False):
@@ -219,6 +252,7 @@ if __name__=='__main__':
     rollup = commands.add_parser('summary')
     rollup.add_argument('--by',choices=('study_role','activity','family','origin','joint'))
     commands.add_parser('audit')
+    commands.add_parser('unsubmitted',help='List final actions and observed public passes without a submission')
     commands.add_parser('trace').add_argument('trial')
     select = commands.add_parser('list')
     for k in ('study_role','family','activity','origin','trial','config','joint'):
@@ -237,6 +271,9 @@ if __name__=='__main__':
         if args.by:
             result[args.by] = grouped[args.by]
         print(json.dumps(result,indent=2))
+    elif args.action=='unsubmitted':
+        for item in unsubmitted(latest=args.latest):
+            print(json.dumps(item))
     elif args.action=='audit':
         print(json.dumps(audit(latest=args.latest)))
     elif args.action=='trace':
