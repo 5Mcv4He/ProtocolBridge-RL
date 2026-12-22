@@ -149,6 +149,7 @@ def closure(records,edges,held):
 
 
 def partition(root,ids,edges,ancestors=(),snapshot=None):
+    edges = list(edges)  # Reuse the same evidence for protection and both closures.
     report = metadata(snapshot)
     rows = list(consume.authenticated(ids,report['identities']))
     protected = {x['trial'] for x in consume.rows(root,report['root'],phase='V')
@@ -184,6 +185,61 @@ def summarize(rows,pin=release.CURRENT):
                 further_exclusions=sorted(block))
 
 
+def supplement(root,current,*,review,monitor,contrast,clocked,escape,boundaries):
+    """Rebuild the selected diagnostic messages and protected ancestors without a CLI."""
+    require(not boundaries or (clocked and escape and review),'Incomplete boundary panel')
+    extra,parents = [],set()
+    if review:
+        from .change_review import cases
+        for meta,spec,start,(base,bank,d,p,q) in cases(root,current):
+            # Use the starting text as a reference only when it already passes.
+            ref = start if meta['starter_reward'] else d.source(bank.engine.design.LEGAL[1])
+            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
+            parents.update(meta['parents'])
+        require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
+    if monitor or contrast or clocked:
+        from . import alarm_tasks
+        for key,(row,task,start) in alarm_tasks.panel().items():
+            ref = task.reference(task.bank.engine.design.LEGAL[0],task.level)
+            extra.append((key,policy_audit.messages(task.spec(),'target.sv',start,ref)))
+            parents.update(row['parents'])
+    if contrast or clocked:
+        from .contrast_entry import design,identity
+        from .contrast_fixed import FULL
+        from .contrast_order import LAST
+        for job in design.objects():
+            answer = design.compact(design.example(job))
+            extra.append((identity(job)['problem'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),answer)))
+        from .contrast_shortcuts import variants
+        for meta,job in variants():
+            if meta['relation']!='original':
+                answer = design.compact(design.answer(job,job.given))
+                extra.append((meta['problem'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),answer)))
+        for bank in (FULL,LAST):
+            for item,slot,job in bank.catalog():
+                target = design.example(job.parent)
+                del target['rows']
+                extra.append((item['key'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),design.compact(target))))
+    if escape:
+        from . import escape_gate
+        for job in escape_gate.design.objects():
+            meta = escape_gate.identity(job)
+            answer = escape_gate.design.compact(job.answer())
+            extra.append((meta['problem'],policy_audit.messages(job.spec(),meta['file'],job.source(),answer)))
+            parents.update(meta['parents'])
+    if boundaries:
+        from . import escape_compact,pin_report
+        for job in escape_gate.design.objects():
+            meta,chat = escape_compact.sample(job)
+            extra.append((meta['problem'],chat))
+            parents.update(meta['parents'])
+        for meta,bank,d,spec,src in pin_report.tasks():
+            target = pin_report.gate.fix(d.name,src,meta['trial'])
+            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],src,target)))
+            parents.update(meta['parents'])
+    return extra,parents
+
+
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     for name in ('root','identities','tokenizer','out'):
@@ -206,55 +262,9 @@ if __name__=='__main__':
     if args.boundaries:
         version = BOUNDARIES
     current = version.current if version else release.CURRENT
-    extra,parents = [],set()
-    if args.review:
-        from .change_review import cases
-        for meta,spec,start,(base,bank,d,p,q) in cases(args.root,current):
-            # Use the starting text as a reference only when it already passes.
-            ref = start if meta['starter_reward'] else d.source(bank.engine.design.LEGAL[1])
-            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
-            parents.update(meta['parents'])
-        require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
-    if args.monitor or args.contrast or args.clocked:
-        from . import alarm_tasks
-        for key,(row,task,start) in alarm_tasks.panel().items():
-            ref = task.reference(task.bank.engine.design.LEGAL[0],task.level)
-            extra.append((key,policy_audit.messages(task.spec(),'target.sv',start,ref)))
-            parents.update(row['parents'])
-    if args.contrast or args.clocked:
-        from .contrast_entry import design,identity
-        from .contrast_fixed import FULL
-        from .contrast_order import LAST
-        for job in design.objects():
-            answer = design.compact(design.example(job))
-            extra.append((identity(job)['problem'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),answer)))
-        from .contrast_shortcuts import variants
-        for meta,job in variants():
-            if meta['relation']!='original':
-                answer = design.compact(design.answer(job,job.given))
-                extra.append((meta['problem'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),answer)))
-        for bank in (FULL,LAST):
-            for item,slot,job in bank.catalog():
-                target = design.example(job.parent)
-                del target['rows']
-                extra.append((item['key'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),design.compact(target))))
-    if args.escape:
-        from . import escape_gate
-        for job in escape_gate.design.objects():
-            meta = escape_gate.identity(job)
-            answer = escape_gate.design.compact(job.answer())
-            extra.append((meta['problem'],policy_audit.messages(job.spec(),meta['file'],job.source(),answer)))
-            parents.update(meta['parents'])
-    if args.boundaries:
-        from . import escape_compact,pin_report
-        for job in escape_gate.design.objects():
-            meta,chat = escape_compact.sample(job)
-            extra.append((meta['problem'],chat))
-            parents.update(meta['parents'])
-        for meta,bank,d,spec,src in pin_report.tasks():
-            target = pin_report.gate.fix(d.name,src,meta['trial'])
-            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],src,target)))
-            parents.update(meta['parents'])
+    extra,parents = supplement(args.root,current,review=args.review,monitor=args.monitor,
+                               contrast=args.contrast,clocked=args.clocked,escape=args.escape,
+                               boundaries=args.boundaries)
     data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra,version))
     args.out.mkdir(parents=True)
     pin = freeze(args.out/'edges.jsonl',data)

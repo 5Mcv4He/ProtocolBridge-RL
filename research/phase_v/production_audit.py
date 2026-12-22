@@ -163,6 +163,8 @@ if __name__=='__main__':
         print(freeze(a.path,report()))
     elif a.action=='export' and a.codec:
         rows = examples(s.chatml(a.codec),a.prefix)
+        from .exposure import authorize
+        authorize(rows,'production-test-v1')
         print(stream_product.stats(rows))
         print(freeze(a.path,rows))
     else:

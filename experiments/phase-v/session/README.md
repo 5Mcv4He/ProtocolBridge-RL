@@ -43,6 +43,48 @@
 
 [原先声明的 16 对](../paired/README.md)三次共 48 对次，两侧终稿均正确 15 对次。限制到双方首次编辑都可求值，且编辑前都没有收到测试反馈的 23 对次，首次双对 1 次，终稿双对 4 次。未进入这 23 对次的记录仍在原分母。分频器的局部修复和补全各有一对起点也逐字节相同，另列 6 对次，终稿双对 1 次。筛选和后续修改都会影响对比，无法把差异单独归给测试反馈。
 
+## 同一答案能解决多少个不同问题
+
+如果两道存储器测试题都接受同一条指令序列，只比较两份参考答案可能漏掉这条联系。[导出前检查](../../../research/phase_v/exposure.py)同时比较两种范围。
+
+|检查对象|问题输入|答案标签|用途|
+|---|---:|---:|---|
+|实际导出的 222 个对照样本|146|73|检查导出文件身份和样本重复|
+|生产测试的全部最短合法答案，加上流控制的已登记参考答案|146|1,463|检查其他可接受答案是否也存在跨题复用|
+
+标签按[固定词表和会话模板](../../../research/phase_v/semantics.py)编码。同一串答案不因换初稿而多算一次。222 个对照样本包含 37 份不同初稿，标签共 36,759 个词元，按标签去重后为 7,282 个。它们供评测者核验工程行为，不计为模型轨迹或训练收益。
+
+在第二种范围中，714 种标签只对应一个问题，749 种对应多个问题。后者有 412 种跨越不同契约，涉及 15 个存储器输入和 14 个断电保持输入。流控制中只有同契约复用。这项检查没有枚举所有合法硬件描述，也不能证明不同标签代表不同功能。
+
+[逐问题清单](exposures.jsonl)保留原配置及问题身份。shared_labels 统计本题有多少种答案可以跨输入复用，cross_contract 只计跨契约部分。同一标签可以出现在多行，不能逐行相加。[汇总](preflight.jsonl)给出按不同标签计数的分布。用 direct、inbound、outbound 下的摘要在汇总的 contacts 中查关联记录。
+
+- 交叉检查覆盖 4,321 次本阶段真实求解和 508 个先前的诊断输入。完整规格和初稿按有来源身份的试次核对。20 个新增问题和 249 次历史启动共用相同初稿。
+- 两次历史无判定交付产生了同一个短答案。它在 54 个新增提示中出现，既能按规范化文本找到，也能按连续词元找到。空数组是合法的占位形式，这种重叠不能证明模型看过正确答案。
+- 在所查范围内，新增答案未出现在旧提示或新增提示中。这里只查完整答案的连续包含，不排除局部复用、其他编码和其他来源。保留所有短串关联和传递关系，原有 62 条面板外正例复审候选保持不变。新样本全部隔离为诊断用途。
+
+### 怎样重建和核验导出
+
+先按[联合数据复算](../pin-faults/README.md#独立复算)重建 joint/revised、ids 和 partition。传入该次分区生成的 edges.jsonl。目录中另有同名引脚证据文件，用途不同，传错时程序会拒绝读取。
+
+```bash
+python3 -m research.phase_v.exposure joint/revised ids/identities.jsonl "$TOKENIZER" partition/edges.jsonl "$PB_IV" admission
+cmp admission/preflight.jsonl experiments/phase-v/session/preflight.jsonl
+cmp admission/exposures.jsonl experiments/phase-v/session/exposures.jsonl
+python3 -m research.phase_v.stream_product "$TOKENIZER" stream.jsonl --prefix "$PB_IV"
+python3 -m research.phase_v.production_audit export production.jsonl --codec "$TOKENIZER" --prefix "$PB_IV"
+```
+
+两个导出命令先评分，随后核对每个问题的完整样本集合和诊断分区，最后才写新文件。独立消费者可以对完整导出调用以下检查。顺序可以改变，缺失、重复、修改题面、改写目标或改分区都会被拒绝。新生成器需要按自己的版本重新登记和审核。
+
+```python
+from pathlib import Path
+from research.phase_iv6.coverage import read
+from research.phase_v.exposure import authorize
+
+authorize(read(Path("stream.jsonl")), "stream-ownership-1")
+authorize(read(Path("production.jsonl")), "production-test-v1")
+```
+
 ## 复算与使用
 
 从仓库根目录执行。第一行校验发布摘要并重算表格。后四行要求空输出路径、含 bin/iverilog 和 bin/vvp 的安装前缀及[修订数据集](../pin-faults/README.md)。脚本会运行本地编译和仿真，不访问模型服务。

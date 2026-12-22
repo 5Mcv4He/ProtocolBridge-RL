@@ -79,5 +79,7 @@ if __name__=='__main__':
     STREAMS.audit()
     PROBES.audit()
     data = examples(s.chatml(args.codec),args.prefix)
+    from .exposure import authorize
+    authorize(data,'stream-ownership-1')
     print(stats(data))
     print(freeze(args.dest,data))
