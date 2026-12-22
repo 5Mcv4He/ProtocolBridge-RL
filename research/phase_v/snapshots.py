@@ -54,7 +54,10 @@ PAIRED = Snapshot('paired','atlas3525.jsonl',
 MONITOR = Snapshot('monitor','atlas3543.jsonl',
                    'a296f32f659fdd9347c8e42a8a962139c213ea81b25b911b3392439c41ef4344',
                    'fc1f49fd4a5e76af19e58b1297e4ddb3428e57cf36edd0315cb53c0eed044bab')
-VERSIONS = {s.name:s for s in (CLOSED,PAIRED,MONITOR)}
+CONTRAST = Snapshot('contrast','atlas3597.jsonl',
+                    'eebc225d02168cbe082445804a1901a4c450b583dba419f7a537d5a22f57b192',
+                    '63585d5a832047ae5a6be970779e8fa237fcad046ff35bbdb633316519ee4866')
+VERSIONS = {s.name:s for s in (CLOSED,PAIRED,MONITOR,CONTRAST)}
 
 
 def backfill():

@@ -76,6 +76,18 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         elif name=='conflict':
             from .conflict_entry import RULES
             bank = RULES
+        elif name=='lasttrace':
+            from .contrast_order import LAST
+            bank = LAST
+        elif name=='fixedtrace':
+            from .contrast_fixed import FIXED
+            bank = FIXED
+        elif name=='longtrace':
+            from .contrast_long import LONG
+            bank = LONG
+        elif name=='contrast':
+            from .contrast_entry import STUDY
+            bank = STUDY
         elif name=='alarm':
             from .alarm_entry import ALARM
             bank = ALARM
@@ -91,7 +103,7 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         reports[name] = dict(calibration.report(rows,batches),full_repetitions=rep,
                              scope='partial third wave' if partial else 'complete' if rep else 'first-wave prefix')
         for r in rows:
-            if name in ('conflict','review','alarm'):
+            if name in ('conflict','review','alarm','contrast','longtrace','fixedtrace','lasttrace'):
                 r.update(component=name,study_role='diagnostic',exclude=True)
             else:
                 r.update(component=name,study_role='development')
