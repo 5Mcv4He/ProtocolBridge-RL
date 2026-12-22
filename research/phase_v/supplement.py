@@ -102,8 +102,26 @@ def batches(rows):
             yield f'confirm-{name}-{i:02}',items[i:i+size]
 
 
+def parents(rows,scope):
+    history = {r['trial']:r for r in rows}
+    # Preserve the historical ledger tie-break within the enrolled cohort.
+    order = {key:i for i,key in enumerate(history)}
+    prior = {}
+    for cell in scope:
+        anchors = [history[t] for t in cell['trials'] if history[t]['reviewed']]
+        require(len(anchors)==cell['completed'] and all(
+                r.get('study_role')!='reserved' and r['status'] not in ('paused','archived')
+                and all(cell[k]==r[k] for k in ('config','provider','model','task','family'))
+                for r in anchors),'Unqualified predecessor')
+        require(len({r['activity'] for r in anchors})==1 and cell['config'] not in prior,
+                'Ambiguous predecessor')
+        prior[cell['config']] = max(anchors,key=lambda r:order[r['trial']])
+    return prior
+
+
 def collect(rows,index,pin,seen,versions,official=()):
     from . import interruptions,history,continuity
+    from .atlas import DATA
     require(digest(index)==pin,'Unexpected supplemental manifest')
     groups = list(batches(rows))
     refs = list(read(index))
@@ -113,8 +131,9 @@ def collect(rows,index,pin,seen,versions,official=()):
         added.extend(extra)
         totals.append(cost)
     require((refs or added) and len(refs)<=len(groups),'Empty or excessive enrollment')
-    prior = {r['config']:r for r in rows if r.get('config') and r.get('reviewed')
-             and r.get('study_role')!='reserved'}
+    # One configuration may appear under several historical activities. Use only
+    # the actual two predecessors enrolled for this obligation, never an unrelated later alias.
+    prior = parents(rows,read(DATA/'deficits.jsonl'))
     for (name,cells),ref in zip(groups[:len(refs)],refs,strict=True):
         require(name==ref['batch'],'Wrong continuation order')
         results,cost = interruptions.verify_batch(index.parent,ref,cells,seen)
