@@ -6,17 +6,17 @@
 
 ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证 IP（VIP）观察接口行为，用电子设计自动化工具（EDA）运行设计，再用独立工程判据检验交付。模型可以读取规格、修改工程文件、公开测试和显式提交。研究者能追溯每次反馈与文件版本，查清一项修改解决了什么，又破坏了什么。
 
-[查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/results/README.md#独立复算) · [评测证据](experiments/phase-v/results/README.md) · [研究档案](docs/README.md)
+[查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/monitor/README.md#独立复算) · [评测证据](experiments/phase-v/monitor/README.md) · [研究档案](docs/README.md)
 
 ## 从一个工程问题开始
 
-运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.release summary --axis activity` 查看工程活动、样本和判定。两条命令均可离线使用。
+运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.snapshots monitor summary --axis activity` 查看工程活动、样本和判定。两条命令均可离线使用。
 
 [扩展目录](experiments/phase-v/extended.jsonl)提供 35 个任务族、254 个任务身份和 1,125 个运行配置。例如，同一条队列规则可以让设计者实现硬件，也可以让验证者检查硬件的每一次输出。两种任务复用接口和激励，交付物承担不同职责。更换初稿或反馈还会产生不同配置。
 
 [标准评测](experiments/phase-v/README.md#五次独立启动的实测基线)覆盖 31 个任务族、122 个配置，快速检查取其中 16 个。运行 `python3 -m research.phase_v.reference` 可离线复算。DeepSeek 在 610 次启动中提交 562 次，获得 549 次二值判定。两份原本通过的设计在帧重启时出错，[修订评分](experiments/phase-v/README.md#复查公开通过和终评通过的两类风险)后正确交付由 310 降至 308。旧版 [27 项基线](experiments/phase-iv6/README.md#跨阶段基线)独立保留。
 
-一份修复能同时解决旧错误、引入新错误。[短控制器实验](docs/short-controls.md#实际求解后还剩多少不同的目标)逐项枚举输入，24 份失败交付里有 21 份出现这种回归。39 份成功交付只对应 15 个行为函数。计算学习数据的多样性需要同时看输入、输出行为和来源。
+[一份视频检查器](experiments/phase-v/monitor/README.md)修好了复位时的报警，却在换行时丢失此前累积的数据。[短控制器实验](docs/short-controls.md#实际求解后还剩多少不同的目标)逐项枚举输入，24 份失败交付里有 21 份出现这种回归。39 份成功交付只对应 15 个行为函数。计算学习数据的多样性需要同时看输入、输出行为和来源。
 
 [同初稿异规格的对照](docs/specification-pairs.md)揭示了另一种风险。一个只会组合相邻任务补丁的程序，无需读取目标规格也能通过 328/372 个修复起点。排除同族补丁后只通过 84 个。为区分局部修复与规则理解，[实测面板](experiments/phase-v/paired/README.md)让两份规格共用初稿。DeepSeek 三轮都答对 43/64，但 16 对共用初稿的问题中，只有 1 对在三轮里都能把两条规则做对。
 

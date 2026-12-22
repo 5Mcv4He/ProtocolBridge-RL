@@ -1,6 +1,8 @@
 # 多任务入口与准入
 
-推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/results/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，62 对多周期问题只计工程验证。
+推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/monitor/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，62 对多周期问题只计工程验证。
+
+[复位观测任务](../experiments/phase-v/monitor/README.md)让显示接口和采样接收器的检查程序分别遵守三种观测规则。18 个可重建起点与规则组合中，6 个已各运行三次，独立于正式面板。
 
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 

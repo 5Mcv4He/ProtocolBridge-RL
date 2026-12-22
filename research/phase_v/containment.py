@@ -13,7 +13,10 @@ PIN = '615565bdc93c3a86f780122d30296f0245b367e40f13b5da42a45354857ef383'
 def metadata(snapshot):
     if snapshot is None:
         return consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
-    from .snapshots import PAIRED
+    from .snapshots import MONITOR,PAIRED
+    if snapshot==MONITOR:
+        return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
+            '2d3cf5949fd5d64854d980c54a3a8e19a1a3011660d3afd85bb391c2987c2889'))
     require(snapshot==PAIRED,'Unknown cohort')
     return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
         '276848bf734d9b317e74199502b714ca02c0699c0d81db2d8634d21f8a32a30e'))
@@ -177,10 +180,12 @@ if __name__=='__main__':
     for name in ('root','identities','tokenizer','out'):
         cli.add_argument(name,type=Path)
     cli.add_argument('--review',action='store_true',help='Include retain-or-change-v1')
-    cli.add_argument('--paired',action='store_true',help='Include the three measured policy waves')
+    cohort = cli.add_mutually_exclusive_group()
+    cohort.add_argument('--monitor',action='store_true',help='Include the follow-up and its diagnostic panel')
+    cohort.add_argument('--paired',action='store_true',help='Include the three measured policy waves')
     args = cli.parse_args()
-    from .snapshots import PAIRED
-    version = PAIRED if args.paired else None
+    from .snapshots import MONITOR,PAIRED
+    version = MONITOR if args.monitor else PAIRED if args.paired else None
     current = version.current if version else release.CURRENT
     extra,parents = [],set()
     if args.review:
@@ -191,6 +196,12 @@ if __name__=='__main__':
             extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
             parents.update(meta['parents'])
         require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
+    if args.monitor:
+        from . import alarm_tasks
+        for key,(row,task,start) in alarm_tasks.panel().items():
+            ref = task.reference(task.bank.engine.design.LEGAL[0],task.level)
+            extra.append((key,policy_audit.messages(task.spec(),'target.sv',start,ref)))
+            parents.update(row['parents'])
     data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra,version))
     args.out.mkdir(parents=True)
     pin = freeze(args.out/'edges.jsonl',data)

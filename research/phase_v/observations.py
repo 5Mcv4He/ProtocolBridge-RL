@@ -28,6 +28,8 @@ def collect(bank,repeats,folder,index,pin,seen,versions,*,partial=False):
         require(ref['batch']==name,'Unrecognized batch')
         docs = list(read(folder/name/'records.jsonl'))
         rules = {'frames':checksum_review,'media':capture_review,'reset':posted_review,'properties':property_review,'slots':slot_cases,'supervisors':edge_review}.get(bank.stem)
+        if bank.stem=='alarm':
+            from . import alarm_disagreement as rules
         sources = [(doc['slot'],doc.get('submission','')) for doc in docs]
         with rules.review(sources) if rules else nullcontext():
             check = interruptions if any(d["schema"]==interruptions.SCHEMA for d in docs) else baseline

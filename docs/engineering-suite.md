@@ -72,4 +72,4 @@ def evaluate_quick(send, prefix):
 
 将比较命令中的目录改为 sessions，模型名改为实际服务标识。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
 
-[规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。两者使用独立的诊断身份，不影响标准面板分数。
+[规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。随后[18 次复位规则求解](../experiments/phase-v/monitor/README.md)检验了修改是否同时保留原有功能。这些诊断不影响标准面板分数。用 `python3 -m research.phase_v.snapshots monitor summary --axis activity` 查询包含诊断的联合统计。
