@@ -71,7 +71,7 @@ def followup(rows):
 
 def build(root,pin,out):
     summary = consume.single(consume.authenticated(root/'summary.jsonl',pin))
-    require(summary['revision']==withdrawal.VERSION,'Rebuild revision with --frames')
+    require(summary['revision'] in (withdrawal.VERSION,'control-boundaries-v4'),'Unrecognized verdict revision')
     rows = list(consume.rows(root,pin))
     added = [r for r in rows if r['phase']=='V']
     require(len({r['trial'] for r in rows})==len(rows),'Non-unique ledger')

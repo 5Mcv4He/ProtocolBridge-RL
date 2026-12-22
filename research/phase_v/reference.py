@@ -10,13 +10,18 @@ INDEX = '95a42b17b933a7106e29381576a4528dff7292667eb1c529e25f5aa96502b2cc'
 CHECKS = '707c6df8725f2e7686858e76ba259b44ae6fb5c1154718751cee6e61f1903e0b'
 
 
-def interact(item,out,send,prefix=None):
+def interact(item,out,send,prefix=None,*,boundaries=False):
     # Preserve the original session including the grade emitted by the frozen driver.
     verdict = suite.interact(item,out,send,prefix)
     if verdict['submitted']:
         src = out/'session/submission'/item['file']
         verdict.update(source=digest(src))
         verdict = revision.apply(item['slot'],src,verdict,prefix)
+    if boundaries:
+        from . import boundary_release
+        if verdict['submitted']:
+            verdict = boundary_release.additional(item['slot']['task'],src,verdict,prefix)
+        verdict['assessment'] = boundary_release.gate.VERSION
     freeze(out/'current.jsonl',[verdict])
     return verdict
 

@@ -13,7 +13,10 @@ PIN = '615565bdc93c3a86f780122d30296f0245b367e40f13b5da42a45354857ef383'
 def metadata(snapshot):
     if snapshot is None:
         return consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
-    from .snapshots import CLOCKED,CONTRAST,MONITOR,PAIRED
+    from .snapshots import BOUNDARIES,CLOCKED,CONTRAST,MONITOR,PAIRED
+    if snapshot==BOUNDARIES:
+        return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
+            '00e8301a725f9827074029a7aee9fe1912677b71ff6dd1d9b656ce2b4d5da3fc'))
     if snapshot==CLOCKED:
         return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
             'b400a4f2951aa57c20250f4ad45d1398e13a903033d533e77a5e22c78c7d3830'))
@@ -191,9 +194,17 @@ if __name__=='__main__':
     cohort.add_argument('--contrast',action='store_true',help='Include comparative verification and fixed rows')
     cohort.add_argument('--monitor',action='store_true',help='Include the follow-up and its diagnostic panel')
     cohort.add_argument('--paired',action='store_true',help='Include the three measured policy waves')
+    cohort.add_argument('--boundaries',action='store_true',help='Protect all probes and six boundary repairs')
+    cli.add_argument('--escape',action='store_true',help='Also protect checker escape probes and parents')
     args = cli.parse_args()
-    from .snapshots import CLOCKED,CONTRAST,MONITOR,PAIRED
+    if args.boundaries:
+        args.clocked = args.escape = args.review = True
+    if args.escape and not (args.clocked and args.review):
+        cli.error('Use --escape with --clocked --review')
+    from .snapshots import BOUNDARIES,CLOCKED,CONTRAST,MONITOR,PAIRED
     version = CLOCKED if args.clocked else CONTRAST if args.contrast else MONITOR if args.monitor else PAIRED if args.paired else None
+    if args.boundaries:
+        version = BOUNDARIES
     current = version.current if version else release.CURRENT
     extra,parents = [],set()
     if args.review:
@@ -227,6 +238,23 @@ if __name__=='__main__':
                 target = design.example(job.parent)
                 del target['rows']
                 extra.append((item['key'],policy_audit.messages(job.spec(),'stimulus.json',job.source(),design.compact(target))))
+    if args.escape:
+        from . import escape_gate
+        for job in escape_gate.design.objects():
+            meta = escape_gate.identity(job)
+            answer = escape_gate.design.compact(job.answer())
+            extra.append((meta['problem'],policy_audit.messages(job.spec(),meta['file'],job.source(),answer)))
+            parents.update(meta['parents'])
+    if args.boundaries:
+        from . import escape_compact,pin_report
+        for job in escape_gate.design.objects():
+            meta,chat = escape_compact.sample(job)
+            extra.append((meta['problem'],chat))
+            parents.update(meta['parents'])
+        for meta,bank,d,spec,src in pin_report.tasks():
+            target = pin_report.gate.fix(d.name,src,meta['trial'])
+            extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],src,target)))
+            parents.update(meta['parents'])
     data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra,version))
     args.out.mkdir(parents=True)
     pin = freeze(args.out/'edges.jsonl',data)

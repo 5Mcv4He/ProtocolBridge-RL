@@ -33,7 +33,7 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 ## 接入 Agent
 
-[标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `research.phase_v.reference.interact(item, out, send, prefix)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。读取返回值或 `current.jsonl` 取得修订评分。底层 `suite.interact` 仅复现冻结旧判。
+[标准面板接口](../research/phase_v/suite.py)的 `suite.roster(quick=True)` 返回快速面板，省略参数返回标准面板。对每个条目调用 `research.phase_v.reference.interact(item, out, send, prefix, boundaries=True)`，其中路径参数为 `pathlib.Path`。由操作者提供 `send(请求序号, 请求体, 超时秒数)`，返回兼容的模型响应字典，自行管理服务凭据和额度。只有请求体可发给求解者。工作目录、评分代码、轨迹和独立验证材料留在可信侧。各次独立求解使用新目录，避免写入旧回执。读取返回值或 `current.jsonl` 取得修订评分。底层 `suite.interact` 仅复现冻结旧判。
 
 [实验记录和复算](../experiments/phase-v/README.md)说明如何按来源、活动和起点读取基线。比较模型时固定配置和重复数，分别核对提交、二值结果与成功。已有公开任务可能被见过，不能单凭通过率推断陌生工程上的表现。
 
@@ -49,10 +49,10 @@ python3 -m research.phase_v.catalog evaluate --extended --view comprehensive --k
 python3 -m research.phase_v.release summary --axis family
 ~~~
 
-[联合重建](../experiments/phase-v/results/README.md#独立复算)完成后，可以查询符合初筛条件的生产配置。25 个结果仍待内容复审。按保守来源分组筛选后，时钟逻辑真实修复对暂时没有合格记录。先前的小批次结果不能沿用到新的分区。
+[联合重建](../experiments/phase-v/pin-faults/README.md#独立复算)完成后，可以查询符合初筛条件的生产配置。25 个结果仍待内容复审。按保守来源分组筛选后，时钟逻辑真实修复对暂时没有合格记录。先前的小批次结果不能沿用到新的分区。
 
 ~~~sh
-P=$(shasum -a 256 experiments/phase-v/current3277.jsonl | cut -d' ' -f1)
+P=$(shasum -a 256 experiments/phase-v/pin-faults/current.jsonl | cut -d' ' -f1)
 python3 -m research.phase_v.catalog list --extended --view production --root joint/revised --sha256 "$P"
 python3 -m research.phase_v.replay offline --prefix "$PB_IV"
 python3 -m research.phase_v.comparison offline/sessions compared.jsonl --model offline-replay --quick
@@ -67,9 +67,9 @@ from research.phase_v import reference, suite
 
 def evaluate_quick(send, prefix):
     for item, slot in suite.schedule(suite.roster(quick=True)):
-        reference.interact(item, Path("sessions") / slot["trial"], send, Path(prefix))
+        reference.interact(item, Path("sessions") / slot["trial"], send, Path(prefix), boundaries=True)
 ~~~
 
-将比较命令中的目录改为 sessions，模型名改为实际服务标识。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
+将比较命令中的目录改为 sessions，模型名改为实际服务标识，并加上 `--boundaries`。该选项要求全部会话使用[页接收和双声道的新边界检查](../experiments/phase-v/pin-faults/README.md)。目录直接评分已启用新检查。复现旧版会话时，同时省略 Python 和比较命令中的边界选项。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
 
 [规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。随后[18 次复位规则求解](../experiments/phase-v/monitor/README.md)检验了修改是否同时保留原有功能。[构造区分两种行为的激励](../experiments/phase-v/contrast/README.md#独立复算)提供 54 次诊断交互及公开格式检查。[共用桥接器初稿](../experiments/phase-v/clocked/README.md#独立复算)提供六次交互及五个可导出的派生起点。这些诊断不影响标准面板分数。用 `python3 -m research.phase_v.snapshots clocked summary --axis activity` 查询包含诊断的联合统计。

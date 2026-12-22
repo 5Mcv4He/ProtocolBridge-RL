@@ -153,3 +153,19 @@ cmp extended-links/summary.jsonl "$R/containment-review.jsonl"
 ~~~
 
 示例中第一题原稿应得 1。把维护问题加入原有两个诊断面板后，[包含关系](../experiments/phase-v/results/containment-review.jsonl)从 513 增至 525 条，62 个面板外正例复审候选未再减少。新增问题本身全部排除在训练候选和正式评测之外。上述对照可离线复算。随后[36 次维护求解](../experiments/phase-v/paired/README.md#原稿可能已经正确)中，已有正确代码仍被修改，12 次中有 2 次改坏了。
+
+## 当错误检查器放过了坏数据
+
+给定一段正常的引脚记录，两份检查器都会在某个时刻误报。指定其中一份，找出它首次误报的周期，并翻转这一拍的一个观察位，让错误检查器漏掉这次破坏。交付的 JSON 记录周期、信号名和位号。两题的初稿和记录完全相同，选择的检查器不同，合法答案也不同。
+
+[33 对诊断题](../experiments/phase-v/pin-faults/README.md)都可从公开材料重建。用以下命令列举任务或导出一题。评测方保管任务标识和答案，只发出工作区中的规格和初稿。将求解者填写的 stimulus.json 交给最后一条命令。空白初稿是无效提交。
+
+~~~sh
+python3 -m research.phase_v.escape_entry list
+T=escape_502cdd9d62c92ae0_A
+python3 -m research.phase_v.escape_entry start --task "$T" --out paired
+python3 -m research.phase_v.escape_compact start --task "$T" --out single
+python3 -m research.phase_v.escape_entry evaluate --task "$T" --src paired/stimulus.json --prefix "$PB_IV"
+~~~
+
+single 只保留目标检查器，使用同一评分命令。每种版本应在独立会话求解。两种题面、配对问题与父稿必须一起隔离。题目旨在测量能否沿着指定的错误实现推导信号，不用于断言独立设计能力。两种题面均未参与真实模型采样。

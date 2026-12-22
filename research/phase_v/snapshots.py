@@ -40,7 +40,14 @@ class Snapshot:
                             summary['scope']['development'],root/'raw',release.FORMAL,reference.INDEX,
                             release.EXTRA,field_evidence.PANEL)
         require(pin==summary['previous'],'Changed original ledger')
-        require(revision.build(root/'raw',pin,prefix,root/'revised',True)==self.current,'Changed revision')
+        if self==BOUNDARIES:
+            from . import boundary_release
+            require(revision.build(root/'raw',pin,prefix,root/'clocked',True)==CLOCKED.current,
+                    'Predecessor changed')
+            require(boundary_release.build(root/'clocked',root/'revised',prefix)==self.current,
+                    'Changed boundary review')
+        else:
+            require(revision.build(root/'raw',pin,prefix,root/'revised',True)==self.current,'Changed revision')
         require(outcomes.build(root/'revised',self.current,root/'results')==self.report,'Report drift')
         return stats['overall']
 
@@ -60,7 +67,10 @@ CONTRAST = Snapshot('contrast','atlas3597.jsonl',
 CLOCKED = Snapshot('clocked','atlas3603.jsonl',
     'b32fc94ded722697f13e54558d9c4f594eaf8562be9bf8a608976b2c8d0d33de',
     'bcb2e0301a4b19ce66cfd2de5d359eba21bc8c88dcfa348609c8f7180d2aaf96')
-VERSIONS = {s.name:s for s in (CLOSED,PAIRED,MONITOR,CONTRAST,CLOCKED)}
+BOUNDARIES = Snapshot('pin-faults','atlas3603.jsonl',
+    '8c5f914d306742261d49426ac191ead3e5ccc1aa722c5ead422a174c38e288d7',
+    '7badc1e00daa823da41d2bd709b974cf1b8589abd8abbf6b4257af64f507219a')
+VERSIONS = {s.name:s for s in (CLOSED,PAIRED,MONITOR,CONTRAST,CLOCKED,BOUNDARIES)}
 
 
 def backfill():
