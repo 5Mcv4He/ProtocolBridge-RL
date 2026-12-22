@@ -8,7 +8,7 @@ from verification_components.rtl_interface_v1 import ports
 from . import sample_wave
 
 
-def sample(pairs):
+def sample(pairs,probe='screen'):
     seen = set()
     for job,doc in pairs:
         a = doc['audit']
@@ -17,7 +17,7 @@ def sample(pairs):
         gap = a['reward']==0 and any(r['reward']==1 and r['source_sha256']==a['source']
                                      for r in doc['public'].values())
         key = job['role'],job['family'],a['reward']
-        if gap or key not in seen or job['stem']=='screen':
+        if gap or key not in seen or job['stem']==probe:
             seen.add(key)
             yield job,doc,'terminal'
             if gap:
@@ -25,14 +25,18 @@ def sample(pairs):
 
 
 def examples(folder,entries,prefix,study=None):
-    for job,doc,stage in sample(sample_wave.sessions(folder,entries,study)):
+    yield from stimuli(sample_wave.sessions(folder,entries,study),entries,prefix,fixture,'screen')
+
+
+def stimuli(documents,entries,prefix,bench,probe):
+    for job,doc,stage in sample(documents,probe):
         bank,item,slot,device = entries[job['config']]
         src = doc['submission']
         require(fingerprint(src)==doc['audit']['source'],'Unmatched candidate')
-        if job['stem']=='screen':
-            words,labels = fixture.design.parse(device,src.encode())
-            material,rtl = fixture.bench(device,[words])
-            facts = fixture.design.classify(device,words,labels)
+        if job['stem']==probe:
+            words,labels = bench.design.parse(device,src.encode())
+            material,rtl = bench.bench(device,[words])
+            facts = bench.design.classify(device,words,labels)
             require(int(all(facts.values()))==doc['audit']['reward'],'Changed report')
             expected = 'pass'
         else:

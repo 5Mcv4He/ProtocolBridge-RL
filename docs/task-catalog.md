@@ -6,6 +6,8 @@
 
 [诊断会话](engineering-suite.md#诊断会话)默认将九组研究任务接入同一接口。374 个配置含扩展目录的 34 个短控制器，不能与目录直接相加。[工程对照导出](../experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)覆盖流控制和生产测试，单独列出可接受答案跨契约复用的范围。
 
+[流控制与仲裁](../experiments/phase-v/stream/study.md)占默认目录中的 76 项，包含 6 条调度规则的设备和记分板，以及 4 项激励任务。
+
 [生产测试](../experiments/phase-v/production-test/study.md)在默认目录的 70 项之外增加 18 个超长程序修复配置、52 个辅助诊断配置。两批都沿用存储器和掉电保持设备，复用原有判据，单列为研究用途。
 
 [采样历史](../experiments/phase-v/sample-history/README.md)另列 72 个硬件与 6 个测试程序配置，覆盖事件计时、有符号滤波和配置掉电保持。96 个公开反馈对照复用同一批硬件问题。[真实求解与故障拆解](../experiments/phase-v/sample-history/study.md)再增加 18 个拆解配置和 12 个波形条件。在合计 204 个研究配置中，有 124 个具备真实求解记录。其余 80 个仅有工程对照，均不计入正式基准。

@@ -24,6 +24,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 如果有两份现成答案，公开测试能否替求解者选出正确的一份？[一次漏采检查](experiments/phase-v/sample-history/README.md)演示怎样在发现错误的同时保留对规格理解的要求。再看[真实波形对照](experiments/phase-v/sample-history/study.md)，即使直接给出电路每一拍的输出，模型仍可能把首次差异填错。[存储器测试](experiments/phase-v/production-test/study.md)则展示了另一种风险，程序变短了，却漏掉本来能检出的故障。
 
+有时交付物本身能工作，却实现了另一套产品要求。[流控制实验](experiments/phase-v/stream/study.md)逐份更换验收规则，在 204 份具有明确引脚结果的交付中找到了 24 份这样的案例。
+
 [存储器和断电保持电路的复测](experiments/phase-v/production-test/README.md)给出另一个判断标准。同一份读回记录，复测前是否重置可能让最短测试从一拍变成七拍。用脚本和两种仿真器可以独立核对这些题。[比较全部最短答案](experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)还能找出哪些题允许交同一份程序。例如，[验证请求是否按时释放](experiments/phase-v/response-probes/README.md)和验证能否立即接收下一个请求，有时可以共用同一组输入。
 
 [原始 91 项需求的复审](experiments/phase-v/results/README.md)补上了全部 32 项缺失观测，仍有 88 项缺少第二个确认来源。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
