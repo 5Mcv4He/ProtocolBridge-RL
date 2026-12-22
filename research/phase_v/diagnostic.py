@@ -19,11 +19,17 @@ def banks():
             stream_entry.PROBES,conflict_entry.RULES,alarm_entry.ALARM,clocked_entry.qualified())
 
 
-def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
+def register(*,short=True,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False):
     entries = {}
     from .catalog import controllers
-    require(sum((adaptive,responses,stereo,channels,search,samples,common))<=1,'Choose one diagnostic panel')
-    if common:
+    require(sum((adaptive,responses,stereo,channels,search,samples,common,split,scope))<=1,'Choose one diagnostic panel')
+    if scope:
+        from .sample_scope import index
+        return index()
+    if split:
+        from .sample_split import BANK
+        sources = (BANK,)
+    elif common:
         from .sample_common import BANK
         from .sample_status import BANK as STATUS
         sources = (BANK, STATUS)
@@ -129,27 +135,27 @@ def _check(entry,out,bound):
                 submitted_tests=statuses)
 
 
-def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
+def audit(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False):
     """Reconstruct public actions and validate receipts, without calling the agent."""
     pin = evidence(out)
     require(pin==v.read(out/'summary.json')['evidence'] and (expected is None or expected==pin),
             'Unrecognized session evidence')
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope)[config]
     with TemporaryDirectory() as tmp:
         result = _check(entry,out,binding(entry,Path(tmp)/'input',prefix))
         require(result==v.read(out/'summary.json'),'Session summary mismatch')
         return result
 
 
-def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False):
+def first_score(config,out,prefix=None,*,expected=None,adaptive=False,responses=False,stereo=False,channels=False,search=False,samples=False,common=False,split=False,scope=False):
     """Operator only. Measure the first edit after the trace has been sealed."""
-    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)
+    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope)
     result = dict(config=config,evidence=summary['evidence'],action=summary['first_edit'],
                   prior_test=summary['test_before_edit'],submitted=summary['submitted'],
                   final_reward=summary['reward'],final_source=summary['source'])
     if summary['first_edit'] is None:
         return dict(result,first=None)
-    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config]
+    entry = register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope)[config]
     suffix = Path(entry[1]['file']).suffix
     src = out/'session'/f"candidate-{summary['first_edit']:02d}{suffix}"
     return dict(result,first=grade_file(entry,src,prefix))
@@ -183,21 +189,25 @@ def interact(config,out,send,prefix=None,*,panel='diagnostic'):
         from . import reference,suite
         item = consume.single(i for i in suite.roster() if i['config']==config)
         return reference.interact(item,out,send,prefix,channels=True)
-    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search','samples','common'),'Unknown session panel')
+    require(panel in ('diagnostic','adaptive','responses','stereo','clockv5','search','samples','common','split','scope'),'Unknown session panel')
     adaptive = panel=='adaptive'
     channels = panel=='clockv5'
     common = panel=='common'
+    scope = panel=='scope'
+    split = panel=='split'
     samples = panel=='samples'
     search = panel=='search'
     stereo = panel=='stereo'
     responses = panel=='responses'
-    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)[config],out,send,prefix)
+    return _run(register(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope)[config],out,send,prefix)
 
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('--prefix',type=Path)
     special = cli.add_mutually_exclusive_group()
+    special.add_argument('--scope',action='store_true',help='Fixed stimulus with and without pin history')
+    special.add_argument('--split',action='store_true',help='Isolate trace prediction from stimulus search')
     special.add_argument('--common',action='store_true',help='Rule-neutral public tests for sample history')
     special.add_argument('--samples',action='store_true',help='Select sampled device and production controls')
     special.add_argument('--channels',action='store_true',help='Use reviewed clocked pairs')
@@ -217,11 +227,13 @@ if __name__=='__main__':
     adaptive = args.adaptive
     channels = args.channels
     common = args.common
+    scope = args.scope
+    split = args.split
     samples = args.samples
     search = args.search
     stereo = args.stereo
     responses = args.responses
-    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common)
+    options = dict(adaptive=adaptive,responses=responses,stereo=stereo,channels=channels,search=search,samples=samples,common=common,split=split,scope=scope)
     if args.action=='list':
         for entry in register(**options).values():
             if not args.panel or entry[0].stem==args.panel:

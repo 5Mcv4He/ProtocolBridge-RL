@@ -33,8 +33,12 @@ def witness(bank, slot, text, prefix):
         return dict(evidence, checks=checks, source=fingerprint(text), trial=slot['trial'])
 
 
-@contextmanager
 def review(bank, candidates, prefix):
+    return _review(bank, candidates, prefix, witness)
+
+
+@contextmanager
+def _review(bank, candidates, prefix, confirm):
     """Limit the historical consistency exception to reproduced discrepancies in this replay."""
     thread = get_ident()
     verified = {}
@@ -56,7 +60,7 @@ def review(bank, candidates, prefix):
             require(matching, 'No matching source')
             for slot, text in matching:
                 if slot['trial'] not in verified:
-                    verified[slot['trial']] = witness(bank, slot, text, prefix)
+                    verified[slot['trial']] = confirm(bank, slot, text, prefix)
             # Compute only the historical process fields without its equality assumption.
             # The recorded terminal zero and all observations stay unchanged.
             return behavior(events, initial, submitted, None)

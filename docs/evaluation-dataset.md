@@ -1,6 +1,6 @@
 # 离线交付与独立消费
 
-[联合基线](../experiments/phase-v/channel-change/README.md#独立复算)从多个冻结产品重建 17,541 条研究记录，17,446 条具有完整交互。加上[配对诊断增量](../experiments/phase-v/clock-wave/README.md)共 17,907 条，17,812 条完整交互。增量单独读取，整组排除在训练候选之外。历史奖励与修订评分分别保留。应从新台账读取 current_reward 和 eligibility，防止将已撤销的 35 项成功混入正例。用 [短控制入口](short-controls.md)提取经过复验的实际修复对，用[配对诊断](specification-pairs.md)识别共用代码与等价行为。回放、工程参考和实际采样分开。下文保留早期独立包的消费方法。
+[联合基线](../experiments/phase-v/channel-change/README.md#独立复算)从多个冻结产品重建 17,541 条研究记录，17,446 条具有完整交互。加上[配对诊断增量](../experiments/phase-v/clock-wave/README.md)和[采样历史研究](../experiments/phase-v/sample-history/study.md)两批共 774 条，合计 18,315 条，18,220 条完整交互。增量单独读取，整组排除在训练候选之外。历史奖励与修订评分分别保留。应从新台账读取 current_reward 和 eligibility，防止将已撤销的 35 项成功混入正例。用 [短控制入口](short-controls.md)提取经过复验的实际修复对，用[配对诊断](specification-pairs.md)识别共用代码与等价行为。回放、工程参考和实际采样分开。下文保留早期独立包的消费方法。
 
 [工程对照样本](../experiments/phase-v/session/README.md#同一答案能解决多少个不同问题)用于检查评分器和数据隔离。导出前按完整输入和可接受答案核验。它们单独存放，不进入真实试次统计。
 

@@ -1,4 +1,4 @@
-"""Operator-side sample history registry. No assessed-model observations yet."""
+"""Operator-side sample history registry. See sample_release for later model observations."""
 from pathlib import Path
 
 from research.phase_iv6.coverage import digest, read, require
