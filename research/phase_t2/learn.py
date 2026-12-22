@@ -50,7 +50,7 @@ def chosen(net,data):
     return losses(net,data)[0]
 
 def offline(root,out,j,net,tok,opt):
-    folder=root/'preferences'
+    folder=root/j.get('pool','preferences')
     assert sha(folder/'receipt.json')==j['receipt']
     receipt=read(folder/'receipt.json')
     def data(part):
@@ -64,7 +64,7 @@ def offline(root,out,j,net,tok,opt):
     random.Random(47).shuffle(ids)
     ids=ids[:j['count']]
     source=[dataset[i]for i in ids]
-    assert all(x['origin']=='opposite_rule' for x in source+valid[::2])
+    assert all(x['origin'] in ('opposite_rule','strict21_rollout') for x in source+valid[::2])
     assert not {x['prompt']for x in source}&{x['prompt']for x in valid}
     data=[paired(tok,x)for x in source+valid]
     start=time.monotonic()

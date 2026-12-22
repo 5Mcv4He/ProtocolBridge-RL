@@ -21,6 +21,11 @@ def seal(root,t1):
         amended=read(root/'extended.json')
         assert specs['agents']==amended['agents'] and specs['repairs'].items()<=amended['repairs'].items()
         specs=amended
+    for tag in ('mined-roster','agent-roster'):
+        if (root/(tag+'.json')).exists():
+            v=read(root/(tag+'.json'))
+            assert specs['repairs'].items()<=v['repairs'].items() and set(specs['agents'])<=set(v['agents'])
+            specs=v
     jobs=[]
     native=sha(root/'native.jsonl')
     def identity(name):
