@@ -49,3 +49,14 @@ python3 -m research.phase_v.host_results joined-host \
   join-production/identities.jsonl join-flow/identities.jsonl join-probes/identities.jsonl \
   join-stops/identities.jsonl joined-capture/identities.jsonl
 ~~~
+
+## 写对之后发生了什么
+
+在 144 次电路和断言求解的 591 次编辑中，54 个会话曾经写出通过原终评的版本，最后有 51 次正确交付。其余三次有两种不同的经过。
+
+- 两次双路入队任务都用完了三次公开测试。检查器在动作 13、被检查电路在动作 10 和 11 写出了正确版本，之后又被改坏。一个会话未提交，另一个提交了失败版本。
+- 补齐时隙断言在最后一个动作才写对。还剩一次测试额度，已经用完全部 16 个动作，无法提交。
+
+这四份中间稿的同版公开测试都没有送达。事后分别重放公开测试、追加独立事件检查或断言表检查，并做了[四次工业复验](intermediate-vcs.jsonl)。四份都通过，原始奖励、工业终稿覆盖和模型试次数不变。出现这些问题的会话数很少，不能据此推算增加测试预算的效果。
+
+运行 `python3 -m research.phase_v.edit_review "$PB_IV"` 从两组模型交互重建选择过程并核对工业回执。分析使用了终评，只可用于离线复核，不能当作模型当时可用的版本选择策略。
