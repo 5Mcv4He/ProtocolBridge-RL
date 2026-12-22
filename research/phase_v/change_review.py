@@ -12,10 +12,10 @@ PROMPT = ('Review target.sv against the requirements below. It may already compl
           'Submit the full module, unchanged if appropriate.\n\n')
 
 
-def cases(root):
+def cases(root,pin=release.CURRENT):
     folder = release.DATA/'results'
     rows = list(consume.authenticated(folder/'rule-response.jsonl',PIN))
-    parents = rp.drafts(root)
+    parents = rp.drafts(root,pin)
     panel = consume.authenticated(folder/'rule-pairs.jsonl',rp.PIN)
     for (bank,p,q),base in zip(rp.pairs(),panel,strict=True):
         require(base['tasks']==[p.name,q.name],'Contract drift')

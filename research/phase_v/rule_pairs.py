@@ -48,10 +48,10 @@ def surfaces(bank,left,right):
     return tuple(sim.edge_audit.separate(sim.pack(shape,seq,want,1)) for want in (a,b))
 
 
-def drafts(root):
+def drafts(root,pin=release.CURRENT):
     sources = defaultdict(list)
     if root:
-        for r in consume.rows(root,release.CURRENT,phase='V',study_role='development'):
+        for r in consume.rows(root,pin,phase='V',study_role='development'):
             if r['category']=='transition_mismatch' and r['current_reward']==0 and r['reward']==0:
                 sources[r['task']].append(r)
     return sources

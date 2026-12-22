@@ -10,11 +10,22 @@ from . import consume,counterfactual as cf,diversity,policy_audit,release,rule_p
 PIN = '615565bdc93c3a86f780122d30296f0245b367e40f13b5da42a45354857ef383'
 
 
-def samples(root):
-    meta = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
-    require(meta['root']==release.CURRENT and meta['tokenizer']==sem.VOCAB and
+def metadata(snapshot):
+    if snapshot is None:
+        return consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+    from .snapshots import PAIRED
+    require(snapshot==PAIRED,'Unknown cohort')
+    return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
+        '276848bf734d9b317e74199502b714ca02c0699c0d81db2d8634d21f8a32a30e'))
+
+
+def samples(root,snapshot=None):
+    base = snapshot.validate()[0] if snapshot else release.summary()
+    manifest = snapshot.development if snapshot else release.DEVELOPMENT
+    meta = metadata(snapshot)
+    require(meta['root']==(snapshot.current if snapshot else release.CURRENT) and meta['tokenizer']==sem.VOCAB and
             meta['template']==sem.TEMPLATE,'Incompatible format')
-    scope = dict(release.summary()['scope'],manifest=release.DEVELOPMENT.name,
+    scope = dict(base['scope'],manifest=manifest.name,
                  formal_index=release.FORMAL.relative_to(release.DATA),
                  extra_index=release.EXTRA.relative_to(release.DATA))
     for _,d in diversity.documents(release.DATA,scope):
@@ -24,7 +35,7 @@ def samples(root):
         yield t,policy_audit.messages(start['spec.md'],file,start[file],d.get('submission',''))
     for p,arm,m in cf.enrollment():
         yield m['problem'],cf.public(p,arm)+[dict(role='assistant',content=p.source('good').strip())]
-    parents = rp.drafts(root)
+    parents = rp.drafts(root,meta['root'])
     rows = consume.authenticated(release.DATA/'results/rule-pairs.jsonl',rp.PIN)
     for (bank,left,right),r in zip(rp.pairs(),rows,strict=True):
         if r['parent']:
@@ -67,21 +78,21 @@ def matches(needles,prompts,width=6):
                         yield key,pid
 
 
-def graph(root,ids,encode,extra=()):
-    report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+def graph(root,ids,encode,extra=(),snapshot=None):
+    report = metadata(snapshot)
     known = {r['trial']:r for r in consume.authenticated(ids,report['identities'])}
     prompts,labels = {},{}
     owners,readers = defaultdict(list),defaultdict(list)
     texts,answers = {},{}
     tags = {}
-    for trial,chat in chain(samples(root),extra):
+    for trial,chat in chain(samples(root,snapshot),extra):
         require(trial not in tags,'Repeated sample')
         old = known.pop(trial,None)
         pid,answer,key = fields(chat,encode)
         prompt = sem.key(pid)
         if old:
             require(old['prompt']==prompt and ('label' not in old or old['label']==key),'Token drift')
-            tags[trial] = 'standard' if old['study_role']=='standard' else (
+            tags[trial] = old['study_role'] if old['study_role'] in ('standard','diagnostic') else (
                 'outside' if old['eligibility'] and not old['panel_collision'] else 'other')
         else:
             tags[trial] = 'diagnostic'
@@ -125,12 +136,12 @@ def closure(records,edges,held):
                 remaining=sorted(candidates-blocked))
 
 
-def partition(root,ids,edges,ancestors=()):
-    report = consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
+def partition(root,ids,edges,ancestors=(),snapshot=None):
+    report = metadata(snapshot)
     rows = list(consume.authenticated(ids,report['identities']))
-    protected = {x['trial'] for x in consume.rows(root,release.CURRENT,phase='V')
+    protected = {x['trial'] for x in consume.rows(root,report['root'],phase='V')
                  if x['eligibility']['shares_reserved_group'] or x['eligibility']['shares_benchmark']
-                 or x['study_role']=='standard'}
+                 or x['study_role'] in ('standard','diagnostic')}
     for edge in edges:
         for field in ('owners','readers'):
             protected.update(t for t,role in edge[field].items() if role=='diagnostic')
@@ -142,7 +153,7 @@ def partition(root,ids,edges,ancestors=()):
                 sensitivity_ge8=closure(rows,[x for x in edges if x['length']>=8],protected|parents))
 
 
-def summarize(rows):
+def summarize(rows,pin=release.CURRENT):
     counts = defaultdict(set)
     block = set()
     for r in rows:
@@ -155,7 +166,7 @@ def summarize(rows):
                     block.add(a)
                 if bv=='outside' and av in ('standard','diagnostic'):
                     block.add(b)
-    return dict(root=release.CURRENT,links=len(rows),
+    return dict(root=pin,links=len(rows),
                 methods=Counter('+'.join(r['matches']) for r in rows),
                 by_direction=[dict(length=k,relation=d,edges=len(s)) for (k,d),s in sorted(counts.items())],
                 further_exclusions=sorted(block))
@@ -166,17 +177,21 @@ if __name__=='__main__':
     for name in ('root','identities','tokenizer','out'):
         cli.add_argument(name,type=Path)
     cli.add_argument('--review',action='store_true',help='Include retain-or-change-v1')
+    cli.add_argument('--paired',action='store_true',help='Include the three measured policy waves')
     args = cli.parse_args()
+    from .snapshots import PAIRED
+    version = PAIRED if args.paired else None
+    current = version.current if version else release.CURRENT
     extra,parents = [],set()
     if args.review:
         from .change_review import cases
-        for meta,spec,start,(base,bank,d,p,q) in cases(args.root):
+        for meta,spec,start,(base,bank,d,p,q) in cases(args.root,current):
             # Use the starting text as a reference only when it already passes.
             ref = start if meta['starter_reward'] else d.source(bank.engine.design.LEGAL[1])
             extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
             parents.update(meta['parents'])
         require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
-    data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra))
+    data = list(graph(args.root,args.identities,sem.chatml(args.tokenizer),extra,version))
     args.out.mkdir(parents=True)
     pin = freeze(args.out/'edges.jsonl',data)
-    print(freeze(args.out/'summary.jsonl',[dict(summarize(data),edges=pin,partition=partition(args.root,args.identities,data,parents))]))
+    print(freeze(args.out/'summary.jsonl',[dict(summarize(data,current),edges=pin,partition=partition(args.root,args.identities,data,parents,version))]))

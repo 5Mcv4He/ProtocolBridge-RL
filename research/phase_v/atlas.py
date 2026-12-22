@@ -12,6 +12,10 @@ from . import observations,consolidate,calibration,workbench,history,links,sensi
 DATA = calibration.DATA
 ORIGINAL = 'ed42f80ed43f3d62ef1eb996216789df2d414cdcd830b7f463533564e0d49c31'
 ROLES = dict(consolidate.ROLES, **{
+    'conflict_fifo':('storage','one-place FIFO','full replacement under simultaneous pop'),
+    'conflict_status':('registers','sticky interrupt','simultaneous event and clear'),
+    'conflict_lease':('data_movement','DMA lease','same-edge release and reacquisition'),
+    'conflict_divider':('control','two-phase divider','tick relative to sync'),
     'quadrature_decoder':('sensor','sampled encoder','cyclic direction and illegal transitions'),
     'temperature_trip':('sensor','threshold alarm','hysteresis and edge qualification'),
     'dma_threshold':('data_movement','descriptor issuer','free-count qualification and pending priority'),
@@ -69,6 +73,12 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         if name=='compact':
             from .pulse_entry import PULSE
             bank = PULSE
+        elif name=='conflict':
+            from .conflict_entry import RULES
+            bank = RULES
+        elif name=='review':
+            from .maintenance import REVIEW
+            bank = REVIEW
         elif name=='sensor':
             from .sensor_entry import SENSOR
             bank = SENSOR
@@ -78,7 +88,10 @@ def load(ledger,edits,folder,manifest,request_ids=None):
         reports[name] = dict(calibration.report(rows,batches),full_repetitions=rep,
                              scope='partial third wave' if partial else 'complete' if rep else 'first-wave prefix')
         for r in rows:
-            r.update(component=name,study_role='development')
+            if name in ('conflict','review'):
+                r.update(component=name,study_role='diagnostic',exclude=True)
+            else:
+                r.update(component=name,study_role='development')
         added.extend(rows)
     require(len(seen)==sum(r['requests'] for r in added),'Requests do not reconcile')
     for r in added:
