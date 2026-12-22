@@ -180,7 +180,10 @@ def run(root,assets,t1,model,out,j):
         assert j['policy']==initial
         write(root/('lab-opened-'+j['source']+'.json'),dict(policy=initial,data=j['data']))
     before=digest(net.trainable_parameters())
-    stats=train(root,assets,out,j,net,tok,opt,cfg)if phase=='train' else evaluate(root,assets,out,j,net,tok)
+    runner=train
+    if j.get('method')=='balanced':
+        from .balanced import train as runner
+    stats=runner(root,assets,out,j,net,tok,opt,cfg)if phase=='train' else evaluate(root,assets,out,j,net,tok)
     write(out/'result.json',dict(stats,start=initial,before=before,peak=mx.get_peak_memory()))
 
 if __name__=='__main__':run(*map(Path,sys.argv[1:6]),json.loads(sys.argv[6]))

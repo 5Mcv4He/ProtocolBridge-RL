@@ -119,7 +119,7 @@ def summarize(root):
         for stage in ['dev-','locked-']:
             compare(stage,a,b,['all-both-paired','all-matched','all-multi','all-local','all-equiv','all-wordstable']+
                     (['transfer-both-paired','transfer-multi','native-native']if stage=='locked-'else []))
-    for a,b in [('pair','lab-terminal'),('lab-silent','lab-terminal'),('lab-terminal','lab-evidence'),
+    for a,b in [('pair','lab-terminal'),('lab-teacher','lab-balanced'),('lab-balanced','lab-warm'),('lab-silent','lab-terminal'),('lab-terminal','lab-evidence'),
                 ('lab-terminal','lab-test'),('lab-teacher','lab-dpo'),('lab-teacher','lab-terminal')]:
         compare('lab-locked-',a,b,['real-strict','real-joint','real-informative'])
     numeric={}
