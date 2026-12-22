@@ -82,11 +82,47 @@ def audit(rows):
     return totals
 
 
+def isolation(root):
+    """Join after selection. Never use the verifier or holdout as a search signal."""
+    from collections import Counter
+    from . import snapshots
+
+    records = list(p.consume.rows(root,snapshots.BOUNDARIES.current,phase='V'))
+    index = {r['trial']:r for r in records}
+    donors = pool()
+    require(len(records)==len(index) and all(index[t]['task']==task and
+            index[t]['initial']==start and index[t]['source']==p.fingerprint(text)
+            for t,(task,start,text) in donors.items()),'Archive provenance drift')
+    by_product = {}
+    for name in ('positive_for_review','outside_reserve','outside_panels'):
+        chosen = {t for t,r in index.items() if r['eligibility']['positive_for_review']
+                  and r['eligibility'][name]}
+        files = {index[t]['source'] for t in chosen}
+        by_product[name] = dict(trials=len(chosen),files=len(files),
+            trial_overlap=len(chosen.intersection(donors)),
+            file_overlap=len(files.intersection(index[t]['source'] for t in donors)),
+            largest_group=max(Counter(index[t]['joint'] for t in chosen).values(),default=0),
+            activities=dict(Counter(index[t]['activity'] for t in chosen)))
+    sampled = [index[t] for t in donors]
+    require(all(r['joint'] and r['submitted'] for r in sampled),'Missing provenance')
+    return dict(root=snapshots.BOUNDARIES.current,donors=len(sampled),
+                files=len({r['source'] for r in sampled}),groups=len({r['joint'] for r in sampled}),
+                shares_reserved_group=sum(r['eligibility']['shares_reserved_group'] for r in sampled),
+                shares_benchmark=sum(r['eligibility']['shares_benchmark'] for r in sampled),
+                outcomes=dict(Counter(f"{r['reward']}->{r['current_reward']}" for r in sampled)),
+                phase_views=by_product)
+
+
 if __name__=='__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('out',nargs='?',type=Path)
     parser.add_argument('--prefix',type=Path)
+    parser.add_argument('--joint',type=Path,help='Audit exposure against the revised joint ledger')
     args = parser.parse_args()
+    if args.joint:
+        require(args.out and not args.prefix,'Provide only a new output and the joint root')
+        print(freeze(args.out,[isolation(args.joint)]))
+        raise SystemExit
     if args.out:
         require(args.prefix is not None,'Provide an Icarus prefix for a new evaluation')
         print(freeze(args.out,list(run(args.prefix))))

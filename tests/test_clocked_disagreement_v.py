@@ -29,6 +29,23 @@ class SharedDraft(unittest.TestCase):
         with self.assertRaises(ValueError):
             exclusion.audit(rows)
 
+    def test_isolation_ledger(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path/'summary.jsonl').write_text('{}')
+            with self.assertRaises(ValueError):
+                exclusion.isolation(path)
+        path = exclusion.report.BASE/'isolation.jsonl'
+        row = gap.consume.single(gap.consume.authenticated(path,
+            'f70337783099956692ca07bc0778425ab232ea2d5bd7e4965520d200d0c27cb8'))
+        self.assertEqual(sum(row['outcomes'].values()),row['donors'])
+        self.assertEqual(row['phase_views']['positive_for_review']['trial_overlap'],row['outcomes']['1->1'])
+        for key in ('outside_reserve','outside_panels'):
+            view = row['phase_views'][key]
+            self.assertEqual(sum(view['activities'].values()),view['trials'])
+            self.assertEqual((view['trial_overlap'],view['file_overlap']),(0,0))
+
     def test_lifecycle_controls(self):
         path = exclusion.report.BASE/'lifecycle.jsonl'
         rows = gap.consume.authenticated(path,
