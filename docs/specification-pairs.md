@@ -77,6 +77,8 @@ python3 -m research.phase_v.counterfactual score results.jsonl --answers answers
 
 [当前配对判据](../experiments/phase-v/channel-change/transition.jsonl)对其中 16 个声道接收问题再加一项检查。接收了七位就换声道，新位不能补齐旧字节。[11 份真实反例](../experiments/phase-v/channel-change/README.md)说明即使选对了两种合法行为中的一种，也可能违反共有的工程要求。新增测评使用 `clocked_entry --channels`，Agent 接口使用 `diagnostic.interact` 的 `panel="clockv5"`。
 
+[三轮配对方案](../experiments/phase-v/clock-wave/README.md)将早期桥接器另列，对其余 61 对按轮次检查两份终稿和首次编辑，禁止跨轮次挑选成功稿配对。
+
 以下命令导出第一对的一个成员并评分。仅向模型提供 task 目录下的两个文件，评分在独立可信环境运行。直接提交原稿应得到 0。终局与保留检查通过后还要经过修订和同引脚对照。
 
 ~~~sh
