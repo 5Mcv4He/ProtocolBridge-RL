@@ -37,6 +37,39 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 [实验记录和复算](../experiments/phase-v/README.md)说明如何按来源、活动和起点读取基线。比较模型时固定配置和重复数，分别核对提交、二值结果与成功。已有公开任务可能被见过，不能单凭通过率推断陌生工程上的表现。
 
+### 诊断会话
+
+[诊断入口](../research/phase_v/diagnostic.py)把九组共 374 个研究配置接入同一种回调。包括多周期修复、流控制、短控制器、测试生成与读回诊断。它与扩展目录有重叠，不改变 Standard 或 Quick。下面的命令从同初稿冲突面板取一份任务。运行环境与前面相同，使用新目录。最后一行故意给初稿评分。
+
+```bash
+python3 -m research.phase_v.diagnostic list --panel conflict > cases.jsonl
+C=$(python3 -c 'import json; print(json.loads(open("cases.jsonl").readline())["config"])')
+python3 -m research.phase_v.diagnostic start "$C" draft
+python3 -m research.phase_v.diagnostic --prefix "$PB_IV" score "$C" draft/target.sv
+```
+
+接入自己的模型时，操作者调用以下函数。将上面取得的配置摘要作为 config 传入。回调 send 与标准面板使用同一签名，响应要提供实际服务标识、唯一响应身份及用量。仅将请求体发送给隔离的求解器。面板清单、工作目录、答案、日志和独立评分均留在操作者一侧。使用标准面板的配置摘要时传入 panel="standard"，沿用修订边界检查和原会话格式。
+
+```python
+from pathlib import Path
+from research.phase_v import diagnostic
+
+def evaluate(config, send, prefix):
+    out = Path("one-session")
+    result = diagnostic.interact(config, out, send, Path(prefix))
+    return result, diagnostic.first_score(config, out, Path(prefix),
+                                          expected=result["evidence"])
+```
+
+诊断面板每个会话最多 16 个动作、16 次请求、3 次公开测试。调用前保存请求，异常时保留原目录，不自动重试。成功封存后，请单独保存返回的 evidence 摘要。用下列命令复验已结束的诊断会话。省略 --expected 时只能验证当前目录内部一致性。
+
+```bash
+python3 -m research.phase_v.diagnostic --prefix "$PB_IV" audit "$C" one-session --expected "$PIN"
+python3 -m research.phase_v.diagnostic --prefix "$PB_IV" first "$C" one-session --expected "$PIN"
+```
+
+first 在会话关闭后对首次编辑另行评分，记录此前是否已收到测试反馈。没有编辑时返回空值。终局和保留检查分列，只有终局决定原始奖励。[对照实验](../experiments/phase-v/session/README.md)解释为什么需要保留这些差别。
+
 ## 扩展目录和离线对照
 
 `--extended` 在冻结的综合目录外纳入 34 个短控制条件。总计 [1,125 个运行配置](../experiments/phase-v/extended.jsonl)、254 个任务身份、35 个任务族。默认标准面板和快速面板不变。下面先导出一个编码器任务，原稿提交应得到 0。
