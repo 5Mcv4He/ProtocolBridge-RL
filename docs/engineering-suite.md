@@ -72,4 +72,6 @@ def evaluate_quick(send, prefix):
 
 将比较命令中的目录改为 sessions，模型名改为实际服务标识，并加上 `--boundaries`。该选项要求全部会话使用[页接收和双声道的新边界检查](../experiments/phase-v/pin-faults/README.md)。目录直接评分已启用新检查。复现旧版会话时，同时省略 Python 和比较命令中的边界选项。附加 `--recheck fresh --prefix "$PB_IV"` 可在新目录重评提交。模型名由操作者提供，不能独立证明服务身份。标准面板须同时去掉两处 Quick 选项。比较器要求完整位置清单，按配置、来源、任务族和活动等给出变化。
 
+[公开测试选答对照](../experiments/phase-v/selection/README.md)把首选、试错后选择和仅测共有行为分开报告，并复核了 648 次历史求解的首次编辑与终稿。
+
 [规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。随后[18 次复位规则求解](../experiments/phase-v/monitor/README.md)检验了修改是否同时保留原有功能。[构造区分两种行为的激励](../experiments/phase-v/contrast/README.md#独立复算)提供 54 次诊断交互及公开格式检查。[共用桥接器初稿](../experiments/phase-v/clocked/README.md#独立复算)提供六次交互及五个可导出的派生起点。这些诊断不影响标准面板分数。用 `python3 -m research.phase_v.snapshots clocked summary --axis activity` 查询包含诊断的联合统计。
