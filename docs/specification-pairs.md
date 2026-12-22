@@ -4,6 +4,8 @@
 
 这里给出两个研究面板和一组[维护任务](#该修复还是该保留)。短方程适合穷举，一拍之外的队列、外设和总线要按时间检查。[真实求解](../experiments/phase-v/paired/README.md)覆盖全部 64 个短控制问题和 12 个维护问题，各三次。其中的复位错误还产生了[三种观测规则和 18 次新求解](../experiments/phase-v/monitor/README.md)。62 对多周期设计与检查器问题已完成工程对照。[总线设计先导](../experiments/phase-v/clocked/README.md)在其中一对上使用共用错误稿，各求解三次。[从这批对象派生的验证任务](../experiments/phase-v/contrast/README.md)另有 54 次真实启动，检查相同初稿会不会泄漏可重复使用的答案。它们与[已测标准套件](engineering-suite.md)分开。所有结果只反映给定契约和输入范围。
 
+[复测前是否重置](../experiments/phase-v/production-test/README.md)用全部最短答案划分配对。9 对不存在共用正确答案，其中 1 对仍能由预先见过候选库的程序靠公开试错答对两侧。评测应同时保留首次答案。
+
 [三种策略共用一份初稿](../experiments/phase-v/stream/README.md)把相同输入扩展到记分板看到的引脚。固定补丁能修好全部 12 份局部状态错误，却只能通过 4 份共用错误。两种结果都是程序对照。[允许公开试错](../experiments/phase-v/selection/README.md)后，相同初稿不再足以隔离规格理解。[从检索库删除配对双方的历史交付](../experiments/phase-v/selection/README.md#如果候选库里没有同题交付)后，固定程序从 72/124 降至 0/124。建议同时隔离两侧任务的全部起点，并将首次编辑与终稿分开统计。
 
 ## 为什么要把修复成绩拆开看

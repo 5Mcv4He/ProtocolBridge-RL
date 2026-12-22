@@ -20,6 +20,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [同初稿异规格的对照](docs/specification-pairs.md)揭示了另一种风险。一个只会组合相邻任务补丁的程序，无需读取目标规格也能通过 328/372 个修复起点。排除同族补丁后只通过 84 个。为区分局部修复与规则理解，[实测面板](experiments/phase-v/paired/README.md)让两份规格共用初稿。DeepSeek 三轮都答对 43/64，但 16 对共用初稿的问题中，只有 1 对在三轮里都能把两条规则做对。[公开测试也能帮助程序选答案](experiments/phase-v/selection/README.md)。在另一个多周期面板中，脚本忽略规格内容，仅凭历史提交和公开测试就同时答对了 21/62 对。
 
+[存储器和断电保持电路的复测](experiments/phase-v/production-test/README.md)给出另一个判断标准。同一份读回记录，复测前是否重置可能让最短测试从一拍变成七拍。用脚本和两种仿真器可以独立核对这些题。
+
 [原始 91 项需求的复审](experiments/phase-v/results/README.md)补上了全部 32 项缺失观测，仍有 88 项缺少第二个确认来源。[一份寄存器反例](experiments/phase-iv6/consolidation.md)展示了为什么修掉第一个错误后还要检查其余字节。若想直接试做验证任务，可以从[检查串行读响应](experiments/phase-iv6/README.md#读响应的检查器能识别哪些错误)开始。
 
 [逐拍检查示例](experiments/phase-iv6/README.md#从系统行为到逐拍检查)提供电源控制、时间戳、数据搬运和数字滤波的开发任务。

@@ -21,14 +21,14 @@ def roster():
     require(next(cases,None) is None,'Unregistered assignment')
 
 
-def prepare(root):
+def prepare(root,assignments=roster):
     root.mkdir()
-    for meta,_,slot,bank in roster():
+    for meta,_,slot,bank in assignments():
         bank.bind(slot,root/meta['problem'])
 
 
-def measure(root,answers,prefix):
-    inputs = list(roster())
+def measure(root,answers,prefix,assignments=roster):
+    inputs = list(assignments())
     expected = {meta['problem']+meta['suffix'] for meta,_,_,_ in inputs}
     require({x.name for x in answers.iterdir()}<=expected,'Unexpected answer')
     for meta,p,slot,bank in inputs:
