@@ -37,11 +37,25 @@ def export(root,tools,dest):
     table(dest,'substitutions',changed)
     controls=read(root/'v2/manifest.json')
     assert all(sha(root/'v2'/k)==v for k,v in controls.items())
+    from transformers import AutoTokenizer
+    from research.phase_t1.fit import encode_row
+    tok=AutoTokenizer.from_pretrained(tools/'models/qwen-coder-15-q4',local_files_only=True)
+    seen_inputs=set()
+    seen_labels=set()
     costs=[]
     for split in ('train','dev','valid','locked'):
+        inputs=set()
+        labels=set()
         for i,x in enumerate(load(root/'v2'/(split+'.jsonl'))):
+            ids,cut=encode_row(tok,x)
+            inputs.add(tuple(ids[:cut]))
+            labels.add(tuple(ids[cut:]))
             costs.append(dict(split=split,i=i,object=x['object'],contract=x['contract'],group=x['group'],
-                              side=x['side'],form=x['form'],edit=x['edit'],errors=x['errors'],characters=len(x['initial'])))
+                              side=x['side'],form=x['form'],edit=x['edit'],errors=x['errors'],characters=len(x['initial']),
+                              context=cut,labels=len(ids)-cut))
+        assert not (inputs & seen_inputs or labels & seen_labels)
+        seen_inputs.update(inputs)
+        seen_labels.update(labels)
     table(dest,'costs',costs)
     lab=load(root/'lab-train.jsonl')
     for f in sorted((root/'runs').glob('*/done.json')):
@@ -87,7 +101,7 @@ def export(root,tools,dest):
         state=read(end/'state.json')
         assert sha(end/'adapters.safetensors')==state['adapters'] and sha(end/'optimizer.safetensors')==state['optimizer']
         states.append(dict(name=name,initial=params,final=state['adapters'],optimizer=state['optimizer'],
-            step=state['step'],log=sha(d/'steps.jsonl'),order=sha(d/'order.json') if j['module']=='fit' else None))
+            step=state['step'],validation=state.get('valid'),log=sha(d/'steps.jsonl'),order=sha(d/'order.json') if j['module']=='fit' else None))
     by={x['name']:x['final']for x in states}
     for f in (root/'runs').glob('*/done.json'):
         j=read(f)['job'];r=read(f.parent/'model/result.json')
@@ -103,7 +117,23 @@ def export(root,tools,dest):
         deliveries.append(dict(name=j['name'],**proof))
     assert len(deliveries)==len(list(root.glob('*opened-*.json')))
     table(dest,'openings',deliveries)
-    write(dest/'identities.json',dict(v2=controls,native=sha(root/'native.jsonl'),lab=read(root/'lab.json'),
+    events=[]
+    for f in sorted((root/'interruptions').glob('*/audit.json')):
+        a=read(f)
+        j=next(j for j in locked if j['name']==a['job'])
+        guard=f.parent/'attempt/guard.json'
+        assert a['guard']==sha(guard) and a['plan']==sha(root/'plans/sealed.json')
+        assert a['outputs']==0 and not list((f.parent/'attempt/model').glob('*'))
+        assert a['receipt']==sha(f.parent/('lab-opened-'+j['source']+'.json'))
+        assert a['policy']==j['policy'] and a['data']==j['data']
+        assert a['reason']==read(guard)['guard_stop']=='sustained_memory_or_response_pressure'
+        events.append({k:a[k] for k in ('job','plan','policy','data','receipt','guard','outputs','seconds','reason')})
+    if events:table(dest,'interruptions',events)
+    models={}
+    for name in ('pilot05','pair21'):
+        cfg=read(root/'runs'/name/'model/config.json')
+        models[name]={k:cfg[k]for k in ('model','parameters','trainable','lora','max_length','types')}
+    write(dest/'identities.json',dict(v2=controls,models=models,native=sha(root/'native.jsonl'),lab=read(root/'lab.json'),
             prefs=read(root/'preferences/receipt.json'),mined=sha(root/'mined/receipt.json'),seal=sha(root/'plans/sealed.json')))
     print('verified',len(probes),len(changed),len(states),len(deliveries))
 

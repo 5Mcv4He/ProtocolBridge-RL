@@ -32,6 +32,26 @@ def paired(a,b):
     return dict(n=len(a),objects=len(by),before=sum(a.values()),after=sum(b.values()),wins=wins,
                 losses=losses,delta=(wins-losses)/len(a),interval=[boot[100],boot[3900]])
 
+def budgets(jobs):
+    """Training loop counts. Agent samples count individual actions, not episodes."""
+    by=defaultdict(list)
+    for x in jobs:
+        kind=x['kind']
+        if not x['steps']:continue
+        if kind=='fit':key='repair-sft'
+        elif kind=='agent':
+            key='diagnosis-'+('rl' if int(x['episodes']) else 'dpo' if x['method']=='dpo' else 'sft')
+        else:
+            key='repair-'+('rl' if x['samples'] else 'continue' if x['method']=='chosen'
+                           else 'reverse' if x['method']=='reverse' else 'dpo')
+        by[key].append(x)
+    out={}
+    for key,rows in by.items():
+        out[key]=dict(n=len(rows),peak=max(int(x['peak'])for x in rows),
+            **{k:sum(float(x[k]or 0)for x in rows)for k in
+               ('tokens','answers','steps','wall','seconds','ref_seconds','ref_tokens','samples','episodes','generated')})
+    return out
+
 def summarize(root):
     jobs={x['name']:x for x in read(root,'jobs')}
     formal=[x for k,x in jobs.items() if 'smoke' not in k]
@@ -144,7 +164,7 @@ def summarize(root):
                     group([dict(x,relation='short' if int(x['chosen'])<int(x['rejected'])else 'long' if int(x['chosen'])>int(x['rejected'])else 'equal')for x in g],'relation').items()})
     for name,rows in group(read(root,'episodes'),'run').items():
         numeric[name]['episodes']={k:sum(float(x[k])for x in rows) for k in ('strict','score','joint','informative')}
-    return dict(totals=totals,runs=runs,diagnosis=diagnosis,comparisons=comparisons,numeric=numeric)
+    return dict(totals=totals,budgets=budgets(formal),runs=runs,diagnosis=diagnosis,comparisons=comparisons,numeric=numeric)
 
 if __name__=='__main__':
     s=summarize(Path(sys.argv[1]))

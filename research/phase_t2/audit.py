@@ -136,8 +136,9 @@ def export(root,tools,dest):
         assert g['exit_code']==0 and not g['guard_stop'] and sha(d/'result.json')==read(f)['result']
         r=read(d/'result.json')
         tables['jobs'].append(dict(name=name,plan=read(f)['plan'],kind=kind,size=j['size'],seed=j.get('seed'),
-           method=j.get('method',j.get('arm')),lr=j.get('lr',.0002 if kind=='fit' else None),source=j.get('source'),
+           method=j.get('method',Path(j.get('arm','')).name),lr=j.get('lr',.0002 if kind=='fit' else None),source=j.get('source'),
            result=sha(d/'result.json'),wall=g['seconds'],rss=g['peak_rss'],swap=g['peak_swap_growth'],available=g['min_available'],
+           pressure_in=g['before']['kernel_pressure'],pressure_out=g['after']['kernel_pressure'],response=g['peak_response_seconds'],
            **{k:r.get(k) for k in ('peak','steps','start','end','tokens','answers','samples','generated','prompt_tokens','generation','verification','episodes','seconds','ref_seconds','ref_tokens','policy')}))
         if kind=='evaluate':
             tasks=load(root/('v2/'+j['panel']+'.jsonl'))
@@ -154,7 +155,8 @@ def export(root,tools,dest):
                 if x['calls']:assert x['actual']==query(t,x['first'],tools/'icarus')
                 z=adjudicate(t,x['actual'],x['second'])
                 assert all(x[k]==v for k,v in z.items())
-                tables['diagnosis'].append(dict(run=name,**{k:v for k,v in x.items()if k not in ('actual','observation','first','second')}))
+                tables['diagnosis'].append(dict(run=name,**{k:x[k] for k in ('bound','calls','fresh','generated','id','informative','inputs','joint',
+                      'level','mode','object','process','seconds','strict','submitted','supported')}))
         else:audit_steps(root,tools,j,d,tables)
     dest.mkdir()
     for name,rows in tables.items():
