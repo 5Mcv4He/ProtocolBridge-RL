@@ -74,4 +74,4 @@ def evaluate_quick(send, prefix):
 
 [公开测试选答对照](../experiments/phase-v/selection/README.md)把首选、试错后选择和仅测共有行为分开报告，并复核了 648 次历史求解的首次编辑与终稿。
 
-[规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。随后[18 次复位规则求解](../experiments/phase-v/monitor/README.md)检验了修改是否同时保留原有功能。[构造区分两种行为的激励](../experiments/phase-v/contrast/README.md#独立复算)提供 54 次诊断交互及公开格式检查。[共用桥接器初稿](../experiments/phase-v/clocked/README.md#独立复算)提供六次交互及五个可导出的派生起点。这些诊断不影响标准面板分数。用 `python3 -m research.phase_v.snapshots clocked summary --axis activity` 查询包含诊断的联合统计。
+[规格敏感性诊断](specification-pairs.md)另提供单拍逻辑和完整模块的配对测评。[已运行面板](../experiments/phase-v/paired/README.md)包括 192 次短控制和 36 次维护求解。随后[18 次复位规则求解](../experiments/phase-v/monitor/README.md)检验了修改是否同时保留原有功能。[构造区分两种行为的激励](../experiments/phase-v/contrast/README.md#独立复算)提供 54 次诊断交互及公开格式检查。[共用桥接器初稿](../experiments/phase-v/clocked/README.md#独立复算)提供六次交互及五个可导出的派生起点。这些诊断不影响标准面板分数。用 `python3 -m research.phase_v.snapshots pin-faults summary --axis activity` 查询纳入边界复核的联合统计。[工业执行对账](../experiments/phase-v/selection/README.md#工业复核覆盖多少原始提交)另计编译、仿真和去重后的历史提交。

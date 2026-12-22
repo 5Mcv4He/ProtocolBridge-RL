@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from research.phase_v import common_feedback as feedback,public_selection as blind
-from research.phase_v import selection_report as report,neutral_bridge as bridge
+from research.phase_v import selection_report as report,neutral_bridge as bridge,selection_industry as industry
 
 
 class Selection(unittest.TestCase):
@@ -57,6 +57,27 @@ class Selection(unittest.TestCase):
         affected = {p.name for b,g,m,t in bridge.fixtures() for p in g}
         self.assertEqual(len(missed),8)
         self.assertEqual(affected,missed)
+
+    def test_bound_industrial_retrieval(self):
+        rows = report.data('industrial')
+        deliveries = {r['task']:r['delivery'] for r in rows}
+        files = deliveries
+        ledger = {t:dict(task=t,source=s) for t,s in files.items()}
+        self.assertEqual(industry.matches(ledger,files,rows),set(files))
+        for change in (rows[1:],rows+[rows[0]],[dict(rows[0],task='other')]+rows[1:]):
+            with self.assertRaises(ValueError):
+                industry.matches(ledger,files,change)
+        task = rows[0]['task']
+        with self.assertRaises(ValueError):
+            industry.matches(dict(ledger,alias=ledger[task]),dict(files,alias=files[task]),rows)
+
+    def test_submission_overlap(self):
+        prior = industry.prior_trials()
+        old = industry.consume.single(industry.consume.read(report.BASE.parent/'pin-faults/industry.jsonl'))
+        new = industry.consume.single(industry.consume.read(report.BASE/'industry.jsonl'))
+        self.assertEqual(len(prior.union(old['added'],new['rechecked'])),new['trial_bound'])
+        self.assertEqual(new['added'],[])
+        self.assertEqual(new['increment']['VCS']['jobs'],sum(new['controls'].values()))
 
     def test_prior_responses(self):
         r = report.history(report.data('first'))
