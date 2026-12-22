@@ -81,7 +81,7 @@ def approved(rows):
     return {key:sem.key(sorted(values)) for key,values in groups.items()}
 
 
-def review(root,ids,codec,baseline,prefix,*,additional=()):
+def review(root,ids,codec,baseline,prefix,*,additional=(),alternatives=None):
     original,edges = previous(baseline)
     pin = c.metadata(V)['identities']
     historical = {r['trial']:r for r in consume.authenticated(ids,pin)}
@@ -116,7 +116,16 @@ def review(root,ids,codec,baseline,prefix,*,additional=()):
     expected = approved(exported)
     report,contracts = {},{}
     holds = set()
-    for meta,chats in chain(incoming(),((r,[r['messages']]) for r in additions)):
+    def extra_chats(row):
+        chat = row['messages']
+        yield chat
+        if alternatives is not None:
+            for other in alternatives(row):
+                require(other[:2]==chat[:2] and len(other)==3 and other[2]['role']=='assistant',
+                        'Alternative changed the input')
+                yield other
+
+    for meta,chats in chain(incoming(),((r,extra_chats(r)) for r in additions)):
         pid = meta['problem']
         require(pid not in seen and pid not in report,'Duplicate problem')
         contracts[pid] = meta['template'],meta['contract']

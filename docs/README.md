@@ -6,6 +6,8 @@
 
 [同一份读回记录，复测前要不要重新上电](../experiments/phase-v/production-test/README.md)展示如何从设备状态推导下一步测试，并用答案集合排查评测捷径。
 
+[第二拍读完，为什么还占着位置](../experiments/phase-v/response-probes/README.md)从两份真实错误实现推导中途取消测试，解释为什么只测正常结束会漏掉缺陷。
+
 [测完一批芯片，什么时候值得改变下一条指令？](../experiments/phase-v/adaptive/README.md)比较固定程序、按读数停测与改变后续指令。
 
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。

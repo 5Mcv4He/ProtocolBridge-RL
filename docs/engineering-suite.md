@@ -43,6 +43,8 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 另有 32 个[自适应测试配置](../experiments/phase-v/adaptive/README.md)，可用 `python3 -m research.phase_v.diagnostic --adaptive list` 查询。在下面的 start、score、audit、first 等子命令前加 `--adaptive`，使用新面板的配置编号和交付文件 `policy.json`。Python 回调使用 `interact(..., panel="adaptive")`，复核使用 `audit(..., adaptive=True)` 和 `first_score(..., adaptive=True)`。默认面板与正式基准不变。
 
+运行 `python3 -m research.phase_v.diagnostic --responses list` 可查看 [30 个响应与取消测试配置](../experiments/phase-v/response-probes/README.md)。追加 `--panel responses` 选合法设备规则，或 `--panel cancellation` 选来自历史错误的故障隔离。下列子命令前使用 `--responses`，交付文件为 `stimulus.json`。会话使用 `interact(..., panel="responses")`，复核使用 `audit(..., responses=True)` 和 `first_score(..., responses=True)`。这些控制与来源稿一起隔离。
+
 ```bash
 python3 -m research.phase_v.diagnostic list --panel conflict > cases.jsonl
 C=$(python3 -c 'import json; print(json.loads(open("cases.jsonl").readline())["config"])')
