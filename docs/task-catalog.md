@@ -2,6 +2,8 @@
 
 推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/pin-faults/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，多周期问题有[一对完成共用初稿求解](../experiments/phase-v/clocked/README.md)，其余 61 对只计工程验证。另有[检查器诊断和边界修复](../experiments/phase-v/pin-faults/README.md)，33 对观察任务与六个修复起点可独立评分，尚未计入正式目录或模型样本。
 
+[分发与报文合并](../experiments/phase-v/stream/README.md)另外提供 72 个设备与记分板起点、4 个最短测试生成任务。开放和工业对照已经复验，尚无模型求解。
+
 [对比两种设备行为](../experiments/phase-v/contrast/README.md)提供 31 道定位、31 道激励生成和 18 道序列缩减题。只读波形和反事实配对是诊断变体。三类设备已接受真实求解，缩减题只有工程对照。
 
 [复位观测任务](../experiments/phase-v/monitor/README.md)让显示接口和采样接收器的检查程序分别遵守三种观测规则。18 个可重建起点与规则组合中，6 个已各运行三次，独立于正式面板。

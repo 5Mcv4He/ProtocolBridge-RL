@@ -2,6 +2,8 @@
 
 [工程生产与复查](../experiments/phase-v/results/README.md)使用两种身份。运行配置冻结规格、初稿、判据和交互额度，求解试次另存版本历史。研究者还可以把多个问题按工程来源、故障行为和目标行为关联。[反事实生成器](specification-pairs.md)从同一份实际失败稿出发，为两种规则生成不同的问题身份。求解者只见单题公开文件，可信评测端校验父稿、规则差异和两侧合法对照。[诊断轨迹](../experiments/phase-v/paired/README.md)单独标记，保留父任务、输入和交付摘要，不参与训练候选筛选。[波形对比](../experiments/phase-v/contrast/README.md)把已验证的两套设计与对应检查器装在同一个仿真平台上，检查模型交付的激励能否区分不同规则。[复位窗口检查](../experiments/phase-v/monitor/README.md)另行记录局部行为、换规则复验和真实交付的终评。[桥接器时序诊断](../experiments/phase-v/clocked/README.md)用独立周期表区分提前启动和延迟响应。[引脚扰动和交付窗口](../experiments/phase-v/pin-faults/README.md)进一步区分观察到的输出有误、真实请求变化和同拍状态冲突。受影响的原始奖励、修订判决和正例资格分别保存。诊断结果与私有验收信息均不回流给求解者。
 
+[流控制任务](../experiments/phase-v/stream/README.md)从同一行为契约派生设备、记分板和诊断测试。诊断侧独立压缩控制状态，再用真实 RTL 检查提交的每一拍。
+
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 
 [短控制生产路径](short-controls.md#把同一个验证流程迁移到新规则)把逐输入规则与受限表达式编译分开。编码器和温度保护器共用求值器、仿真适配器和数据分区检查。开发样本只保存本身有权看到的输入。
