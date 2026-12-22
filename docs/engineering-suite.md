@@ -41,6 +41,8 @@ python3 -m research.phase_v.catalog evaluate --key v-5115592ac4c95a --src sensor
 
 [诊断入口](../research/phase_v/diagnostic.py)把九组共 374 个研究配置接入同一种回调。包括多周期修复、流控制、短控制器、测试生成与读回诊断。它与扩展目录有重叠，不改变 Standard 或 Quick。下面的命令从同初稿冲突面板取一份任务。运行环境与前面相同，使用新目录。最后一行故意给初稿评分。
 
+另有 32 个[自适应测试配置](../experiments/phase-v/adaptive/README.md)，可用 `python3 -m research.phase_v.diagnostic --adaptive list` 查询。在下面的 start、score、audit、first 等子命令前加 `--adaptive`，使用新面板的配置编号和交付文件 `policy.json`。Python 回调使用 `interact(..., panel="adaptive")`，复核使用 `audit(..., adaptive=True)` 和 `first_score(..., adaptive=True)`。默认面板与正式基准不变。
+
 ```bash
 python3 -m research.phase_v.diagnostic list --panel conflict > cases.jsonl
 C=$(python3 -c 'import json; print(json.loads(open("cases.jsonl").readline())["config"])')

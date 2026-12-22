@@ -19,10 +19,14 @@ def banks():
             stream_entry.PROBES,conflict_entry.RULES,alarm_entry.ALARM,clocked_entry.qualified())
 
 
-def register(*,short=True):
+def register(*,short=True,adaptive=False):
     entries = {}
     from .catalog import controllers
-    sources = banks() + (tuple(controllers().values()) if short else ())
+    if adaptive:
+        from .adaptive_entry import BANK
+        sources = (BANK,)
+    else:
+        sources = banks() + (tuple(controllers().values()) if short else ())
     for bank in sources:
         for item,slot,problem in bank.catalog():
             cid = item['config']
@@ -105,27 +109,27 @@ def _check(entry,out,bound):
                 submitted_tests=statuses)
 
 
-def audit(config,out,prefix=None,*,expected=None):
+def audit(config,out,prefix=None,*,expected=None,adaptive=False):
     """Reconstruct public actions and validate receipts, without calling the agent."""
     pin = evidence(out)
     require(pin==v.read(out/'summary.json')['evidence'] and (expected is None or expected==pin),
             'Unrecognized session evidence')
-    entry = register(short=True)[config]
+    entry = register(adaptive=adaptive)[config]
     with TemporaryDirectory() as tmp:
         result = _check(entry,out,binding(entry,Path(tmp)/'input',prefix))
         require(result==v.read(out/'summary.json'),'Session summary mismatch')
         return result
 
 
-def first_score(config,out,prefix=None,*,expected=None):
+def first_score(config,out,prefix=None,*,expected=None,adaptive=False):
     """Operator only. Measure the first edit after the trace has been sealed."""
-    summary = audit(config,out,prefix,expected=expected)
+    summary = audit(config,out,prefix,expected=expected,adaptive=adaptive)
     result = dict(config=config,evidence=summary['evidence'],action=summary['first_edit'],
                   prior_test=summary['test_before_edit'],submitted=summary['submitted'],
                   final_reward=summary['reward'],final_source=summary['source'])
     if summary['first_edit'] is None:
         return dict(result,first=None)
-    entry = register(short=True)[config]
+    entry = register(adaptive=adaptive)[config]
     suffix = Path(entry[1]['file']).suffix
     src = out/'session'/f"candidate-{summary['first_edit']:02d}{suffix}"
     return dict(result,first=grade_file(entry,src,prefix))
@@ -159,13 +163,15 @@ def interact(config,out,send,prefix=None,*,panel='diagnostic'):
         from . import reference,suite
         item = consume.single(i for i in suite.roster() if i['config']==config)
         return reference.interact(item,out,send,prefix,boundaries=True)
-    require(panel=='diagnostic','Unknown session panel')
-    return _run(register(short=True)[config],out,send,prefix)
+    require(panel in ('diagnostic','adaptive'),'Unknown session panel')
+    adaptive = panel=='adaptive'
+    return _run(register(adaptive=adaptive)[config],out,send,prefix)
 
 
 if __name__=='__main__':
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('--prefix',type=Path)
+    cli.add_argument('--adaptive',action='store_true',help='Use the separate adaptive test panel')
     actions = cli.add_subparsers(dest='action',required=True)
     actions.add_parser('list').add_argument('--panel')
     for action,arg in [('start','out'),('score','src'),('audit','out'),('first','out')]:
@@ -175,14 +181,15 @@ if __name__=='__main__':
         if action in ('audit','first'):
             sub.add_argument('--expected')
     args = cli.parse_args()
+    adaptive = args.adaptive
     if args.action=='list':
-        for entry in register(short=True).values():
+        for entry in register(adaptive=adaptive).values():
             if not args.panel or entry[0].stem==args.panel:
                 print(json.dumps(describe(entry)))
     elif args.action=='start':
-        binding(register(short=True)[args.config],args.out,args.prefix)
+        binding(register(adaptive=adaptive)[args.config],args.out,args.prefix)
     elif args.action=='score':
-        print(json.dumps(grade_file(register(short=True)[args.config],args.src,args.prefix)))
+        print(json.dumps(grade_file(register(adaptive=adaptive)[args.config],args.src,args.prefix)))
     else:
         fn = audit if args.action=='audit' else first_score
-        print(json.dumps(fn(args.config,args.out,args.prefix,expected=args.expected)))
+        print(json.dumps(fn(args.config,args.out,args.prefix,expected=args.expected,adaptive=adaptive)))

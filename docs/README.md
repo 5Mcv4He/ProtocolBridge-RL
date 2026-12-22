@@ -6,6 +6,8 @@
 
 [同一份读回记录，复测前要不要重新上电](../experiments/phase-v/production-test/README.md)展示如何从设备状态推导下一步测试，并用答案集合排查评测捷径。
 
+[测完一批芯片，什么时候值得改变下一条指令？](../experiments/phase-v/adaptive/README.md)比较固定程序、按读数停测与改变后续指令。
+
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 
 这里帮助读者从工程问题进入机制、代码和证据。当前总览以[首页](../README.md)、[任务目录](task-catalog.md)、[可独立读取的数据集](evaluation-dataset.md)与[冻结交换库存](../experiments/cross-model-v1/paired-study/sweeps-0888.json)为准；研究报告中的“当前”属于各自冻结阶段。历史结果不因新功能出现而改写。

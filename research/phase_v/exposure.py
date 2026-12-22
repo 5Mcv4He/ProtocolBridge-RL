@@ -81,7 +81,7 @@ def approved(rows):
     return {key:sem.key(sorted(values)) for key,values in groups.items()}
 
 
-def review(root,ids,codec,baseline,prefix):
+def review(root,ids,codec,baseline,prefix,*,additional=()):
     original,edges = previous(baseline)
     pin = c.metadata(V)['identities']
     historical = {r['trial']:r for r in consume.authenticated(ids,pin)}
@@ -109,11 +109,14 @@ def review(root,ids,codec,baseline,prefix):
                 index[k,identity[k]].add(owner)
     require(historical.keys()<=seen,'Missing history')
     exported = stream_product.examples(encode,prefix)+manufacturing.examples(encode,prefix)
+    # Optional increments are reviewed together with the entire frozen bank.
+    additions = list(additional)
+    exported.extend(additions)
     sem.isolate(exported,strict=True)
     expected = approved(exported)
     report,contracts = {},{}
     holds = set()
-    for meta,chats in incoming():
+    for meta,chats in chain(incoming(),((r,[r['messages']]) for r in additions)):
         pid = meta['problem']
         require(pid not in seen and pid not in report,'Duplicate problem')
         contracts[pid] = meta['template'],meta['contract']

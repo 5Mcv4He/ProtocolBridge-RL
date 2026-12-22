@@ -6,6 +6,8 @@
 
 [测试程序和复测](../experiments/phase-v/production-test/README.md)共享状态搜索与硬件观测。搜索器给出最短成本及全部等价答案，提交时在硬件模型上重新执行。按答案交集检查不同规格能否共用交付。
 
+[自适应测试](../experiments/phase-v/adaptive/README.md)在同一设备模型上生成分支策略。生成器保留每种故障的路径长度，评分器独立计算整批最低成本，逐对检查测试机是否在拿到不同读数之前就选择了不同指令。
+
 [流控制任务](../experiments/phase-v/stream/README.md)从同一行为契约派生设备、记分板和诊断测试。诊断侧独立压缩控制状态，再用真实 RTL 检查提交的每一拍。
 
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
