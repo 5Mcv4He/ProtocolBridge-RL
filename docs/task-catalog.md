@@ -1,6 +1,6 @@
 # 多任务入口与准入
 
-推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/contrast/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，62 对多周期问题只计工程验证。
+推荐查看[扩展目录](../experiments/phase-v/extended.jsonl)。其中 1,125 项配置对应 254 个任务身份、35 个任务族，含正式面板和研究配置。[逐项复核](../experiments/phase-v/clocked/obligations.jsonl)保留原 91 项需求。另列[规格敏感性研究](specification-pairs.md)中的 64 个有限问题、62 对多周期问题和 6 对维护问题，其中短控制和维护题均有[三次真实交互](../experiments/phase-v/paired/README.md)，多周期问题有[一对完成共用初稿求解](../experiments/phase-v/clocked/README.md)，其余 61 对只计工程验证。
 
 [对比两种设备行为](../experiments/phase-v/contrast/README.md)提供 31 道定位、31 道激励生成和 18 道序列缩减题。只读波形和反事实配对是诊断变体。三类设备已接受真实求解，缩减题只有工程对照。
 

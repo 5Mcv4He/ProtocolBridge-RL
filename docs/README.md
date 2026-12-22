@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-首次使用可先读[一次复位修复怎样引入跨行错误](../experiments/phase-v/monitor/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时可对照[同一初稿下的两份规格](specification-pairs.md)和[只改一位就不能沿用的答案](../experiments/phase-v/contrast/README.md)。下文入口保留原始研究版本及当时的统计范围。
+首次使用可先读[一次复位修复怎样引入跨行错误](../experiments/phase-v/monitor/README.md)，再按[工程操作指南](engineering-suite.md)提交文件、接入模型或离线比较。识别任务捷径时可对照[同一初稿下的两份规格](specification-pairs.md)和[只改一位就不能沿用的答案](../experiments/phase-v/contrast/README.md)。[当前联合结果](../experiments/phase-v/clocked/README.md)包含最新的桥接器诊断。下文入口保留原始研究版本及当时的统计范围。
 
 [统一评测入口](engineering-suite.md)提供任务查询、起点导出、终局评分和标准面板的模型接入方法。[五次启动的基线](../experiments/phase-v/README.md#五次独立启动的实测基线)分别保留原判和修订结果。[短控制逻辑和真实修复对](short-controls.md)提供独立的行为枚举、分词核验与分区消费入口。
 

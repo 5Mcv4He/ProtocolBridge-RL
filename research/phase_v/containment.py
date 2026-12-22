@@ -13,7 +13,10 @@ PIN = '615565bdc93c3a86f780122d30296f0245b367e40f13b5da42a45354857ef383'
 def metadata(snapshot):
     if snapshot is None:
         return consume.single(consume.authenticated(release.DATA/'results/diversity.jsonl',PIN))
-    from .snapshots import CONTRAST,MONITOR,PAIRED
+    from .snapshots import CLOCKED,CONTRAST,MONITOR,PAIRED
+    if snapshot==CLOCKED:
+        return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
+            'b400a4f2951aa57c20250f4ad45d1398e13a903033d533e77a5e22c78c7d3830'))
     if snapshot==CONTRAST:
         return consume.single(consume.authenticated(snapshot.directory/'diversity.jsonl',
             '7d8f4f302b9420b41a623cae86be7e1c2c8b5d9087b559af4252abe0ee3570ce'))
@@ -184,12 +187,13 @@ if __name__=='__main__':
         cli.add_argument(name,type=Path)
     cli.add_argument('--review',action='store_true',help='Include retain-or-change-v1')
     cohort = cli.add_mutually_exclusive_group()
+    cohort.add_argument('--clocked',action='store_true',help='Include the clocked pilot')
     cohort.add_argument('--contrast',action='store_true',help='Include comparative verification and fixed rows')
     cohort.add_argument('--monitor',action='store_true',help='Include the follow-up and its diagnostic panel')
     cohort.add_argument('--paired',action='store_true',help='Include the three measured policy waves')
     args = cli.parse_args()
-    from .snapshots import CONTRAST,MONITOR,PAIRED
-    version = CONTRAST if args.contrast else MONITOR if args.monitor else PAIRED if args.paired else None
+    from .snapshots import CLOCKED,CONTRAST,MONITOR,PAIRED
+    version = CLOCKED if args.clocked else CONTRAST if args.contrast else MONITOR if args.monitor else PAIRED if args.paired else None
     current = version.current if version else release.CURRENT
     extra,parents = [],set()
     if args.review:
@@ -200,13 +204,13 @@ if __name__=='__main__':
             extra.append((meta['problem'],policy_audit.messages(spec,meta['file'],start,ref)))
             parents.update(meta['parents'])
         require(len(extra)==12 and len(parents)==6,'Incomplete additional panel')
-    if args.monitor or args.contrast:
+    if args.monitor or args.contrast or args.clocked:
         from . import alarm_tasks
         for key,(row,task,start) in alarm_tasks.panel().items():
             ref = task.reference(task.bank.engine.design.LEGAL[0],task.level)
             extra.append((key,policy_audit.messages(task.spec(),'target.sv',start,ref)))
             parents.update(row['parents'])
-    if args.contrast:
+    if args.contrast or args.clocked:
         from .contrast_entry import design,identity
         from .contrast_fixed import FULL
         from .contrast_order import LAST
