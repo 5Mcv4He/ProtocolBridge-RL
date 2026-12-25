@@ -57,3 +57,30 @@ class Reuse(unittest.TestCase):
         self.assertEqual([r[0] for r in qualify(job)['results']],[0,1])
         self.assertEqual(job.grade('1')[0],1)
         self.assertIsNone(job.grade('4')[0])
+
+    def test_activity(self):
+        from research.phase_vi.activity import WORDS, objectives, transitions, assess
+        values=[''.join(str(x%2) for x in (w[-1],w[0])) for w in WORDS]
+        scores=objectives(values)
+        self.assertEqual(scores,transitions(values))
+        self.assertEqual(assess(scores,(0,1,0))[0],1)
+        self.assertEqual(assess(scores,(0,0,0))[0],0)
+
+    def test_cut(self):
+        from research.phase_vi.review import review,rows
+        t=review()['totals']
+        self.assertEqual((t['launches'],t['pass'],t['fail'],t['null']),(54,16,26,12))
+        self.assertEqual((t['requests'],t['tokens'],t['submitted']),(435,1210994,48))
+        self.assertEqual(len(rows('structural')),60)
+        self.assertEqual(len(rows('mapped')),15)
+        self.assertEqual(sum(d['reused']!=d['fresh'] for d in rows('fresh')),1)
+        self.assertTrue(all(d['fresh']==d['industrial'] for d in rows('fresh')))
+
+    def test_pin(self):
+        from research.phase_vi.review import rows,ROOT
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            (folder/'pins.json').write_bytes((ROOT/'pins.json').read_bytes())
+            (folder/'trials.ndjson').write_text('{}\n')
+            with self.assertRaises(ValueError):
+                rows('trials',folder)
