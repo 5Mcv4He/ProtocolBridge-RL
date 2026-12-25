@@ -1,5 +1,7 @@
 # 从一次提交查到工程证据
 
+[工程资产再利用实验](../experiments/phase-vi/README.md)单列新会话、历史复验和衍生关系，未计入下方历史合并口径。
+
 想找一份修复成功的真实交付，先看当时给了什么奖励，再看后续复验是否还认可。例如 `frames-round1-033` 的原始轨迹保留成功记录，但修订判据将它判为失败。用终稿做示范之前，还需排除与预留和评测材料相连的样本。
 
 [查询程序](../research/phase_v/registry.py) · [冻结索引](../experiments/phase-v/trial-index.jsonl) · [需求对照](../experiments/phase-v/probe-study/stopping/requirements.jsonl) · [研究扩展](../experiments/phase-v/probe-study/stopping/extensions.jsonl)

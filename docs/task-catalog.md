@@ -1,5 +1,7 @@
 # 多任务入口与准入
 
+[从已有 RTL 生成新题](eda-reuse.md)介绍如何验证版本差异、设计翻转测试和定位锁存器。这些研究任务单独登记，未进入下列正式套件。
+
 [接收与入队任务](../experiments/phase-v/capture/README.md)提供 UART 四倍采样、双路事件队列、SWD 主机读响应三种设计的 36 个研究配置。每个接口有两个互相冲突的行为规则，分别交付电路和独立检查器。[队列测试额度对照](../experiments/phase-v/queue-budget/README.md)复用其中八项，各增加一种测试上限，工程要求不变。同一 SWD 主机还有[六个局部断言契约](../experiments/phase-v/host/README.md)，比较触发时刻与故障类型。它们单独登记，不计入下方冻结的扩展目录。
 
 [按任务族查实测记录](trial-index.md)可区分当前基准、探索试次和已撤销的历史成功。

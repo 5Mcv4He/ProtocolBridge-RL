@@ -1,3 +1,4 @@
+import unittest.mock
 import json
 import os
 import tempfile
@@ -76,6 +77,19 @@ class Reuse(unittest.TestCase):
         self.assertEqual(sum(d['reused']!=d['fresh'] for d in rows('fresh')),1)
         self.assertTrue(all(d['fresh']==d['industrial'] for d in rows('fresh')))
 
+    def test_report(self):
+        from research.phase_vi.review import ROOT,review
+        from hashlib import sha256
+        for name,digest in json.loads((ROOT/'pins.json').read_text()).items():
+            self.assertEqual(sha256((ROOT/name).read_bytes()).hexdigest(),digest)
+        report=(ROOT/'README.md').read_text().splitlines()
+        stats=review()
+        for key,total in [*stats['batches'].items(),('合计',stats['totals'])]:
+            line=next(row for row in report if row.startswith('| '+key+' |'))
+            keys=('launches','submitted','pass','fail','null','requests','tokens')
+            self.assertEqual([int(v.strip().replace(',','')) for v in line.split('|')[3:-1]],
+                             [total[k] for k in keys])
+
     def test_pin(self):
         from research.phase_vi.review import rows,ROOT
         with tempfile.TemporaryDirectory() as d:
@@ -84,3 +98,30 @@ class Reuse(unittest.TestCase):
             (folder/'trials.ndjson').write_text('{}\n')
             with self.assertRaises(ValueError):
                 rows('trials',folder)
+
+    def test_distinct_answers(self):
+        from research.phase_vi.review import rows
+        from research.phase_vi.diversity import describe
+        entries={d['task']:d for d in rows('sequence-index')}
+        self.assertEqual(len(entries),729)
+        stats=describe(entries)
+        self.assertEqual((stats['answers']['distinct'],stats['words']['distinct']),(524,113))
+        self.assertEqual(stats['connected']['largest'],676)
+
+    def test_reject_changed_batch(self):
+        from research.phase_vi.batch import execute
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            altered=root/'case.ndjson'
+            altered.write_text(json.dumps(dict(family='io',task='status',lineage='local',
+                                  id='1',spec='s',source='fragment')))
+            with unittest.mock.patch.dict(os.environ,{'IV':d,'VL':d,'YS':str(altered)}):
+                for exe in ('iverilog','vvp','verilator_bin'):
+                    folder=root/'bin'
+                    folder.mkdir(exist_ok=True)
+                    (folder/exe).touch()
+                first=execute(altered,root/'run')
+                self.assertEqual(first,execute(altered,root/'run'))
+                write(root/'run'/'fake'/'gate',{})
+                with self.assertRaises(ValueError):
+                    execute(altered,root/'run')
