@@ -57,6 +57,7 @@ python3 -m research.phase_vi.batch --input work/intake/intake.ndjson work/intake
 
 ```sh
 p=research.phase_vi
+python3 -m $p.uart work/inventory.db
 python3 -m $p.sources work/inventory.db work/repository
 python3 -m $p.screen work/inventory.db work/tool1.db
 python3 -m $p.pipeline analyze work/inventory.db work/tool1.db work/analysis
@@ -70,6 +71,6 @@ python3 -m $p.recycle $d/trials.ndjson $d/controls.ndjson work/rebuild2
 python3 -m $p.recycle $d/trials.ndjson $d/controls.ndjson work/rebuild3 --batch recycle
 ```
 
-最后两条命令从实际编辑中选择与原行为不同、错误输入最少且有负对照的版本。平局按编辑顺序选择。它们重建下一代任务，不增加真实试次。[逐对来源](../experiments/phase-vi/sequence-index.ndjson)把两个历史编辑、完整答案集合摘要、仅输入的解集摘要和保守连接分开记录。工业复核须使用已授权工具和匹配的库。[结构检查脚本](../research/phase_vi/elaborate.tcl)由可信启动器绑定顶层和工艺库。报告仅提供可公开的证据摘要，无法用开放工具复建商业映射数据。
+最后两条命令从实际编辑中选择与原行为不同、错误输入最少且有负对照的版本。平局按编辑顺序选择。它们重建下一代任务，不增加真实试次。[逐对来源](../experiments/phase-vi/sequence-index.ndjson)把两个历史编辑、完整答案集合摘要、仅输入的解集摘要和保守连接分开记录。uart 命令从原始索引恢复两种帧格式的所有版本与对照，重跑开放测试并检查历史工业活动回执。工业复核须使用已授权工具和匹配的库。[结构检查脚本](../research/phase_vi/elaborate.tcl)由可信启动器绑定顶层和工艺库。报告仅提供可公开的证据摘要，无法用开放工具复建商业映射数据。
 
 研究结果、成本和反例见[生产实测](../experiments/phase-vi/README.md)。

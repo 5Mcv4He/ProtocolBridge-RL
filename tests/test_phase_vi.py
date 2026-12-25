@@ -90,6 +90,16 @@ class Reuse(unittest.TestCase):
             self.assertEqual([int(v.strip().replace(',','')) for v in line.split('|')[3:-1]],
                              [total[k] for k in keys])
 
+    def test_uart_census(self):
+        from research.phase_vi.review import rows
+        cases=rows('uart')
+        self.assertEqual(len(cases),26)
+        self.assertEqual(len({(d['task'],d['sha']) for d in cases}),26)
+        finals=[d for d in cases for _,kind,_ in d['parents'] if kind=='submission']
+        self.assertEqual((len(finals),len({d['sha'] for d in finals})),(16,14))
+        self.assertTrue(all(d['opened']['reward']==d['vip']['reward']==1 for d in finals))
+        self.assertEqual(sum(d['vip']['reward'] is None for d in cases),1)
+
     def test_pin(self):
         from research.phase_vi.review import rows,ROOT
         with tempfile.TemporaryDirectory() as d:
