@@ -71,7 +71,7 @@ def controls():
     return out
 
 
-def intervention():
+def intervention(order=True, endpoint=True):
     """Change only descriptions. Keep every starter, answer and shuffled index."""
     fit=coupled.training()[0]
     for rows in fit.values():
@@ -85,9 +85,9 @@ def intervention():
                 name=old.split(':')[0]
                 require(re.search(r'assign '+name+r' = [^;]*<= '+str(end-1)+';',r['answer']),
                         'Changed inclusive endpoint')
-                if i & (8<<bit):
+                if endpoint and i & (8<<bit):
                     lines[bit]=old+'Last included slot: '+str(end-1)+'.'
-            if i&4:
+            if order and i&4:
                 lines.reverse()
             r['prompt']=src+'endmodule\n'+'\n'.join(lines)+instruction()
     return fit
@@ -110,7 +110,8 @@ def grade(rows):
 def analysis(runs,get,validate,name):
     from .review import model
     original=name=='reorder'
-    train=coupled.training()[0] if original else intervention()
+    require(name in ('reorder','permute','endpoint','vary'),'Unknown intervention')
+    train=coupled.training()[0] if original else intervention(name!='endpoint',name!='permute')
     parents={r['run'].replace('coupled',name):r['result'] for r in get('coupled.ndjson.gz')}
     require(len(runs)==4 and {r['run'] for r in runs}==set(parents),'Missing arm')
     if validate:

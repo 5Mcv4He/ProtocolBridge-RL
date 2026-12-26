@@ -292,7 +292,10 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
-        elif name in ('reorder','vary'):
+        elif name in ('different','revised'):
+            from . import two_fields
+            score=two_fields.analysis(name,runs,get,validate)
+        elif name in ('reorder','vary','permute','endpoint'):
             from . import reorder
             score=reorder.analysis(runs,get,validate,name)
         elif name in ('05scale','3scale'):
@@ -396,12 +399,18 @@ def report(studies,validate=False):
         if name in ('native','inline','compound','coupled'):
             from . import paired_sites
             results[name]['paired']=paired_sites.effects(name,runs)
+        if name=="revised" and "history-audit.ndjson.gz" in lock:
+            from . import history_events
+            results[name]["history"]=history_events.audit(get,validate,"history-vcs.ndjson.gz" in lock)
         if name=="coupled" and "double-audit.ndjson.gz" in lock:
             from . import double_review
             results[name]["stress"]=double_review.audit(get,validate)
         if name in ('native','inline') and name+"-system.ndjson.gz" in lock:
             from . import file_review
             results[name]["system"]=file_review.audit(runs,get(name+"-system.ndjson.gz"),validate)
+        if name in ('reorder','vary','permute','endpoint') and name+'-rules.ndjson.gz' in lock:
+            from . import action_binding
+            results[name]['binding']=action_binding.audit(runs,get(name+'-rules.ndjson.gz'),validate)
         if name=="native":
             from . import masked_range
             results[name]["proofs"]=masked_range.audit(get,validate)

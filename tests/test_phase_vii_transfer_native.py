@@ -110,3 +110,43 @@ class HistoricalPredicates(unittest.TestCase):
             for a,b in zip(rows,old[k],strict=True):
                 self.assertEqual(a['answer'],b['answer'])
                 self.assertEqual(a['prompt'].split('endmodule')[0],b['prompt'].split('endmodule')[0])
+
+    def test_mechanism_discrimination(self):
+        from research.phase_vii.generalization import action_binding as a
+        for tag,_,_,_ in a.reorder.CONDITIONS:
+            for obj in a.c.BLOCKS:
+                for v in range(2):
+                    options=dict(a.alternatives(tag,obj,v))
+                    self.assertEqual(len(options),len(set(options.values())))
+        gold=dict(a.alternatives('standard','capture',0))['correct']
+        self.assertEqual(gold,((1,2,3,4),tuple(range(9,18))))
+        self.assertEqual(dict(a.alternatives('reverse','capture',0))['by_position'],gold[::-1])
+
+    def test_two_fields(self):
+        from research.phase_vii.generalization import two_fields as fresh
+        rows=fresh.data()['test']
+        self.assertEqual(len(rows),16)
+        self.assertEqual(len({r['starter'] for r in rows}),2)
+        for obj,(u,v,_) in fresh.SYSTEMS.items():
+            self.assertNotEqual(u[0],v[0])
+            self.assertEqual(fresh.source(obj,1,3),fresh.source(obj,0,3))
+            self.assertNotEqual(fresh.truth(obj,0,339),fresh.truth(obj,1,339))
+        seq=[(1,0),(0,32776),(0,8192),(0,8192),(0,24576)]
+        self.assertEqual(list(fresh.oracle('retry',0,seq)),[0,128,129,450,256])
+        seq=[(1,0),(0,32791),(0,32796),(0,32768)]
+        self.assertEqual(list(fresh.oracle('pulse',0,seq)),[0,1,2,64])
+
+    def test_comparison(self):
+        from research.phase_vii.generalization.site_report import compare
+        from research.phase_vi.assets import pin
+        rows=[dict(id='mode/'+obj+'/1') for obj in ('a','b')]
+        def fake(ok):
+            return [dict(run='study-'+s+'-'+k,
+                     result=dict(rows=[dict(t,text='f') for t in rows]),
+                     grade=dict(rows=[dict(t,category='pass' if j==ok else 'mismatch',source=pin('f'))
+                                      for j,t in enumerate(rows)]))
+                    for s in ['712','942'] for k in ['single','together']]
+        d=compare(fake(0),fake(1),rows)['mode']
+        self.assertEqual((d['n'],d['won'],d['lost'],d['macro']),(8,4,4,0))
+        with self.assertRaises(ValueError):
+            compare(fake(0),fake(1)[:-1],rows)
