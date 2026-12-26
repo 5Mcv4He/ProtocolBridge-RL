@@ -72,7 +72,7 @@ def generate(rows, panel, db):
         seen.add(tuple(sorted((x,y))))
         selected[axis] += 1
         yield dict(task=h,trial=row['key'],contract=c.name,axis=axis,step=step,field=field,shift=shift,
-                   clean_step=min(step,len(ok)-1),miss=GRID[miss],hit=GRID[hit],pair=[x,y],same=z)
+                   clean_step=min(step,len(ok)-1),miss=list(GRID[miss]),hit=list(GRID[hit]),pair=[x,y],same=z)
 
 
 if __name__=='__main__':
