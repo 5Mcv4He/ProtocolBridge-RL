@@ -292,6 +292,9 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name in ('layout','placement'):
+            from . import layout
+            score=layout.analysis(name,runs,get,validate)
         elif name in ('different','revised'):
             from . import two_fields
             score=two_fields.analysis(name,runs,get,validate)

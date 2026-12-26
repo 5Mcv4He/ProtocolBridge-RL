@@ -53,3 +53,11 @@ python3 -m research.phase_vii.generalization.field_debug
 ```
 
 配对报告给出逐对象等权差和每次去掉一个对象的范围。它反映对工程选择的敏感程度，不能当作置信区间。所有控制和后续诊断都不回填历史训练或终局奖励。
+
+### 历史任务里也常漏写结束语句吗？
+
+对[早期结构筛查](edges.md)的同一批 44,120 个不同源码摘要，排除 7,698 个片段、一个多模块文件和 44 个不支持的文件。对另外 36,377 份单模块文件去掉注释、逐词统计 `begin` 与 `end`。只有 23 份数量不等，其中 11 份恰少一个结束词。Icarus 和 Verilator 均拒绝这 23 份。它们都曾是编辑稿，在有提交记录的 8,713 份单模块文件中没有命中。
+
+这项反例限制了重试控制器的结论。文件计数相等也可能嵌套错误。历史任务允许多轮修改，模型、规格和筛选过程也不同，不能用差异估计单一干预效果。
+
+[按稿件查工具结果](terminators.ndjson.gz) · [复算程序](../../../research/phase_vii/generalization/terminators.py)。在仓库根目录运行 `python3 -m research.phase_vii.generalization.terminators` 核对摘要与口径。重跑全量源码扫描另需对应的 Phase VI 本地清单数据库以及两种编译工具。

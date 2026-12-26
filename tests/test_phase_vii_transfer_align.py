@@ -75,3 +75,19 @@ class Alignment(unittest.TestCase):
             self.assertNotEqual(rtl, broken)
             self.assertEqual(debug.close_block(broken), rtl)
             self.assertEqual(debug.limit_edits(draft, broken), rtl)
+
+    def test_equivalent_layouts(self):
+        from research.phase_vii.generalization import layout
+        from research.phase_vii.generalization.terminators import imbalance
+        rows = layout.data()['test']
+        self.assertEqual(len({r['starter'] for r in rows}), 6)
+        for item in rows:
+            rtl = item['prompt'].split('endmodule')[0] + 'endmodule'
+            form, obj, v, mode = item['id'].split('/')
+            self.assertEqual(imbalance(rtl), 0)
+            self.assertEqual(imbalance(rtl + '\n// begin'), 0)
+            self.assertEqual(imbalance(rtl.replace('end ', '', 1)), 1)
+            self.assertEqual(imbalance('assign y = d;'), None)
+            self.assertEqual(imbalance(rtl + '\n' + rtl), None)
+            self.assertEqual('always @(posedge clk) begin' in rtl, form == 'early')
+            self.assertEqual(rtl.index('assign y =') < rtl.index('always'), form != 'flat')
