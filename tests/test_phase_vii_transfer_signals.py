@@ -94,3 +94,20 @@ class SignalTransfer(unittest.TestCase):
             self.assertEqual(old['positions'],[[9,'old']])
             with self.assertRaises(ValueError):
                 list(probe.replay([dict(old,warnings=[7])]))
+
+    def test_matched_loss_windows(self):
+        from research.phase_vii.generalization import emphasis,returnrtl
+        for row in returnrtl.synthetic()[0]['mixed']:
+            t=row['answer']
+            m=emphasis.locate(t,list(t))
+            self.assertTrue(t[m['body']:].startswith('always @'))
+            self.assertIn('&&',t[m['gate']:m['gate']+m['n']])
+            self.assertEqual(m['total'],len(t)+1)
+        self.assertEqual(len(emphasis.data()['test']),88)
+
+    def test_endpoint_discrimination(self):
+        from research.phase_vii.generalization import applied,endpoint_audit
+        seq=list(endpoint_audit.pattern())
+        self.assertNotEqual(seq[:100],list(applied.stream(968))[:100])
+        for key,(_,_,_,sizes,_,_) in applied.OBJECTS.items():
+            self.assertEqual(2,len({tuple(applied.oracle(key,n,seq)) for n in sizes}))
