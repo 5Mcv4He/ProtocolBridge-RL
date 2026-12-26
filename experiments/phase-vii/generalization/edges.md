@@ -49,3 +49,7 @@ python3 -m research.phase_vii.generalization.qualification --score bus_controlle
 ```
 
 完整重放见[使用说明](README.md)。从历史库复建筛查时对只读的 inventory.db 和 tool1.db 调用 [feedback.inventory 和 feedback.replay](../../../research/phase_vii/generalization/feedback.py)。公开复算依赖已冻结的筛查记录，不要求厂商软件。工业收据可检查来源、向量、输出和耗时，不能替代重新运行工业工具。
+
+### 补充的跨阶段兼容性检查
+
+以上 37 份中剩余九份分布在早期跨模型研究、Phase IV.5、IV.6 和 V。依据记录位置和文件摘要重新提取源文件。每份独立合成 768 拍输入，保持端口宽度、时钟和复位极性，进行相同输入下的模拟器对照。九份均成功编译，两种工具逐拍一致。六份在第一次时钟沿前存在未知电平，未将未知值替换为 0。激励不保证是合法事务，因此这里只补充编译和事件一致性证据，不改变功能得分，也不把保留样本用于训练。[源码索引](additional-risk.ndjson.gz) · [收据](additional-vcs.ndjson.gz)

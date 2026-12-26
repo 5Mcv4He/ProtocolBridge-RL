@@ -42,8 +42,10 @@ endmodule
     return text,'\n'.join(r[:iw] for r in lines)+'\n'
 
 
-def observe(c,src,lines):
+def observe(c,src,lines,unit='target'):
     text,memory=bench(c,lines)
+    require(unit.isascii() and unit.isidentifier(),'Unsupported module')
+    text=text.replace('target dut(',unit+' dut(')
     n=len(lines)
     iv=Path(os.environ['IV']).resolve()
     with TemporaryDirectory() as td:

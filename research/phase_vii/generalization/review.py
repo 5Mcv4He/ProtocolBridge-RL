@@ -292,6 +292,21 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name=='holdpins':
+            from . import holdpins,wiring
+            score=holdpins.analysis(runs,control(name),get('wiring.ndjson.gz'),wiring.dataset()[0],validate)
+        elif name=='transferpin':
+            from . import wiring
+            score=wiring.analysis(runs,control('wiring'),validate,get('rebuild.ndjson.gz'))
+        elif name=='wiring':
+            from . import wiring
+            score=wiring.analysis(runs,control(name),validate)
+        elif name=='returnrtl':
+            from . import returnrtl
+            score=returnrtl.analysis(runs,control(name),validate)
+        elif name=='bounds':
+            from . import bounds
+            score=bounds.analysis(runs,control(name),get('interval.ndjson.gz'),validate)
         elif name=='driver':
             from . import driver
             score=driver.analysis(runs,control(name),validate)
@@ -310,6 +325,11 @@ def report(studies,validate=False):
         elif name=='interval':
             from . import interval
             score=interval.analysis(runs,control(name),validate)
+        elif name=='encode':
+            from . import encoding
+            panels={k:get(k+'-panel.ndjson.gz') for k in ['twin','other']}
+            origins={k:get(k+'.ndjson.gz') for k in panels}
+            score=encoding.audit(runs,get('field.ndjson.gz'),panels,origins)
         elif name=='select':
             from . import selection
             panels={k:get(k+'-panel.ndjson.gz') for k in ['twin','other']}
@@ -336,6 +356,14 @@ def report(studies,validate=False):
         else:
             raise ValueError(name)
         results[name]=dict(models=score,cost=cost(runs))
+        if name in ('rebuild','wiring','transferpin'):
+            from . import polarity
+            results[name]['edits']=polarity.changes(runs,control(name) if name=='rebuild' else None)
+            if name=='rebuild':
+                results[name]['lin']=polarity.lin(runs,control(name))
+        if name in ('rebuild','driver','returnrtl') and name+'-retention.ndjson.gz' in lock:
+            from . import sustain
+            results[name]['retention']=sustain.audit(name,get,validate)
         if name=='interval' and 'literals.ndjson.gz' in lock:
             from . import literals,parity_relation
             current=literals.audit(runs,get('literals.ndjson.gz'),control('literals'),validate)
@@ -372,6 +400,9 @@ def report(studies,validate=False):
         from . import feedback,qualification
         results['assembly']['feedback']=feedback.results(get,validate)
         results['assembly']['qualification']=qualification.audit(get,validate)
+        if 'additional-vcs.ndjson.gz' in lock:
+            from . import portability
+            results['assembly']['extra']=portability.audit(get,validate)
         if 'owner-vcs.ndjson.gz' in lock:
             from . import ownership
             results['assembly']['driver_controls']=ownership.review(get,validate)
