@@ -48,7 +48,12 @@ def summarize(series,panel,runs,logs):
     pairs=[[grades[f"{series}-{p['seed']}-{a}"][p['id']] for a in ('constant','joint')] for p in panel]
     require(len(pairs)==len(panel),'Incomplete pool')
     counts=Counter()
+    strata={}
     for p,y in zip(panel,pairs):
+        bucket=strata.setdefault(p['id'].split('/')[-1],Counter())
+        bucket.update(n=1,left=y[0],right=y[1],reachable=any(y),queries=p['status']=='query')
+        if p['status']!='query' and p['fallback'] is not None:
+            bucket['fallback_pass']+=int(y[p['fallback']])
         counts[p['status']]+=1
         counts.update(left=y[0],right=y[1],reachable=any(y))
         if p['status']=='query':
@@ -81,8 +86,10 @@ def summarize(series,panel,runs,logs):
             passed=useful and pairs[i][choice]
             d.update(n=1,informative=useful,match=useful and p['hit']['read'][choice]==p['hit']['sample'],
                      correct=passed,seen=row['seen'])
+            condition=p['id'].split('/')[-1]
+            d['correct_'+condition]+=int(passed)
             if useful:
                 d['decidable']+=1
         modes[run['run']]=views
         sizes[run['run']]=result['unique']
-    return dict(candidates=len(pairs),bounds=dict(counts),by_policy=modes,unique=sizes)
+    return dict(candidates=len(pairs),bounds=dict(counts),conditions=strata,by_policy=modes,unique=sizes)

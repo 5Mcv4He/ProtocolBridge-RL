@@ -144,3 +144,43 @@ def language_results(runs,prior,check,validate):
         results[key]=per_mode(test['test'],run)
     require(len(results)==len(runs)==4,'Language runs')
     return results
+
+
+def novel_results(runs,control,get,validate):
+    from . import novel,assembly,language,whole
+    from .review import model
+    train={'assembly-fit.json':assembly.data()[0],'language-fit.json':language.data()[0],
+           'whole-train.json':whole.data()[0]}
+    test=novel.data()
+    sources={r['run']:r['result'] for key in ('assembly','lang','whole') for r in get(key+'.ndjson.gz')}
+    expected=['base']+[f'{arm}-{seed}-{role}' for seed in (712,942) for arm,role in
+                       [('whole','priority'),('lang','prose'),('assembly','bare'),('assembly','frame')]]
+    require(len(runs)==9 and {r['run'] for r in runs}=={'novel-'+x for x in expected},'Novel panel')
+    if validate:
+        require(novel.controls()==control,'Different control stream')
+    out={}
+    for r in runs:
+        parent=r['run'][6:]
+        cfg=r['result']['plan']
+        prior=sources['whole-base' if parent=='base' else parent]
+        filename=prior['plan']['train']
+        record=model(r,{filename:train[filename],'novel-test.json':test},'module_fit')
+        require(cfg.get('adapter')==prior.get('adapter') and record['weights']==prior['weights'] and
+                cfg['short_tokens']==cfg['max_tokens']==640 and not record['steps'],'Changed study')
+        if validate:
+            require(novel.grade(record['rows'])==r['grade'],'Changed score')
+        modes={}
+        for mode in ['bare','declarations','frame']:
+            pairs=defaultdict(list)
+            for task,y,z in zip(test['test'],record['rows'],r['grade']['rows'],strict=True):
+                require(task['id']==y['id']==z['id'] and pin(y['text'].strip())==z['sha'],'Label order')
+                if task['mode']==mode:
+                    pairs[task['object']].append(z)
+            grades=[row for v in pairs.values() for row in v]
+            modes[mode]=dict(n=len(grades),success=sum(v['passed'] for v in grades),
+                paired=sum(a['passed'] and b['passed'] for a,b in pairs.values()),
+                duplicate=sum(a['sha']==b['sha'] for a,b in pairs.values()),
+                by_object={k:sum(x['passed'] for x in v) for k,v in pairs.items()},
+                categories=dict(Counter(x['category'] for x in grades)))
+        out[r['run']]=modes
+    return out

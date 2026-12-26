@@ -286,6 +286,16 @@ def report(studies,validate=False):
             score=follow.language_results(runs,get('whole.ndjson.gz'),control(name),validate)
         elif name=='back':
             score=analysis.modules(runs,control('whole'),validate,get('lang.ndjson.gz'))
+        elif name=='novel':
+            score=follow.novel_results(runs,control('novel'),get,validate)
+        elif name=='context':
+            from . import distance
+            score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name=='select':
+            from . import selection
+            panels={k:get(k+'-panel.ndjson.gz') for k in ['twin','other']}
+            origins={k:get(k+'.ndjson.gz') for k in panels}
+            score=selection.evaluate(runs,panels,control(name),get('field.ndjson.gz'),origins,validate)
         elif name=='repeat':
             score=follow.repeat(runs)
         elif name=='choose':
@@ -302,6 +312,19 @@ def report(studies,validate=False):
         results[name]=dict(models=score,cost=cost(runs))
         if name+'-fences.ndjson.gz' in lock:
             results[name]['unwrap']=analysis.fences(runs,get(name+'-fences.ndjson.gz'),validate)
+    if 'choose' in results and 'search.ndjson.gz' in lock:
+        from . import search
+        results['choose']['grammar']=search.audit(get('search.ndjson.gz'),get,validate)
+    if 'choose' in results and 'return.ndjson.gz' in lock:
+        from . import wait_audit,coverage_bits
+        case,=get('return.ndjson.gz')
+        basis,=get('parity.ndjson.gz')
+        if validate:
+            outputs={v['run']:v['result']['rows'] for v in get('twin.ndjson.gz')}
+            require(wait_audit.study(get('search.ndjson.gz'),outputs)==case,'SWD audit drift')
+            require(coverage_bits.study(case['history'])==basis,'Bit campaign drift')
+        results['choose']['return_audit']=wait_audit.report(case)
+        results['choose']['parity']=basis['interventions']
     if 'prio' in results and 'live.ndjson.gz' in lock:
         cuts,=get('cuts.ndjson.gz')
         live,=get('live.ndjson.gz')
