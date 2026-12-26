@@ -156,7 +156,7 @@ def decision(x,dst,text):
     return pins.simulate(core,[(0,i) for i in range(64)])[0]
 
 
-def verify(outputs):
+def verify(outputs,accept=admissible):
     old=parent()
     c,=[c for c in bits.audit.design.objects() if c.name=='collector_padded_device_v1']
     g=contracts.verifier('read_collector',c)
@@ -171,7 +171,7 @@ def verify(outputs):
         if descriptor not in cache:
             r=dict(category='invalid',passed=False,answer=pin(line))
             cache[descriptor]=r
-            if admissible(line,x,dst):
+            if accept(line,x,dst):
                 try:
                     trace=decision(x,dst,line)
                 except ValueError as exc:

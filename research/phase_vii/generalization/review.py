@@ -4,6 +4,7 @@ from pathlib import Path
 from hashlib import sha256
 import json
 import math
+import os
 import sys
 from research.phase_vi.assets import require
 from research.phase_vi.pipeline import read
@@ -335,6 +336,17 @@ def report(studies,validate=False):
         else:
             raise ValueError(name)
         results[name]=dict(models=score,cost=cost(runs))
+        if name=='interval' and 'literals.ndjson.gz' in lock:
+            from . import literals,parity_relation
+            current=literals.audit(runs,get('literals.ndjson.gz'),control('literals'),validate)
+            current['industrial']=literals.compare(current['changed'],get('literal-vcs.ndjson.gz'),validate)
+            query=get('parity-relation.ndjson.gz')
+            require([r['proven'] for r in query]==[True,True,True,False],'Missing negative')
+            if validate and os.environ.get('YS'):
+                for prev,new in zip(query,parity_relation.proof(),strict=True):
+                    require(all(prev[k]==v for k,v in new.items() if k!='seconds'),'Proof drift')
+            current['relation']=[r['proven'] for r in query]
+            results[name]['literal_review']=current
         if name in ('assembly','holes') and name+'-sites.ndjson.gz' in lock:
             from . import surgery
             results[name]['transplant']=surgery.audit(runs,'frame' if name=='assembly' else 'all',

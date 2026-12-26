@@ -54,3 +54,15 @@ class EdgeTransfer(unittest.TestCase):
         self.assertEqual(data['studies']['assembly']['free_responses'], 180)
         self.assertEqual(data['studies']['novel']['fit_jobs'], 0)
         self.assertEqual(data['vcs']['risk-rejection.ndjson.gz']['rejected'], 7)
+
+    def test_sized_literals_and_port_equivalence(self):
+        from research.phase_vii.generalization import literals
+        for expr in ("6'd36", "6'h24", "6'B100100"):
+            self.assertTrue(literals.accept('assign gate = idx <= '+expr+';', 'idx', 'gate'))
+        for expr in ("6'd36 || other", "6'd36; assign x=0", "6'd36\n\u0000", "2000'd4"):
+            self.assertFalse(literals.accept('assign gate = idx <= '+expr+';', 'idx', 'gate'))
+        data = qualification.files("literal-vcs")
+        self.assertEqual(sum(q['strict'] for q in data), 2)
+        self.assertEqual(sum(q['errors']==0 for q in data), 3)
+        self.assertEqual([q['proven'] for q in qualification.files("parity-relation")],
+                         [True,True,True,False])
