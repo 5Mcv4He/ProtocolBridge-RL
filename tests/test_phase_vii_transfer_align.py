@@ -91,3 +91,13 @@ class Alignment(unittest.TestCase):
             self.assertEqual(imbalance(rtl + '\n' + rtl), None)
             self.assertEqual('always @(posedge clk) begin' in rtl, form == 'early')
             self.assertEqual(rtl.index('assign y =') < rtl.index('always'), form != 'flat')
+
+    def test_size_comparison(self):
+        from research.phase_vii.generalization import scale_report
+        result = scale_report.report()
+        self.assertEqual(set(result), {'05', '15', '3'})
+        for cells in result.values():
+            self.assertEqual(cells['all']['n'], 100)
+            for item in cells.values():
+                _, old, new = item['passes']
+                self.assertEqual(old + item['matched']['won'] - item['matched']['lost'], new)
