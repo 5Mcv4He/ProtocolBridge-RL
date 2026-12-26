@@ -291,6 +291,15 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name=='driver':
+            from . import driver
+            score=driver.analysis(runs,control(name),validate)
+        elif name=='locate':
+            from . import localize
+            score=localize.analysis(runs,get('order-diagnostics.ndjson.gz'),control(name),validate)
+        elif name=='holes':
+            from . import completion
+            score=completion.analysis(runs,control('rebuild'),control(name),validate)
         elif name=='rebuild':
             from . import rebuild
             score=rebuild.analysis(runs,control(name),validate)
@@ -326,6 +335,10 @@ def report(studies,validate=False):
         else:
             raise ValueError(name)
         results[name]=dict(models=score,cost=cost(runs))
+        if name in ('assembly','holes') and name+'-sites.ndjson.gz' in lock:
+            from . import surgery
+            results[name]['transplant']=surgery.audit(runs,'frame' if name=='assembly' else 'all',
+                                                       get(name+'-sites.ndjson.gz'),validate)
         if name+'-fences.ndjson.gz' in lock:
             results[name]['unwrap']=analysis.fences(runs,get(name+'-fences.ndjson.gz'),validate)
     if 'choose' in results and 'search.ndjson.gz' in lock:
@@ -343,6 +356,13 @@ def report(studies,validate=False):
         results['choose']['parity']=basis['interventions']
         if 'parity-vcs.ndjson.gz' in lock:
             results['choose']['parity_vcs']=coverage_bits.compare(case['history'],get('parity-vcs.ndjson.gz'),validate)
+    if 'assembly' in results and 'scc.ndjson.gz' in lock:
+        from . import feedback,qualification
+        results['assembly']['feedback']=feedback.results(get,validate)
+        results['assembly']['qualification']=qualification.audit(get,validate)
+        if 'owner-vcs.ndjson.gz' in lock:
+            from . import ownership
+            results['assembly']['driver_controls']=ownership.review(get,validate)
     if 'prio' in results and 'live.ndjson.gz' in lock:
         cuts,=get('cuts.ndjson.gz')
         live,=get('live.ndjson.gz')

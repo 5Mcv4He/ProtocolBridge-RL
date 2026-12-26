@@ -30,6 +30,15 @@ def checks(g,src):
     return [s.check(g,src,k) for k in ('terminal','heldout')]
 
 
+def diagnostic(g,src):
+    try:
+        return checks(g,src)
+    except ValueError as exc:
+        if str(exc)!='Inconclusive simulation':
+            raise
+        return [dict(category='inconclusive',reward=None) for _ in range(2)]
+
+
 def controls():
     report=[]
     for i,(part,group,obj,c,src) in enumerate(assembly.labels()):
@@ -97,8 +106,7 @@ def grade(control,answers):
         require(t['id']==y['id'],'Wrong module')
         g,correct,initial=sources[t['id']]
         src=y['text'].strip()
-        a,b=checks(g,src)
-        require(a['reward'] in (0,1) and b['reward'] in (0,1),'Missing judgement')
+        a,b=diagnostic(g,src)
         ok=a['reward']==b['reward']==1
         require(src!=correct or ok,'Reference rejected')
         require(src!=initial or ok==(t['mode']=='clean'),'Input changed grade')

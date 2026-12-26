@@ -1,5 +1,7 @@
 # 会读测量值，能修好真实电路吗？
 
+[历史正例复审与使用限制](edges.md)　重复相同输入揭示五份新增功能误判，另有七份存在工业编译风险。使用 Phase V 正例时请先核对补充资格。
+
 一个请求经过总线桥时，地址和数据可能在不同周期到达。模型可能选对了符合测量值的电路版本，也可能写对了决定「何时可以接收数据」的一行逻辑。要交付整个桥，还得同时处理地址暂存、下游等待、响应和复位。我们将这几种结果分别计数。
 
 [规格变化与补丁复评](systems.md) · [按运行查看结果](summary.json) · [校验摘要](integrity.json) · [生成和评分代码](../../../research/phase_vii/generalization/) · [早期对照及限制](../README.md)
@@ -50,6 +52,7 @@ python3 -m research.phase_vii.generalization.review
 python3 -m research.phase_vii.generalization.review --json rtl
 python3 -m unittest discover -s tests -p 'test_phase_vii*.py'
 export IV="$(dirname "$(dirname "$(command -v iverilog)")")"
+export VL="$(dirname "$(dirname "$(command -v verilator)")")"
 # 可选。设置 YS 才重新执行组合等价检查，否则仅核对既有证明回执。
 export YS="$(command -v yosys)"
 python3 -m research.phase_vii.generalization.review --simulate
