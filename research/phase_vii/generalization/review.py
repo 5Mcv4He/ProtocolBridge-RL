@@ -387,6 +387,15 @@ def report(studies,validate=False):
         if name=="driver" and "owner-reviewed.ndjson.gz" in lock:
             from . import owner_tool
             results[name]["public_tool"]=owner_tool.audit(get,validate)
+        if name in ('native','inline','compound','coupled'):
+            from . import paired_sites
+            results[name]['paired']=paired_sites.effects(name,runs)
+        if name=="coupled" and "double-audit.ndjson.gz" in lock:
+            from . import double_review
+            results[name]["stress"]=double_review.audit(get,validate)
+        if name in ('native','inline') and name+"-system.ndjson.gz" in lock:
+            from . import file_review
+            results[name]["system"]=file_review.audit(runs,get(name+"-system.ndjson.gz"),validate)
         if name=="native":
             from . import masked_range
             results[name]["proofs"]=masked_range.audit(get,validate)

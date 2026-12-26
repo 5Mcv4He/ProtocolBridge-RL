@@ -56,3 +56,13 @@ class HistoricalPredicates(unittest.TestCase):
         self.assertEqual([r['answer'] for r in fit['single']],[r['answer'] for r in fit['together']])
         counts={arm:Counter(r['prompt'].count(' == ') for r in rows) for arm,rows in fit.items()}
         self.assertEqual(counts,dict(single={1:64},together={0:32,2:32}))
+
+    def test_weighting_and_missing(self):
+        from research.phase_vii.generalization.paired_sites import pair
+        rows=[dict(id=n,group=k) for n,k in enumerate('aab')]
+        a={0:0,1:0,2:1}
+        b={0:1,1:1,2:0}
+        d=pair(rows,a,b)
+        self.assertEqual((d['left'],d['right'],d['macro'],d['omit_one']),(1,2,0,[-1,1]))
+        with self.assertRaises(ValueError):
+            pair(rows,a,{0:1,2:1})
