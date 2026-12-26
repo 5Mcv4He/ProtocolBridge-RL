@@ -65,3 +65,13 @@ class TransferPairs(unittest.TestCase):
                 a,b=[holdpins.body(name,negative,t) for t in (0,1)]
                 self.assertNotEqual(a,b)
                 self.assertEqual(len(a.replace('!','')),len(b.replace('!','')))
+
+    def test_binary_feedback_cases(self):
+        from research.phase_vii.generalization import loop_scan
+        data=qualification.files('loop-scan')
+        bad=[r for r in data if r['original']=='inconclusive']
+        self.assertCountEqual([(r['last'],r['edges']) for r in bad],[('01',4),('10',3),('10',7)])
+        rows=qualification.files('loop-vcs')
+        self.assertEqual(loop_scan.compare(rows,False)['unique_prefix'],2)
+        with self.assertRaises(ValueError):
+            loop_scan.compare(rows[:-1],False)

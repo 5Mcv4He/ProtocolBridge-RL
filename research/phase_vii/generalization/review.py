@@ -364,6 +364,11 @@ def report(studies,validate=False):
         if name in ('rebuild','driver','returnrtl') and name+'-retention.ndjson.gz' in lock:
             from . import sustain
             results[name]['retention']=sustain.audit(name,get,validate)
+        if name=='holes' and 'loop-scan.ndjson.gz' in lock:
+            from . import loop_scan
+            results[name]['stability']=loop_scan.audit(get,validate)
+            if 'loop-vcs.ndjson.gz' in lock:
+                results[name]['cut_industrial']=loop_scan.compare(get('loop-vcs.ndjson.gz'),validate)
         if name=='interval' and 'literals.ndjson.gz' in lock:
             from . import literals,parity_relation
             current=literals.audit(runs,get('literals.ndjson.gz'),control('literals'),validate)
