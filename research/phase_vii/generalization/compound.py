@@ -124,8 +124,9 @@ def stimulus(seed):
 
 def predict(obj,v,seq):
     _,a,b,_=BLOCKS[obj]
-    first=range(a[1],a[2+v]+1)
-    second=range(b[1],b[2+v]+1)
+    va,vb=v if isinstance(v,tuple) else (v,v)
+    first=range(a[1],a[2+va]+1)
+    second=range(b[1],b[2+vb]+1)
     for rst,d in seq:
         valid=bool(d & 32768)
         flag=bool(d & 16384)

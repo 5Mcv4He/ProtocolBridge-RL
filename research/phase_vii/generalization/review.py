@@ -292,6 +292,9 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name in ('reorder','vary'):
+            from . import reorder
+            score=reorder.analysis(runs,get,validate,name)
         elif name in ('05scale','3scale'):
             from . import scale
             score=scale.analysis(name,runs,get,validate)

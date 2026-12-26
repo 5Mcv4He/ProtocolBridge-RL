@@ -81,3 +81,32 @@ class HistoricalPredicates(unittest.TestCase):
         self.assertEqual(review.extract('readback',0,3,src),src)
         self.assertIsNone(review.extract('readback',0,3,src+src))
         self.assertIsNone(review.extract('readback',0,3,src.replace('sum_enable','masked')))
+
+    def test_recombined_endpoints(self):
+        from research.phase_vii.generalization import reorder as r
+        rows=r.data()['test']
+        self.assertEqual(len(rows),48)
+        self.assertEqual(len({x['starter'] for x in rows}),8)
+        for k in range(8):
+            standard,flipped,code,parallel,direct,mixed=rows[k::8]
+            self.assertEqual(standard['starter'],flipped['starter'])
+            self.assertEqual(code['starter'],parallel['starter'])
+            self.assertNotEqual(code['starter'],standard['starter'])
+            self.assertEqual(standard['prompt'].count('First excluded'),2)
+            self.assertEqual(mixed['prompt'].count('First excluded'),1)
+            self.assertEqual(direct['prompt'].count('Last included'),2)
+        for obj in r.c.BLOCKS:
+            for v in (0,1):
+                src=r.reference(obj,v)
+                self.assertEqual(r.swap_gates(r.swap_gates(src)),src)
+                self.assertNotEqual(r.c.expected(obj,(v,1-v),54459),r.c.expected(obj,v,54459))
+
+    def test_fixed_training_labels(self):
+        from research.phase_vii.generalization import reorder as r
+        from collections import Counter
+        old=r.coupled.training()[0]
+        for k,rows in r.intervention().items():
+            self.assertEqual(Counter(s['prompt'].count('Last included slot') for s in rows),{0:16,1:32,2:16})
+            for a,b in zip(rows,old[k],strict=True):
+                self.assertEqual(a['answer'],b['answer'])
+                self.assertEqual(a['prompt'].split('endmodule')[0],b['prompt'].split('endmodule')[0])
