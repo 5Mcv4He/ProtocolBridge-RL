@@ -49,11 +49,18 @@
 
 [从模型选测试到真实 SWD 漏位复验](diagnostics.md)
 
+## 怎样核算实验成本
+
+本目录的 52 组研究记录按作业去重。247 个本地模型作业完成，其中 113 个含训练更新。另有两次资源保护中断，已单列部分输出，未当成新样本。完成作业的进程内计时合计约 24,184 秒。训练上下文、监督目标、评测上下文、自由生成分别计 2,921,386、928,016、9,453,809 和 2,074,433 个 token。14,202 份自由回答包含短答案和整份文件。49,744 个动作判定位置使用 44,522 个实际评分输入，含复用。它们与[早期在线 Agent 实验](../README.md)分开统计，不能相加得到独立求解数。
+
+工业抽查按执行算 357 次，覆盖 340 个不同源码摘要。346 次完成对比且结果一致，另 11 次编译被拒绝。编译与运行计时分别合计约 421 和 112 秒，不包括排队或部署。只复验了所选样本。工程专家的独立工时没有计量，不能由这些数字换算人工节省。
+
 ## 如何独立检查
 
 在项目根目录运行。离线统计使用 Python 标准库，仿真复验还需要 Icarus Verilog 13 的安装前缀，包含 bin 和 lib/ivl。商业工具无需提供给开放复算程序。它重建抽样来源与开放波形，核对已保存的商业运行回执，不重跑商业工具。
 
 ```sh
+python3 -m research.phase_vii.generalization.ledger
 python3 -m research.phase_vii.generalization.review
 python3 -m research.phase_vii.generalization.review --json rtl
 python3 -m unittest discover -s tests -p 'test_phase_vii*.py'

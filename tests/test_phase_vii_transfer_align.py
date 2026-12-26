@@ -110,3 +110,12 @@ class Alignment(unittest.TestCase):
             a, b, c, d = entry['cells']
             self.assertEqual((d - c) - (b - a), 32 * entry['interaction'])
             self.assertEqual([won - lost for won, lost in entry['changes']], [b - a, d - c])
+
+    def test_layout_matching(self):
+        from research.phase_vii.generalization import factorial
+        results = factorial.placement()
+        for cells in results.values():
+            self.assertEqual(len(cells), 6)
+            for counts in cells.values():
+                self.assertEqual(counts['n'], 16)
+                self.assertEqual(counts['before'] + counts['won'], counts['after'] + counts['lost'])
