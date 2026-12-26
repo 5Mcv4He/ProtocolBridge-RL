@@ -88,5 +88,5 @@ if __name__=='__main__':
     import sys
     from .qualification import files
     name=sys.argv[1]
-    require(name in ('reorder','vary'),'Unknown study')
+    require(name in ('reorder','vary','permute','endpoint'),'Unknown study')
     save(REPORT/(name+'-rules.ndjson.gz'),list(record(files(name))))

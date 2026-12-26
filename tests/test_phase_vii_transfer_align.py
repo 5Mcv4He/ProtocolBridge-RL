@@ -101,3 +101,12 @@ class Alignment(unittest.TestCase):
             for item in cells.values():
                 _, old, new = item['passes']
                 self.assertEqual(old + item['matched']['won'] - item['matched']['lost'], new)
+
+    def test_factorial_accounts_for_wins_and_losses(self):
+        from research.phase_vii.generalization import factorial
+        report = factorial.factorial()
+        for entry in report['order'].values():
+            self.assertEqual(entry['n'], 32)
+            a, b, c, d = entry['cells']
+            self.assertEqual((d - c) - (b - a), 32 * entry['interaction'])
+            self.assertEqual([won - lost for won, lost in entry['changes']], [b - a, d - c])
