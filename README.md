@@ -8,6 +8,8 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/channel-change/README.md#独立复算) · [评测证据](experiments/phase-v/channel-change/README.md) · [研究档案](docs/README.md) · [从已有 RTL 生成新题的研究](docs/eda-reuse.md)
 
+[给出测量结果，模型能用对吗？](experiments/phase-vii/README.md) 从两版总线控制器出发，分别测试模型能否找到区分输入、读对报告、根据读数选择版本。研究分支提供真实求解、针对性训练对照和回归检查，保留原有评测套件与评分。
+
 ## 从一个工程问题开始
 
 运行 `python3 -m research.phase_v.catalog list --view quick` 查看低成本面板。想先读数据，可用 `python3 -m research.phase_v.registry --latest summary --by activity` 查看工程活动、样本和判定。[交互索引](docs/trial-index.md)可直接调出一次提交，核对模型拿到的反馈、当时奖励和后来复验的结论。两条命令均可离线使用。
