@@ -70,3 +70,27 @@ class SignalTransfer(unittest.TestCase):
         self.assertEqual(len(duality.data()['test']),48)
         for old,new in zip(choices,result,strict=True):
             self.assertEqual((old['id'],old['selected']),(new['id'],new['source']))
+
+    def test_matched_response(self):
+        from research.phase_vii.generalization import response_map as m
+        for start in (0,1):
+            self.assertEqual(m.classify(start,[0,1]),'rule')
+            self.assertEqual(m.classify(start,[1,0]),'reversed')
+            self.assertEqual(m.classify(start,[start,start]),'same_as_input')
+            self.assertEqual(m.classify(start,[1-start,1-start]),'always_change')
+            self.assertEqual(m.classify(start,[0,None]),'unresolved_pair')
+        for obj in holdpins.DEVICES:
+            self.assertNotEqual(m.traces(obj,0),m.traces(obj,1))
+
+    def test_lint_replay_does_not_recycle_previous_measurement(self):
+        from unittest.mock import patch
+        from research.phase_vii.generalization import order_probe as probe
+        old=dict(sha='a',warnings=[9],positions=[[9,'old']],exit=1,seconds=3)
+        current=dict(positions=[[9,'new']],exit=0,seconds=1)
+        with patch.object(probe,'lookup',return_value=''),patch.object(probe,'lint',return_value=current):
+            row,=probe.replay([old])
+            self.assertEqual(row['positions'],current['positions'])
+            self.assertEqual(row['exit'],0)
+            self.assertEqual(old['positions'],[[9,'old']])
+            with self.assertRaises(ValueError):
+                list(probe.replay([dict(old,warnings=[7])]))

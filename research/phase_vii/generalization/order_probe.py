@@ -35,4 +35,4 @@ def replay(rows):
         src=lookup(r)
         marker=lint(src)
         require(sorted({a for a,b in marker['positions']})==r['warnings'],'Lint drift '+r['sha'])
-        yield dict(**r,**marker)
+        yield dict(r,**marker)

@@ -389,6 +389,9 @@ def report(studies,validate=False):
             results[name]["shortcut"]=splice.shortcut()
         if name=="returnrtl" and "returnrtl-ranges.ndjson.gz" in lock:
             results[name]["ranges"]=returnrtl.boundary_summary(runs,get,validate)
+        if name in {"wiring","transferpin","holdpins","aliases"}:
+            from . import response_map
+            results[name]["responses"]=response_map.report(name,runs)
         if name in ("wiring","holdpins") and name+"-vcs.ndjson.gz" in lock:
             from . import pin_replay
             results[name]["pin_replay"]=pin_replay.audit(name,get,validate)
