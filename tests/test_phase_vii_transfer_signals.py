@@ -58,3 +58,15 @@ class SignalTransfer(unittest.TestCase):
             for obj,(_,_,lo,sizes,*_) in applied.OBJECTS.items():
                 waves={tuple(applied.oracle(obj,n,seq)) for size in sizes for n in (size,size-1,size+1,1)}
                 self.assertEqual(len(waves),len({k for n in sizes for k in (1,n-1,n,n+1)}))
+
+    def test_owner_freeze(self):
+        from research.phase_vii.generalization import owner_tool,duality,qualification
+        src="always @(posedge clk) begin\n  a <= 1'b0;\nend\nalways_comb begin a = b; end"
+        self.assertIn("drop_clock",dict(owner_tool.edits(src)))
+        self.assertFalse(list(owner_tool.edits(src+"\n"+src)))
+        choices=qualification.files('duality-public')
+        result=qualification.files('duality-tool')
+        self.assertEqual(len(choices),32)
+        self.assertEqual(len(duality.data()['test']),48)
+        for old,new in zip(choices,result,strict=True):
+            self.assertEqual((old['id'],old['selected']),(new['id'],new['source']))

@@ -38,7 +38,7 @@ def data(panels):
 def audit(runs,parents,panels,origins):
     from .review import model,check_scores
     doc,mapping=data(panels)
-    previous={r['run']:r['result'] for r in parents}
+    previous={r['run']:r['result'] for r in parents if 'adapter' in r['result']}
     grades={s:{r['run']:{y['id']:y['passed'] for y in r['grade']['rows']} for r in cohort}
             for s,cohort in origins.items()}
     require(len(runs)==4 and {r['run'] for r in runs}=={'encode-'+name for name in previous},'Missing run')

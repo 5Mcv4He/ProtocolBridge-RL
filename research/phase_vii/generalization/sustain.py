@@ -113,9 +113,19 @@ def audit(series,get,validate):
     out=dict(results=by)
     if (REPORT/(series+'-vcs.ndjson.gz')).exists():
         receipts=get(series+'-vcs.ndjson.gz')
+        rejected=series+'-generated-rejection.ndjson.gz'
+        refusals=get(rejected) if (REPORT/rejected).exists() else []
+        if refusals:
+            require(all(r['code']>0 and r['reason']=='incompatible_procedural_drivers'
+                        for r in refusals),'Unclassified refusal')
+            out['industrial_refusal']=len(refusals)
         if validate:
-            for (meta,*_),receipt in zip(sample(series,get),receipts,strict=True):
+            by_source={r['source']:r for r in receipts+refusals}
+            require(len(by_source)==len(receipts)+len(refusals),'Duplicate selected source')
+            for meta,*_ in sample(series,get):
+                receipt=by_source.pop(meta['source'])
                 require(all(receipt[k]==v for k,v in meta.items()),'Industrial selection drift')
+            require(not by_source,'Unmatched industrial result')
         out['vcs']=dict(jobs=len(receipts),agree=sum(r['open']==r['industrial'] for r in receipts),
                         roles=dict(Counter(r['label'] for r in receipts)))
     return out

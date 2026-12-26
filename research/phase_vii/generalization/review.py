@@ -292,6 +292,9 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name=='duality':
+            from . import duality
+            score=duality.analysis(runs,get,validate)
         elif name in ('applied','appliedfull'):
             from . import applied
             full=name=='appliedfull'
@@ -369,6 +372,9 @@ def report(studies,validate=False):
             results[name]['edits']=polarity.changes(runs,control(name) if name=='rebuild' else None)
             if name=='rebuild':
                 results[name]['lin']=polarity.lin(runs,control(name))
+        if name=="driver" and "owner-reviewed.ndjson.gz" in lock:
+            from . import owner_tool
+            results[name]["public_tool"]=owner_tool.audit(get,validate)
         if name in {"bounds","driver","returnrtl","wiring","holdpins","aliases"}:
             from . import contrasts
             results[name]["paired_effect"]=contrasts.report(name,runs)
