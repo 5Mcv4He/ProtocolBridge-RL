@@ -132,3 +132,48 @@ if __name__=='__main__':
         result=grades(panel,read(folder/'result.json')['rows'])
         write(folder/'grade.json',result)
         print(folder.name,Counter(x['id'].split('/')[-1] for x in result['rows'] if x['passed']))
+
+
+def lexical(text, line=False):
+    """An intentionally weak baseline, not an HDL parser or a diagnostic."""
+    assign=r'\b([a-zA-Z_]\w*)\s*(?:\[[^;\]]+\])?\s*(?<![!<>=])=(?!=)'
+    if line:
+        hit=re.search(assign,text)
+        return hit[1] if hit else 'NONE'
+    for region in re.split(r'\balways_comb\b',text)[1:]:
+        region=re.split(r'\b(?:always_ff|always|assign|endmodule)\b',region)[0]
+        seen=set()
+        for m in re.finditer(assign,region):
+            if m[1] in seen:
+                continue
+            seen.add(m[1])
+            if re.search(r'\b'+re.escape(m[1])+r'\b',region[:m.start()]):
+                return m[1]
+    return 'NONE'
+
+
+def diagnostic_slice(panel,runs):
+    """Split other lint errors out, retain common labels and measure paired successes."""
+    tests,labels=tasks(panel)
+    status={r['sha']:r['exit'] for r in panel}
+    out={}
+    default=Counter(labels[t['id']] for t in tests['test'] if t['mode']=='file').most_common(1)[0][0]
+    for name,answers in [('line_or_block',None),('modal_in_sample',None)]+[
+            (r['run'],r['result']['rows']) for r in runs]:
+        result={}
+        for j,t in enumerate(tests['test']):
+            key=t['id']
+            if answers is not None:
+                pred=answers[j]['text'].strip()
+            elif name=='line_or_block':
+                pred=lexical(t['prompt'].split('\n',1)[1],t['mode']=='line')
+            else:
+                pred=default
+            group='patched' if t['mode']=='corrected' else (
+                'other_lint_error' if status[key.split('/')[0]] else 'no_lint_error')
+            bucket=result.setdefault(group,{})
+            bucket.setdefault(key.split('/')[0],{})[t['mode']]=pred==labels[key]
+        out[name]={group:dict(n=len(rows),both=None if group=="patched" else sum(all(v.values()) for v in rows.values()),
+                   **{k:sum(v[k] for v in rows.values()) for k in next(iter(rows.values()))})
+                   for group,rows in result.items()}
+    return out

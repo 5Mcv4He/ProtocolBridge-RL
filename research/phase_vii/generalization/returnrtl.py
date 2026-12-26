@@ -181,3 +181,58 @@ if __name__=='__main__':
         results=grade(read(d/'result.json')['rows'])
         write(d/'grade.json',results)
         print(d.name,Counter(v['id'].split('/')[-1] for v in results['rows'] if v['passed']))
+
+
+def extracted(draft,text):
+    """Return only an assignment whose surrounding bytes were preserved."""
+    match,=re.finditer(r'\bassign\s+in_region\s*=[^;]*;',draft)
+    prefix,suffix=draft[:match.start()],draft[match.end():]
+    if not (text.startswith(prefix) and text.endswith(suffix)):
+        return None
+    line=text[len(prefix):len(text)-len(suffix)]
+    return line if re.fullmatch(r'assign\s+in_region\s*=[^;]*;',line) else None
+
+
+def boundary_review(runs,prior=None):
+    _,sources=data()
+    cases={k:(c,m,r,s) for k,m,c,r,s in bounds.cases()}
+    results=[]
+    seen={}
+    for run in runs:
+        for ans,g in zip(run['result']['rows'],run['grade']['rows'],strict=True):
+            if not g['passed']:
+                continue
+            name=g['id']
+            text=ans['text'].strip()
+            require(name==ans['id'] and g['source']==pin(text),'Changed passing module')
+            line=extracted(sources[name][2],text)
+            row=dict(run=run['run'],id=name,source=g['source'],gate=line)
+            if line is not None:
+                key=name.rsplit('/',1)[0]
+                if prior is not None:
+                    original=prior[len(results)]
+                    require(all(original[k]==v for k,v in row.items()),'Changed gate')
+                    row['local']=original['local']
+                else:
+                    if (key,line) not in seen:
+                        seen[key,line]=bounds.value(*cases[key],line)
+                    row['local']=seen[key,line]
+                require(row['local']['answer']==pin(line),'Wrong range expression')
+                if 'source' in row['local']:
+                    require(row['local']['source']==pin(cases[key][3].replace('@GATE@',line)),
+                            'Wrong reconstructed source')
+                    require(cases[key][3].replace('@GATE@',line).strip()==text,'Wrong wrapper')
+            results.append(row)
+    return results
+
+
+def boundary_summary(runs,get,validate):
+    old=get('returnrtl-ranges.ndjson.gz')
+    require(boundary_review(runs,None if validate else old)==old,'Local behavior changed')
+    by={}
+    for r in old:
+        b=by.setdefault(r['run'],{}).setdefault(r['id'].split('/')[-1],Counter())
+        checker=r.get('local',{})
+        b.update(module_pass=1,surroundings_preserved=r['gate'] is not None,
+                 fully_confirmed=checker.get('passed',False),counterexample=checker.get('category')=='local')
+    return by

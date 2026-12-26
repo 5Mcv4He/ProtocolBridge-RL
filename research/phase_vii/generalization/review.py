@@ -313,6 +313,7 @@ def report(studies,validate=False):
         elif name=='locate':
             from . import localize
             score=localize.analysis(runs,get('order-diagnostics.ndjson.gz'),control(name),validate)
+            score['paired_diagnostics']=localize.diagnostic_slice(get('order-diagnostics.ndjson.gz'),runs)
         elif name=='holes':
             from . import completion
             score=completion.analysis(runs,control('rebuild'),control(name),validate)
@@ -361,6 +362,11 @@ def report(studies,validate=False):
             results[name]['edits']=polarity.changes(runs,control(name) if name=='rebuild' else None)
             if name=='rebuild':
                 results[name]['lin']=polarity.lin(runs,control(name))
+        if name=="returnrtl" and "returnrtl-ranges.ndjson.gz" in lock:
+            results[name]["ranges"]=returnrtl.boundary_summary(runs,get,validate)
+        if name in ("wiring","holdpins") and name+"-vcs.ndjson.gz" in lock:
+            from . import pin_replay
+            results[name]["pin_replay"]=pin_replay.audit(name,get,validate)
         if name in ('rebuild','driver','returnrtl') and name+'-retention.ndjson.gz' in lock:
             from . import sustain
             results[name]['retention']=sustain.audit(name,get,validate)
