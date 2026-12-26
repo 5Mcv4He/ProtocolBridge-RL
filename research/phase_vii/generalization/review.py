@@ -266,6 +266,10 @@ def report(studies,validate=False):
             score=tree_results(runs,control(name),validate)
         elif name=='field':
             score=field_results(runs,data)
+        elif name=='other':
+            score=analysis.external(runs,control('other'),get('twin.ndjson.gz'),validate)
+        elif name=='mask':
+            score=analysis.windows(runs,control('mask'),get('rtl.ndjson.gz'),validate)
         elif name=='filter':
             score=analysis.filtered(runs,get('tree.ndjson.gz'),control('tree'))
         elif name in ('whole','big','mini'):
@@ -280,6 +284,12 @@ def report(studies,validate=False):
         else:
             raise ValueError(name)
         results[name]=dict(models=score,cost=cost(runs))
+        if name+'-fences.ndjson.gz' in lock:
+            results[name]['unwrap']=analysis.fences(runs,get(name+'-fences.ndjson.gz'),validate)
+    if 'prio' in results and 'live.ndjson.gz' in lock:
+        cuts,=get('cuts.ndjson.gz')
+        live,=get('live.ndjson.gz')
+        results['prio']['sat']=analysis.proof(get('prio.ndjson.gz'),cuts,live,validate)
     return results
 
 
@@ -291,7 +301,9 @@ if __name__=='__main__':
     parser.add_argument('names',nargs='*')
     args=parser.parse_args()
     frozen=read(REPORT/'summary.json')
-    observed=report(args.names or list(frozen),args.simulate)
+    from contextlib import redirect_stdout
+    with redirect_stdout(sys.stderr):
+        observed=report(args.names or list(frozen),args.simulate)
     for name,value in observed.items():
         require(value==frozen[name],'Summary drift '+name)
     print(json.dumps(observed if args.json else {k:v['cost'] for k,v in observed.items()},indent=2))

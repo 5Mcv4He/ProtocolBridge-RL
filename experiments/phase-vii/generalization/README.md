@@ -37,6 +37,8 @@
 
 按对象与结果类别优先抽取行为改变、与参考文本不同的候选。工业 VCS 复查 11 个成功、9 个回归、12 个普通失败交付，32 份与 Icarus 的逐拍输出一致。编译计时合计约 37.8 秒，仿真 10.2 秒。这只检验了抽查范围内的跨工具执行一致性。不能排除共同规格盲区，也不代表所有模型提交都经过工业终评。
 
+[进一步比较局部规则、双故障修复和整模块生成](transfer.md)
+
 ## 如何独立检查
 
 在项目根目录运行。离线统计使用 Python 标准库，仿真复验还需要 Icarus Verilog 13 的安装前缀，包含 bin 和 lib/ivl。商业工具无需提供给开放复算程序。它重建抽样来源与开放波形，核对已保存的商业运行回执，不重跑商业工具。
@@ -46,6 +48,8 @@ python3 -m research.phase_vii.generalization.review
 python3 -m research.phase_vii.generalization.review --json rtl
 python3 -m unittest discover -s tests -p 'test_phase_vii*.py'
 export IV="$(dirname "$(dirname "$(command -v iverilog)")")"
+# 可选。设置 YS 才重新执行组合等价检查，否则仅核对既有证明回执。
+export YS="$(command -v yosys)"
 python3 -m research.phase_vii.generalization.review --simulate
 ```
 

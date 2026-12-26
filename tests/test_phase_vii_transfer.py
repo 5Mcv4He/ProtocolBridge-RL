@@ -74,3 +74,38 @@ class TransferTests(unittest.TestCase):
     def test_corrupt_score(self):
         with self.assertRaises(ValueError):
             review.check_scores([dict(truth=0)],[[float('nan'),0.]])
+
+
+class MoreSources(unittest.TestCase):
+    def test_transfer_has_constant_information(self):
+        from research.phase_vii.generalization import replication
+        rows=replication.build()['test']
+        self.assertEqual(len(rows),128)
+        for i in range(0,len(rows),4):
+            cases=rows[i:i+4]
+            self.assertEqual(len({x['source'] for x in cases}),1)
+            self.assertEqual(Counter(cases[1]['prompt'].split()),Counter(cases[2]['prompt'].split()))
+
+    def test_priority_order_only(self):
+        for course in [priority.curriculum()]:
+            for x,y in zip(course['ordered'],course['priority'],strict=True):
+                self.assertEqual(x['answer'],y['answer'])
+                self.assertEqual(sorted(x['prompt'].split()),sorted(y['prompt'].split()))
+        from research.phase_vii.generalization import whole
+        train,test,_=whole.data()
+        self.assertEqual(len(test['test']),52)
+        for x,y in zip(train['ordered'],train['priority'],strict=True):
+            self.assertEqual(x['answer'],y['answer'])
+            self.assertEqual(sorted(x['prompt'].splitlines()),sorted(y['prompt'].splitlines()))
+
+    def test_mined_overlap(self):
+        from research.phase_vii.generalization.mining import select
+        def item(fam,dst,sha):
+            return dict(sha=sha,family=[fam],solved=[fam],gate=[dst,'full','saved'])
+        kept=select([item('queue','data','one'),item('other','data','two'),item('other','word','three')])
+        self.assertEqual([x['sha'] for x in kept['parents']],['three'])
+
+    def test_output_injection(self):
+        from research.phase_vii.generalization.whole import permitted,HEADER
+        self.assertFalse(permitted(HEADER+'\ninitial $finish;\nendmodule'))
+        self.assertFalse(permitted(HEADER+'\nassign y=tb.answer;\nendmodule'))
