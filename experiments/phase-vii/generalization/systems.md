@@ -114,3 +114,5 @@
 | SPMI，单处，942 | 7 | 1、0 | 两个二值都不自洽 |
 
 VCS 与 Icarus 对三份断环稿和两份去重后的正常对照逐拍一致。只对指定公开前缀成立。实验找到了真实的组合反馈缺陷，没有把中断本身当成功能错误，也没有改写原始判定。[算法](../../../research/phase_vii/generalization/loop_scan.py) · [包含其他结构环的复核记录](loop-scan.ndjson.gz) · [跨工具回执](loop-vcs.ndjson.gz)
+
+[后续的跨控制器边界与完整文件实验](repair.md)进一步区分了局部条件、整机行为和交付范围。

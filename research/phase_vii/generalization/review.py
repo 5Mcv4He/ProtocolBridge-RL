@@ -292,6 +292,13 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name in ('applied','appliedfull'):
+            from . import applied
+            full=name=='appliedfull'
+            score=applied.analysis(runs,control('applied'),get(('returnrtl' if full else 'interval')+'.ndjson.gz'),full,validate)
+        elif name=='aliases':
+            from . import aliases
+            score=aliases.analysis(runs,control(name),validate)
         elif name=='holdpins':
             from . import holdpins,wiring
             score=holdpins.analysis(runs,control(name),get('wiring.ndjson.gz'),wiring.dataset()[0],validate)
@@ -362,6 +369,18 @@ def report(studies,validate=False):
             results[name]['edits']=polarity.changes(runs,control(name) if name=='rebuild' else None)
             if name=='rebuild':
                 results[name]['lin']=polarity.lin(runs,control(name))
+        if name in {"bounds","driver","returnrtl","wiring","holdpins","aliases"}:
+            from . import contrasts
+            results[name]["paired_effect"]=contrasts.report(name,runs)
+        if name=="bounds" and "window-vcs.ndjson.gz" in lock and "window-net.ndjson.gz" in lock:
+            from . import window_replay
+            results[name]["window_replay"]=window_replay.audit(get,validate)
+        if name=="returnrtl" and "splice.ndjson.gz" in lock:
+            from . import splice
+            results[name]["splice"]=splice.audit(runs,get,validate)
+        if name=="holdpins":
+            from . import splice
+            results[name]["shortcut"]=splice.shortcut()
         if name=="returnrtl" and "returnrtl-ranges.ndjson.gz" in lock:
             results[name]["ranges"]=returnrtl.boundary_summary(runs,get,validate)
         if name in ("wiring","holdpins") and name+"-vcs.ndjson.gz" in lock:

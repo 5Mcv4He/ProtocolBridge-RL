@@ -35,3 +35,26 @@ class SignalTransfer(unittest.TestCase):
             self.assertIsNone(returnrtl.extracted(draft, fixed+'\n// extra'))
             self.assertIsNone(returnrtl.extracted(draft, fixed.replace('assign in_region',
                                 'assign extra = 0; assign in_region')))
+
+    def test_polarity_shortcut(self):
+        from research.phase_vii.generalization import aliases,splice
+        fit,_=aliases.train()
+        self.assertEqual([len(set(r['answer'] for r in v)) for v in fit.values()],[64,64])
+        self.assertEqual(len(aliases.data()['test']),96)
+        naive=splice.shortcut()
+        self.assertEqual(naive['test']['exact'],48)
+        self.assertEqual(naive['inverted']['exact'],0)
+        good='assign in_region = offset < 3;'
+        self.assertEqual(splice.assignment('// '+good+'\n'+good,'offset'),good)
+        self.assertIsNone(splice.assignment(good+good,'offset'))
+        self.assertIsNone(splice.assignment(good,'counter'))
+
+    def test_different_windows_are_visible(self):
+        from research.phase_vii.generalization import applied
+        for full in (True,False):
+            self.assertEqual(len(applied.data(full)['test']),32)
+        for seed in (968,7312):
+            seq=list(applied.stream(seed))
+            for obj,(_,_,lo,sizes,*_) in applied.OBJECTS.items():
+                waves={tuple(applied.oracle(obj,n,seq)) for size in sizes for n in (size,size-1,size+1,1)}
+                self.assertEqual(len(waves),len({k for n in sizes for k in (1,n-1,n,n+1)}))
