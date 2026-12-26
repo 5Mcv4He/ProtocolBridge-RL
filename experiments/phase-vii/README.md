@@ -4,7 +4,7 @@
 
 这个实验刻意给出了答案，专门检查模型能否把已有证据用于工程交付。另两组实验检验怎样教会模型根据测量选择版本，以及在把改稿用作偏好数据前，怎样找出它新增的缺陷。
 
-[离线复算和数据接口](methods.md) · [汇总结果](results.json) · [证据摘要](pins.json) · [上一阶段工程资产](../phase-vi/README.md)
+[独立电路上的迁移、诊断和多周期修复](generalization/README.md) · [离线复算和数据接口](methods.md) · [汇总结果](results.json) · [证据摘要](pins.json) · [上一阶段工程资产](../phase-vi/README.md)
 
 ## 区分搜索失败、预测失败和证据使用失败
 

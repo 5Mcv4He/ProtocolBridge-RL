@@ -1,6 +1,6 @@
 # 人类阅读入口
 
-[从测量读数到可检验的训练收益](../experiments/phase-vii/README.md) · [重建能力统计、反例对和训练样本](../experiments/phase-vii/methods.md)
+[跨来源迁移与真实 RTL 修复](../experiments/phase-vii/generalization/README.md) · [从测量读数到可检验的训练收益](../experiments/phase-vii/README.md) · [重建能力统计、反例对和训练样本](../experiments/phase-vii/methods.md)
 
 [同一份初稿，两种相反的工程要求](../experiments/phase-v/capture/README.md)给出接收器、队列和调试接口的复验方法。[短断言与完整电路](../experiments/phase-v/host/README.md)说明如何区分交付文件和行为。
 

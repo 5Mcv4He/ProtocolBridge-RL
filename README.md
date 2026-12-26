@@ -8,7 +8,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/channel-change/README.md#独立复算) · [评测证据](experiments/phase-v/channel-change/README.md) · [研究档案](docs/README.md) · [从已有 RTL 生成新题的研究](docs/eda-reuse.md)
 
-[给出测量结果，模型能用对吗？](experiments/phase-vii/README.md) 从两版总线控制器出发，分别测试模型能否找到区分输入、读对报告、根据读数选择版本。研究分支提供真实求解、针对性训练对照和回归检查，保留原有评测套件与评分。
+[给出测量结果，模型能用对吗？](experiments/phase-vii/README.md) 从两版总线控制器出发，分别测试模型能否找到区分输入、读对报告、根据读数选择版本。[跨来源实验](experiments/phase-vii/generalization/README.md)进一步检查读数匹配能否迁移到新电路，以及局部修复是否改善整个系统的行为。
 
 ## 从一个工程问题开始
 

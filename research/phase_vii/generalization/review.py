@@ -1,0 +1,297 @@
+"""Reconstruct training and scoring inputs, score each stage and account for dependence."""
+from collections import Counter,defaultdict
+from pathlib import Path
+from hashlib import sha256
+import json
+import math
+import sys
+from research.phase_vi.assets import require
+from research.phase_vi.pipeline import read
+from ..archive import digest,load
+from . import paired,judge,systems,curriculum,adaptive,reporting,execution,probes,holdout
+from .holdout import REPORT
+
+
+def signature(data):
+    return sha256((json.dumps(data,sort_keys=True,ensure_ascii=False)+'\n').encode()).hexdigest()
+
+
+def stable(data):
+    if isinstance(data,list):
+        return [stable(row) for row in data]
+    if isinstance(data,dict):
+        return {k:stable(v) for k,v in data.items() if k!='seconds'}
+    return data
+
+
+def check_scores(qs,logits):
+    require(len(logits)==len(qs),'Node mismatch')
+    require(all(len(row)==2 and all(math.isfinite(x) for x in row) for row in logits),'Invalid probabilities')
+    return [r['truth']==int(a<b) for r,(a,b) in zip(qs,logits,strict=True)]
+
+
+def model(r,inputs,program):
+    x=r['result']
+    cfg=x.get('config',x.get('plan'))
+    paths={name:signature(data) for name,data in inputs.items()}
+    if 'scores' in x:
+        require(cfg['sha']==paths[cfg['dataset']] and set(cfg['eval'])==set(x['scores']),'Wrong panel')
+        if 'trainer' in cfg:
+            require(cfg['trainer']==digest(Path(__file__).parents[1]/'learn.py'),'Trainer drift')
+    else:
+        require(cfg['files']==paths and x['steps']==len(inputs[cfg['train']].get(cfg['arm'],[])),
+                'Training exposure changed')
+        require(sum(v['tokens'] for v in x['rows'])==x['generated'],'Token mismatch')
+    require(digest(Path(__file__).with_name(program+'.py'))==cfg['code'],'Runner mismatch')
+    return x
+
+
+def arms(prefix,conditions):
+    return {prefix+'-base'}|{f'{prefix}-{s}-{a}' for s in (712,942) for a in conditions}
+
+
+def paired_difference(rows,left,right):
+    by=defaultdict(list)
+    require(len(rows)==len(left)==len(right),'Unmatched contrast')
+    for row,x,y in zip(rows,left,right,strict=True):
+        by[row['group']].append(int(y)-int(x))
+    means={k:sum(v)/len(v) for k,v in by.items()}
+    loo=[sum(v for j,v in means.items() if j!=k)/(len(by)-1) for k in means]
+    return dict(won=sum(not x and y for x,y in zip(left,right)),
+                lost=sum(x and not y for x,y in zip(left,right)),
+                families=means,macro=sum(means.values())/len(by),omit_one=[min(loo),max(loo)])
+
+
+def patch_results(runs,dual,validate,controls):
+    input_name,test_name=('joint.json','two.json') if dual else ('train.json','systems.json')
+    panel=paired.pairs(validate) if dual else systems.panel(validate)
+    if validate:
+        require(controls==panel['controls'],'Changed control')
+    panel['controls']=controls
+    train=paired.joint() if dual else curriculum.training()
+    inputs={input_name:train,test_name:panel}
+    tests=panel['test']
+    contrast={}
+    summaries={}
+    outcomes={}
+    modes=['system','guided','slice','located'] if dual else ['system','note']
+    prefix='twin' if dual else 'rtl'
+    compare=['constant','joint'] if dual else ['last','varied','mixed']
+    require(len(runs)==len(arms(prefix,compare)) and {r['run'] for r in runs}==arms(prefix,compare),
+            'Unexpected run list')
+    for r in runs:
+        name=r['run']
+        result=model(r,inputs,'sft')
+        cfg=result['plan']
+        expect=prefix+'-'+('base' if cfg['arm']=='base' else f"{cfg['seed']}-{cfg['arm']}")
+        require(name==expect and cfg['size']=='15' and cfg['lr']==5e-5 and
+                cfg['max_tokens']==(96 if dual else 48),'Different conditions')
+        require([x['id'] for x in result['rows']]==[x['id'] for x in tests],'Wrong prompts')
+        grade=r['grade']
+        if validate:
+            replay=paired.grade(tests,result['rows']) if dual else judge.assess(panel,result)
+            require(stable(replay)==stable(grade),'Regrade disagreement')
+        yy=grade['rows' if dual else 'single']
+        require([x['id'] for x in yy]==[x['id'] for x in tests],'Wrong grades')
+        summaries[name]={}
+        for mode in modes:
+            ids=[i for i,t in enumerate(tests) if t.get('mode',t.get('rule'))==mode]
+            rows=[yy[i] for i in ids]
+            y=[v['passed'] if dual else v['reward']==1 for v in rows]
+            outcomes[name,mode]=y
+            details=defaultdict(list)
+            for i,passed in zip(ids,y):
+                details[tests[i]['object']].append(passed)
+            require(len(details)==12 and all(len(xs)==4 for xs in details.values()),'Uneven panel')
+            report=dict(n=len(y),success=sum(y),by_object={k:sum(v) for k,v in details.items()},
+                 all_starts=sum(all(v) for v in details.values()),categories=dict(Counter(t['category'] for t in rows)))
+            if dual:
+                report.update(partial=sum(sum(t.get('local',[])) for t in rows),
+                    unchanged=sum(sum(t.get('unchanged',[])) for t in rows),
+                    masked=sum(t['passed'] and not all(t['local']) for t in rows))
+            else:
+                report.update(exact=sum(t['exact'] for t in rows),unchanged=sum(t['unchanged'] for t in rows),
+                    by_locus={k:sum(x['reward']==1 and x['locus']==k for x in rows) for k in ('front','back')},
+                    merged=sum(x['reward']==1 and x['info']==mode for x in grade['merged']))
+            summaries[name][mode]=report
+    for seed in [712,942]:
+        for mode in modes:
+            cohort=[t for t in tests if t.get('mode',t.get('rule'))==mode]
+            base=outcomes[f'{prefix}-{seed}-{compare[0]}',mode]
+            for arm in compare[1:]:
+                key=f'{prefix}-{seed}-{arm}'
+                contrast[key+'/'+mode]=paired_difference(cohort,base,outcomes[key,mode])
+    return dict(by_run=summaries,contrasts=contrast)
+
+
+def tree_results(runs,archive,validate):
+    trees,checks=archive['trees'],archive['checks']
+    if validate:
+        fresh=json.loads(json.dumps(probes.build()))
+        require(stable(fresh)==stable(trees),'Changed public probes')
+        require(stable(execution.validate(trees))==stable(checks),'Changed design verdicts')
+    expected=arms('tree',['fixed','balanced'])
+    require({x['run'] for x in runs}==expected and len(runs)==len(expected),'Tree jobs')
+    data=adaptive.corpus(trees)
+    results={}
+    for r in runs:
+        x=model(r,{'active.json':data},'decision')
+        test=data['test']
+        for mode,qs in test.items():
+            check_scores(qs,x['scores'][mode])
+        scores=adaptive.outcomes(test,x['scores'])
+        out={}
+        for mode,blocks in scores.items():
+            receipts=list(execution.replay(trees,checks,test,x['scores'],mode))
+            require(all(x['passed']==x['exact'] for x in receipts),'Masked repair')
+            details={}
+            for record in trees:
+                name=record['object']
+                sub=[v for k,v in blocks.items() if k.split('/')[0]==name]
+                totals=Counter()
+                for b in sub:
+                    totals.update(b)
+                chosen=[e for e in receipts if e['key'].split('/')[0]==name]
+                details[name]=dict(totals,delivered=sum(e['passed'] for e in chosen),
+                    resolved=sum(e['selected'] is not None for e in chosen),trees=len(sub))
+            total=Counter()
+            for v in details.values():
+                total.update(v)
+            out[mode]=dict(total=dict(total),objects=details)
+        results[r['run']]=out
+    return results
+
+
+def field_results(runs,source):
+    data=reporting.reports(source['panel'])
+    results={}
+    require(len(runs)==6 and {r['run'] for r in runs}==
+        {f'field-{s}-{a}' for s in (712,942) for a in ('old','plain','separate')},'Field jobs')
+    for r in runs:
+        old=r['run'].endswith('old')
+        x=model(r,{'reports.json':data},'reread' if old else 'decision')
+        hits={}
+        if old:
+            cfg=x['config']
+            prev,=[d for d in source['runs'] if d['plan']['parent']==cfg['parent']]
+            require(cfg['adapter']==prev['plan']['adapter'],'Wrong adapter')
+        for mode,logits in x['scores'].items():
+            flags=check_scores(data['test'][mode],logits)
+            hits[mode]=sum(flags)
+            if old and mode in ('direct','0','15'):
+                target={'direct':'direct','0':'reverse','15':'field'}[mode]
+                require(flags==check_scores(data['test'][mode],prev['logp'][target]),'Frozen score changed')
+        results[r['run']]=hits
+    return results
+
+
+def priority_results(runs,controls,validate):
+    from . import priority
+    inputs={'precedence.json':priority.curriculum(),'arbitration2.json':priority.tasks()}
+    if validate:
+        require(stable(controls)==stable(priority.qualification()),'Policy control changed')
+    require(len(runs)==5 and {x['run'] for x in runs}==arms('prio',['ordered','priority']),'Missing policy jobs')
+    out={}
+    for r in runs:
+        result=model(r,inputs,'sft')
+        if validate:
+            require(priority.grade(result['rows'])==r['grade'],'Policy score drift')
+        grouped=defaultdict(dict)
+        for t,y in zip(inputs['arbitration2.json']['test'],r['grade']['rows'],strict=True):
+            require(t['id']==y['id'],'Unmatched rule')
+            grouped[t['mode']][t['object'],t['priority'],t['order']]=y
+        out[r['run']]={}
+        for mode,d in grouped.items():
+            keep=Counter(t['category'] for t in d.values())
+            hits={c.name:sum(v['passed'] for k,v in d.items() if k[0]==c.name) for c in priority.CIRCUITS}
+            out[r['run']][mode]=dict(n=len(d),by_object=hits,success=sum(hits.values()),
+                first=sum(v['passed'] for (_,i,j),v in d.items() if i==j),
+                second=sum(v['passed'] for (_,i,j),v in d.items() if i!=j),
+                opposite=keep['opposite'],robust=sum(x==4 for x in hits.values()),categories=dict(keep))
+    return out
+
+
+def changes(runs,record,dual,validate):
+    if validate:
+        from .changes import recheck
+        require(stable(recheck(runs,dual))==stable(record),'Behavior deltas changed')
+    rows=record['records']
+    expected={(r['run'],v['id']) for r in runs for v in r['grade']['rows' if dual else 'single']
+              if v['category'] in ('pass','transition_mismatch','grid_disagreement','disagreement')}
+    require({(v['run'],v['id']) for v in rows}==expected and len(rows)==len(expected),'Lost transition')
+    stats=defaultdict(Counter)
+    for x in rows:
+        require(x['before']-x['removed']+x['added']==x['after'],'Inconsistent changes')
+        mode=x['id'].split('/' if dual else '-')[-1]
+        for k in ('all',mode,x['run']+'/'+mode):
+            stats[k].update(n=1,first=x['first_fixed'],new_errors=x['added']>0,complete=x['after']==0,
+                 regressions=x['first_fixed'] and x['added']>0,unchanged=x['previous']==x['current'])
+    return {k:dict(v) for k,v in stats.items()}
+
+
+def cost(runs):
+    docs=[r['result'] for r in runs]
+    return dict(jobs=len(runs),updates=sum(r.get('updates',0) for r in runs),
+        fit_examples=sum(x.get('trained',x.get('steps',0)) for x in docs),
+        fit_context=sum(x.get('context',x.get('fit_prompt',0)) for x in docs),
+        answer_tokens=sum(x.get('labels',x.get('trained',0)) for x in docs),
+        evaluation_context=sum(x.get('prompt',x.get('evaluation_tokens',x.get('tokens',0))) for x in docs),
+        generated=sum(x.get('generated',0) for x in docs),seconds=round(sum(x['seconds'] for x in docs),3),
+        evaluations=sum(len(x['rows']) if 'rows' in x else sum(map(len,x.get('scores',x.get('logp',{})).values()))
+                        for x in docs))
+
+
+def report(studies,validate=False):
+    import gzip
+    from . import analysis
+    lock=read(REPORT/'integrity.json')
+    def get(name):
+        path=REPORT/name
+        require(path.parent==REPORT and digest(path)==lock[name],'Digest mismatch '+name)
+        if path.suffix=='.gz':
+            return [json.loads(line) for line in gzip.decompress(path.read_bytes()).splitlines()]
+        return read(path)
+    def control(study,role='control'):
+        item,=get(study+'-'+role+'.ndjson.gz')
+        return item
+    data=get('sources.json')
+    results={}
+    for name in studies:
+        if name=='sources':
+            results[name]=dict(models=holdout.audit(data,validate),
+                 cost=cost([dict(result=x) for x in data['runs']]))
+            continue
+        runs=get(name+'.ndjson.gz')
+        if name=='tree':
+            score=tree_results(runs,control(name),validate)
+        elif name=='field':
+            score=field_results(runs,data)
+        elif name=='filter':
+            score=analysis.filtered(runs,get('tree.ndjson.gz'),control('tree'))
+        elif name in ('whole','big','mini'):
+            score=analysis.modules(runs,control('whole'),validate)
+        elif name=='prio':
+            score=priority_results(runs,control(name),validate)
+        elif name in ('rtl','twin'):
+            score=patch_results(runs,name=='twin',validate,control(name))
+            if name+'-vcs.ndjson.gz' in lock:
+                score['vcs']=analysis.vcs(runs,control(name,'changes'),get(name+'-vcs.ndjson.gz'),name=='twin',validate)
+            score['behavior']=changes(runs,control(name,'changes'),name=='twin',validate)
+        else:
+            raise ValueError(name)
+        results[name]=dict(models=score,cost=cost(runs))
+    return results
+
+
+if __name__=='__main__':
+    from argparse import ArgumentParser
+    parser=ArgumentParser()
+    parser.add_argument('--simulate',action='store_true')
+    parser.add_argument('--json',action='store_true')
+    parser.add_argument('names',nargs='*')
+    args=parser.parse_args()
+    frozen=read(REPORT/'summary.json')
+    observed=report(args.names or list(frozen),args.simulate)
+    for name,value in observed.items():
+        require(value==frozen[name],'Summary drift '+name)
+    print(json.dumps(observed if args.json else {k:v['cost'] for k,v in observed.items()},indent=2))
