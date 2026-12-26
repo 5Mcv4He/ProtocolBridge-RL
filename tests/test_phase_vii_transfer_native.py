@@ -66,3 +66,18 @@ class HistoricalPredicates(unittest.TestCase):
         self.assertEqual((d['left'],d['right'],d['macro'],d['omit_one']),(1,2,0,[-1,1]))
         with self.assertRaises(ValueError):
             pair(rows,a,{0:1,2:1})
+
+    def test_frozen_panels(self):
+        from research.phase_vii.generalization import scale
+        rows=scale.data()['test']
+        self.assertEqual(len(rows),100)
+        self.assertEqual(len({t['id'] for t in rows}),100)
+        with self.assertRaises(ValueError):
+            scale.grade([dict(id='spliced')])
+
+    def test_batch_edit_never_chooses(self):
+        from research.phase_vii.generalization import double_review as review
+        src=review.c.source('readback',0)
+        self.assertEqual(review.extract('readback',0,3,src),src)
+        self.assertIsNone(review.extract('readback',0,3,src+src))
+        self.assertIsNone(review.extract('readback',0,3,src.replace('sum_enable','masked')))

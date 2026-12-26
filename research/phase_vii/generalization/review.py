@@ -292,6 +292,9 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name in ('05scale','3scale'):
+            from . import scale
+            score=scale.analysis(name,runs,get,validate)
         elif name in ('compound','coupled'):
             from . import compound
             score=compound.analysis(runs,get,validate,name)
