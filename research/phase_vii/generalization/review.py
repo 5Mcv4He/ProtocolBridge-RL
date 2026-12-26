@@ -185,12 +185,13 @@ def field_results(runs,source):
     return results
 
 
-def priority_results(runs,controls,validate):
+def priority_results(runs,controls,validate,name="prio"):
     from . import priority
     inputs={'precedence.json':priority.curriculum(),'arbitration2.json':priority.tasks()}
     if validate:
         require(stable(controls)==stable(priority.qualification()),'Policy control changed')
-    require(len(runs)==5 and {x['run'] for x in runs}==arms('prio',['ordered','priority']),'Missing policy jobs')
+    from .follow import check_schedule
+    check_schedule(name,runs)
     out={}
     for r in runs:
         result=model(r,inputs,'sft')
@@ -211,10 +212,10 @@ def priority_results(runs,controls,validate):
     return out
 
 
-def changes(runs,record,dual,validate):
+def changes(runs,record,dual,validate,external=False):
     if validate:
         from .changes import recheck
-        require(stable(recheck(runs,dual))==stable(record),'Behavior deltas changed')
+        require(stable(recheck(runs,dual,external))==stable(record),'Behavior deltas changed')
     rows=record['records']
     expected={(r['run'],v['id']) for r in runs for v in r['grade']['rows' if dual else 'single']
               if v['category'] in ('pass','transition_mismatch','grid_disagreement','disagreement')}
@@ -237,13 +238,13 @@ def cost(runs):
         answer_tokens=sum(x.get('labels',x.get('trained',0)) for x in docs),
         evaluation_context=sum(x.get('prompt',x.get('evaluation_tokens',x.get('tokens',0))) for x in docs),
         generated=sum(x.get('generated',0) for x in docs),seconds=round(sum(x['seconds'] for x in docs),3),
-        evaluations=sum(len(x['rows']) if 'rows' in x else sum(map(len,x.get('scores',x.get('logp',{})).values()))
+        evaluations=sum(len(x['rows']) if 'rows' in x else 2*len(x['decisions']) if 'decisions' in x else sum(map(len,x.get('scores',x.get('logp',{})).values()))
                         for x in docs))
 
 
 def report(studies,validate=False):
     import gzip
-    from . import analysis
+    from . import analysis,follow
     lock=read(REPORT/'integrity.json')
     def get(name):
         path=REPORT/name
@@ -268,14 +269,29 @@ def report(studies,validate=False):
             score=field_results(runs,data)
         elif name=='other':
             score=analysis.external(runs,control('other'),get('twin.ndjson.gz'),validate)
+            delta=control(name,'changes')
+            score['behavior']=changes(runs,delta,True,validate,True)
+            if name+'-vcs.ndjson.gz' in lock:
+                score['vcs']=analysis.vcs(runs,delta,get(name+'-vcs.ndjson.gz'),True,validate,True)
         elif name=='mask':
             score=analysis.windows(runs,control('mask'),get('rtl.ndjson.gz'),validate)
         elif name=='filter':
             score=analysis.filtered(runs,get('tree.ndjson.gz'),control('tree'))
         elif name in ('whole','big','mini'):
+            follow.check_schedule(name,runs)
             score=analysis.modules(runs,control('whole'),validate)
-        elif name=='prio':
-            score=priority_results(runs,control(name),validate)
+        elif name in ('prio','smallp','largep'):
+            score=priority_results(runs,control('prio'),validate,name)
+        elif name=='lang':
+            score=follow.language_results(runs,get('whole.ndjson.gz'),control(name),validate)
+        elif name=='back':
+            score=analysis.modules(runs,control('whole'),validate,get('lang.ndjson.gz'))
+        elif name=='repeat':
+            score=follow.repeat(runs)
+        elif name=='choose':
+            score=follow.decide(runs,get,validate)
+        elif name in ('block','assembly'):
+            score=follow.tasks(name,runs,control(name),validate)
         elif name in ('rtl','twin'):
             score=patch_results(runs,name=='twin',validate,control(name))
             if name+'-vcs.ndjson.gz' in lock:

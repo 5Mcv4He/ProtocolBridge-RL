@@ -5,9 +5,9 @@ from research.phase_vi.assets import require
 from ..archive import load
 
 
-def vcs(runs,changes,receipts,dual,simulate):
+def vcs(runs,changes,receipts,dual,simulate,external=False):
     if simulate:
-        rebuilt=[e[0] for e in industrial.sample(runs,changes,dual)]
+        rebuilt=[e[0] for e in industrial.sample(runs,changes,dual,external)]
         require(rebuilt==[{k:r[k] for k in meta} for meta,r in zip(rebuilt,receipts,strict=True)],
                 'Reconstructed industrial sample differs')
     items={(x['run'],x['id']):x for x in changes['records']}
@@ -39,14 +39,24 @@ def filtered(runs,tree_runs,controls):
     return results
 
 
-def modules(runs,checks,validate):
+def modules(runs,checks,validate,parents=None):
     from .review import model
     train,data,_=whole.data()
     if validate:
         require(checks==whole.admission(),'Training control changed')
     output={}
+    inputs={'whole-train.json':train,'whole-test.json':data}
+    if parents:
+        from . import language
+        inputs={'language-fit.json':language.data()[0],'whole-test.json':data}
+        require({r['run'] for r in runs}=={'back-712-prose','back-942-prose'},'Unknown retention panel')
     for run in runs:
-        x=model(run,{'whole-train.json':train,'whole-test.json':data},'module_fit')
+        x=model(run,inputs,'module_fit')
+        if parents:
+            parent,=[p['result'] for p in parents if p['run']==run['run'].replace('back-','lang-')]
+            cfg=x['plan']
+            require(x['steps']==0 and x['weights']==parent['weights'] and cfg['adapter']==parent['adapter']
+                    and cfg['short_tokens']==448 and cfg['max_tokens']==1280,'Retention drift')
         if validate:
             require(whole.grade(x['rows'])==run['grade'],'Full module score changed')
         ledger={}

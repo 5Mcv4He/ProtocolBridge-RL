@@ -11,11 +11,19 @@ from .probes import observe
 from .freeze import project
 
 
-def recheck(runs,dual):
-    test=pairs()['test'] if dual else panel()['test']
+def material(dual,external):
+    if external:
+        from . import replication
+        require(dual,'Only joint repairs in the second panel')
+        return replication.build()['test'],replication.systems,replication.SITES
+    return (pairs() if dual else panel())['test'],targets,TARGETS
+
+
+def recheck(runs,dual,external=False):
+    test,collection,sites_by_object=material(dual,external)
     cache={}
     records=[]
-    for family,c,g,legal in targets():
+    for family,c,g,legal in collection():
         ref=c.source(legal[0])
         vectors=g.steps.material(c,'heldout')[1].splitlines()
         alt=c.source(legal[1])
@@ -37,10 +45,10 @@ def recheck(runs,dual):
                 require(r['id']==answer['id']==grade['id'],'Sequence drift')
                 if grade['category'] not in ('pass','transition_mismatch','grid_disagreement','disagreement'):
                     continue
-                sites=TARGETS[c.family]
+                sites=sites_by_object[c.family]
                 if dual:
                     fields=sites
-                    loci=r['loci']
+                    loci=list(map(int,r['id'].split('/')[1])) if external else r['loci']
                     patches=extract(answer['text'],[s[0] for s in sites],ref)
                     score=grade['scores'][1]
                 else:

@@ -5,8 +5,9 @@ from . import systems,paired,probes,judge
 from research.phase_vi.assets import pin,require
 
 
-def sample(runs,change,dual):
-    test=paired.pairs()['test'] if dual else systems.panel()['test']
+def sample(runs,change,dual,external=False):
+    from .changes import material
+    test,collection,sites=material(dual,external)
     flags={(x['run'],x['id']):x for x in change['records']}
     grouped=defaultdict(list)
     for run in runs:
@@ -19,7 +20,7 @@ def sample(runs,change,dual):
             tag='success' if x['after']==0 else 'regression' if x['first_fixed'] and x['added'] else 'failure'
             grouped[t['object'],tag].append((x['previous']==x['current'],g.get('exact',False),
                 key,out['text'],g.get('sha',g.get('source'))))
-    for _,c,g,legal in systems.targets():
+    for _,c,g,legal in collection():
         source=c.source(legal[0])
         lines=g.steps.material(c,'heldout')[1].splitlines()
         alternate,_=probes.observe(c,c.source(legal[1]),lines)
@@ -36,7 +37,7 @@ def sample(runs,change,dual):
                 continue
             seen.add(sha)
             row,=[t for t in test if t['id']==tid]
-            ports=[s[0] for s in systems.TARGETS[c.family]] if dual else [row['signal']]
+            ports=[s[0] for s in sites[c.family]] if dual else [row['signal']]
             patches=paired.extract(raw,ports,source) if dual else [raw.strip()]
             src=source
             for d,patch in zip(ports,patches,strict=True):
