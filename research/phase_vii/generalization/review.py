@@ -292,6 +292,15 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name in ('compound','coupled'):
+            from . import compound
+            score=compound.analysis(runs,get,validate,name)
+        elif name=='inline':
+            from . import inline
+            score=inline.analysis(runs,get,validate)
+        elif name=='native':
+            from . import native
+            score=native.analysis(runs,get,validate)
         elif name=='emphasis':
             from . import emphasis
             score=emphasis.analysis(runs,get,validate)
@@ -378,6 +387,9 @@ def report(studies,validate=False):
         if name=="driver" and "owner-reviewed.ndjson.gz" in lock:
             from . import owner_tool
             results[name]["public_tool"]=owner_tool.audit(get,validate)
+        if name=="native":
+            from . import masked_range
+            results[name]["proofs"]=masked_range.audit(get,validate)
         if name=="appliedfull" and "endpoint-audit.ndjson.gz" in lock:
             from . import endpoint_audit
             results[name]["stress"]=endpoint_audit.audit(get,validate)
