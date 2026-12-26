@@ -2,7 +2,7 @@
 
 一个请求经过总线桥时，地址和数据可能在不同周期到达。模型可能选对了符合测量值的电路版本，也可能写对了决定「何时可以接收数据」的一行逻辑。要交付整个桥，还得同时处理地址暂存、下游等待、响应和复位。我们将这几种结果分别计数。
 
-[按运行查看结果](summary.json) · [校验摘要](integrity.json) · [生成和评分代码](../../../research/phase_vii/generalization/) · [早期对照及限制](../README.md)
+[规格变化与补丁复评](systems.md) · [按运行查看结果](summary.json) · [校验摘要](integrity.json) · [生成和评分代码](../../../research/phase_vii/generalization/) · [早期对照及限制](../README.md)
 
 ## 什么成功迁移了
 

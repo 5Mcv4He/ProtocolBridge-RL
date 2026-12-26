@@ -104,3 +104,33 @@ if __name__=='__main__':
         print(name,r['bad_bits'],r['bad'],r['original_grids'],r['types'])
     print('history',sum(v['bad']>0 for v in result['history'].values()))
     save(REPORT/'parity.ndjson.gz',[result])
+
+
+def panel(history):
+    """Publicly reconstructable single-bit localization subset. Both parity polarities."""
+    key,src=next((k,s) for k,s in candidates(history) if pin(s)==PARENT)
+    c=next(c for c in audit.design.objects() if c.name==key.split('/')[0])
+    lines,cases,ports=tests(c)
+    rows=[line for i,line in enumerate(lines) if cases[i//40][0] in ('single','zero','all')]
+    require(len(rows)==68*40 and not c.observer,'Unexpected frame set')
+    tb,vec=probes.bench(ports,rows)
+    tb=tb.replace('module test;', 'module monitor;').replace('"inputs"','"input.mem"')
+    expected=[line[-35:] for line in rows]
+    items=[('legal_'+str(i),c.source(k)) for i,k in enumerate(audit.design.LEGAL)]
+    for label,text in [*items,*variants(src)]:
+        obs,_=probes.observe(ports,text,rows)
+        errors=sum(a!=b for a,b in zip(obs,expected,strict=True))
+        require((errors==0)==(label.startswith('legal_') or label=='through_36'),'Wrong contrast')
+        yield dict(object=c.name,label=label,source=pin(text),bench=pin(tb),vectors=pin(vec),
+                   edges=len(rows),errors=errors,expected=pin(str(expected)),open=pin(str(obs))),text,tb,vec
+
+
+def compare(history,records,validate):
+    require(len(records)==len(audit.design.LEGAL)+5,'Missing checks')
+    if validate:
+        for (meta,*_),rec in zip(panel(history),records,strict=True):
+            require(all(rec[k]==v for k,v in meta.items()),'Changed contrast')
+    require(all(r['open']==r['industrial'] for r in records),'Simulator difference')
+    return dict(edges_each=records[0]['edges'],jobs=len(records),
+                wrong_cycles={r['label']:r['errors'] for r in records},
+                seconds=round(sum(r['build_s']+r['simulation_s'] for r in records),3))

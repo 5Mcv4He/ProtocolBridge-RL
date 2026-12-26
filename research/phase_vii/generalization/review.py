@@ -291,6 +291,15 @@ def report(studies,validate=False):
         elif name=='context':
             from . import distance
             score=distance.analysis(runs,control('mask')['mine']['parents'],get('mask.ndjson.gz'),validate)
+        elif name=='rebuild':
+            from . import rebuild
+            score=rebuild.analysis(runs,control(name),validate)
+        elif name=='bind':
+            from . import binding
+            score=binding.analysis(runs,control('block'),get('block.ndjson.gz'),validate)
+        elif name=='interval':
+            from . import interval
+            score=interval.analysis(runs,control(name),validate)
         elif name=='select':
             from . import selection
             panels={k:get(k+'-panel.ndjson.gz') for k in ['twin','other']}
@@ -300,8 +309,15 @@ def report(studies,validate=False):
             score=follow.repeat(runs)
         elif name=='choose':
             score=follow.decide(runs,get,validate)
-        elif name in ('block','assembly'):
+        elif name=='assembly':
             score=follow.tasks(name,runs,control(name),validate)
+        elif name=='block':
+            from . import policy_v2
+            v2,=get('block-v2.ndjson.gz')
+            original=follow.tasks(name,runs,control(name),validate)
+            revised,deltas=policy_v2.audit(runs,v2,control(name),validate)
+            score=dict(version='policy-v2',changes=deltas,legacy=original,checks=v2['gate'],
+                       current=follow.tasks(name,revised,control(name),False))
         elif name in ('rtl','twin'):
             score=patch_results(runs,name=='twin',validate,control(name))
             if name+'-vcs.ndjson.gz' in lock:
@@ -325,6 +341,8 @@ def report(studies,validate=False):
             require(coverage_bits.study(case['history'])==basis,'Bit campaign drift')
         results['choose']['return_audit']=wait_audit.report(case)
         results['choose']['parity']=basis['interventions']
+        if 'parity-vcs.ndjson.gz' in lock:
+            results['choose']['parity_vcs']=coverage_bits.compare(case['history'],get('parity-vcs.ndjson.gz'),validate)
     if 'prio' in results and 'live.ndjson.gz' in lock:
         cuts,=get('cuts.ndjson.gz')
         live,=get('live.ndjson.gz')

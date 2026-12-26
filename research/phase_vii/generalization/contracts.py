@@ -136,7 +136,7 @@ def data(control):
     return train,dict(test=test)
 
 
-def grade(control,outputs):
+def grade_v1(control,outputs):
     tests=data(control)[1]['test']
     env={c.name:(t,src,opts,g) for p,c,t,src,opts,g in contexts(control) if p['part']=='test'}
     cache={}
@@ -159,6 +159,12 @@ def grade(control,outputs):
                        passed=a['reward']==b['reward']==1,scores=[a['reward'],b['reward']])
         rows.append(row)
     return dict(rows=rows)
+
+
+def grade(control,outputs):
+    # Keep historical preflight reachable only through an explicit legacy call.
+    from .policy_v2 import rescore
+    return rescore(control,outputs)
 
 
 if __name__=='__main__':

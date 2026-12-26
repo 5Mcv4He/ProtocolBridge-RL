@@ -105,7 +105,7 @@ def tasks(name,runs,check,validate):
     else:
         train,test=contracts.data(check)
         def grade(y):
-            return contracts.grade(check,y)
+            return contracts.grade_v1(check,y)
         if validate:
             require(check==contracts.qualify(),'Selection changed')
     out={}

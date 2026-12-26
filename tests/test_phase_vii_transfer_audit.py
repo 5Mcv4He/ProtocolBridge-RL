@@ -133,3 +133,38 @@ class TransferAudit(unittest.TestCase):
         for doc in map(json.loads,gzip.open(REPORT/'mask.ndjson.gz')):
             grade={x['id']:x['passed'] for x in doc['grade']['rows']}
             self.assertEqual(grade['spmi/unguarded/slice'],grade['lin_service/unguarded/slice'])
+
+    def test_interval_exposure(self):
+        from research.phase_vii.generalization import interval
+        training=interval.train()
+        avoided={(l,h) for _,l,h in interval.CASES}
+        self.assertFalse({tuple(x['bounds']) for x in training['explicit']} & avoided)
+        self.assertEqual([x['answer'] for x in training['explicit']],
+                         [x['answer'] for x in training['mixed']])
+        self.assertEqual(len(interval.tasks()['test']),100)
+        for t in training['mixed']:
+            tokens=t['answer'].split()
+            self.assertTrue(interval.admissible(t['answer'],tokens[3],tokens[1]))
+        self.assertFalse(interval.admissible('assign g = clk;','x','g'))
+
+    def test_underscored_policy(self):
+        from research.phase_vii.generalization.policy_v2 import admitted
+        self.assertTrue(admitted("assign drop_word = finish && !fault && full && !take;"))
+        self.assertTrue(admitted("assign pwdata = pwrite ? word_q : 0;\nassign pstrb = pwrite ? mask : 0;"))
+        for bad in ['endmodule','assign a = $readmemb("x");','initial begin','assign a = tb.hidden;']:
+            self.assertFalse(admitted(bad))
+
+    def test_submission_replay(self):
+        from research.phase_vii.generalization.review import report
+        item=report(['block'])['block']['models']
+        self.assertEqual(sum(d['rescued'] for d in item['changes'].values()),78)
+        self.assertEqual([x['new'] for x in item['checks']],[{'pass':140},{'transition_mismatch':140}])
+        self.assertEqual(sum(x['free']['success'] for x in item['current'].values()),0)
+
+    def test_repeated_measurement_pair(self):
+        from research.phase_vii.generalization import binding
+        import gzip,json
+        with gzip.open(REPORT/'block-control.ndjson.gz') as stream:
+            train,test=binding.data(json.load(stream))
+        self.assertEqual(len(test['test']),180)
+        self.assertEqual([r['answer'] for r in train['masked']],[r['answer'] for r in train['compact']])
