@@ -96,17 +96,25 @@ if __name__ == '__main__':
     from pathlib import Path
     import sys
     from research.phase_vi.pipeline import read, write
-    from .study import STUDIES
+    from .study import ALL
     root = Path(sys.argv[1])
     for study in sys.argv[2:]:
-        info = STUDIES[study]
+        info = ALL[study]
         for arm in info.arms:
             path = root/(study+'-'+arm)
             receipt = read(path/'guard.json')
             require(not receipt['guard_stop'] and not receipt['exit_code'], 'Interrupted attempt')
-            result = grade(info.panel, info.mode, read(path/'result.json')['rows'])
+            answers = read(path/'result.json')['rows']
+            if info.panel == 'field':
+                from . import field
+                result = field.grade(answers)
+            else:
+                result = grade(info.panel, info.mode, answers)
             write(path/'grade.json', result)
             rows = result['rows']
+            if info.panel == 'field':
+                print(path.name, len(rows), sum(r['strict'] for r in rows), flush=True)
+                continue
             print(path.name, len(rows), sum(r['strict'] for r in rows),
                   [sum(r['passed'] for r in rows if int(r['id'].split('/')[2]) == i)
                    for i in range(4)], sum('errors' in r for r in rows), flush=True)

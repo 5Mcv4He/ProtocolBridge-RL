@@ -49,31 +49,41 @@ for prefix, panel in [('new', 'reserve'), ('rare', 'exotic')]:
     })
 
 
+# Separate, exploratory cross-domain test on actual earlier model files.
+# Preserve STUDIES as the initial frozen denominator.
+HISTORY = {'field': Study(('712-base',)+FRAME, 'field', 'context', 'original', 'context')}
+ALL = {**STUDIES, **HISTORY}
+
+
 @lru_cache(None)
 def material(study):
-    info = STUDIES[study]
+    info = ALL[study]
     if info.train in ('context','full'):
         train = curriculum.framed(info.train)[0]
     else:
         train = {'first': tasks.training, 'second': tasks.diversity,
                  'third': curriculum.mixed}[info.train]()
-    test = tasks.questions(info.panel, info.mode, info.layout)
+    if info.panel == 'field':
+        from . import field
+        test = field.questions()
+    else:
+        test = tasks.questions(info.panel, info.mode, info.layout)
     require(not {t['prompt'] for t in test['test']} &
             {t['prompt'] for arm in train.values() for t in arm}, 'Prompt contamination')
     return train, test
 
 
 def parent(study, name):
-    info = STUDIES[study]
+    info = ALL[study]
     if study != info.train and not name.endswith('-base'):
         return info.train+'-'+name
 
 
 def plan(study, name, adapter=None):
-    require(name in STUDIES[study].arms, 'Unknown arm')
+    require(name in ALL[study].arms, 'Unknown arm')
     train, test = material(study)
     seed, arm = name.split('-')
-    full = STUDIES[study].mode == 'full'
+    full = ALL[study].mode == 'full'
     code = Path(__file__).parents[1]/'phase_vii/generalization'/('module_fit.py' if full else 'sft.py')
     cfg = dict(train=study+'-train.json', test=study+'-test.json', size='15', seed=int(seed),
                arm=arm, lr=5e-5, max_tokens=768 if full else 112, code=digest(code))
@@ -89,7 +99,7 @@ def plan(study, name, adapter=None):
 def prepare(root, study):
     train, test = material(study)
     jobs = []
-    for name in STUDIES[study].arms:
+    for name in ALL[study].arms:
         origin = parent(study, name)
         adapter = digest(root / origin / 'final/adapters.safetensors') if origin else None
         cfg = plan(study, name, adapter)
