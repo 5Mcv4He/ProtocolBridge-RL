@@ -38,6 +38,21 @@
 
 以混合错误模型为例，放宽格式只看功能，直接应用两处改动能修好 16/182，保住 27/74。先运行公开检查、优先保留能通过的原稿，修好数保持 16，保住 74/74。若整对改动未通过，再分别试两个单独改动，可多修好 10 次，达到 26/182。总计从 378 次候选检查增至 480 次。没有可接受候选时退回初稿，错误仍计失败。结果反映外部编辑和检查策略的价值，模型没有看到这轮工具结果。
 
+### 为什么只改一处能修好协议桥？
+
+看[历史复验](field-plan.json)中编号以 `2783236b` 开头的 AHB 转 APB 桥。上游读数据应取自已经锁存的返回值。两个地方都改时，模型把总线活动条件修对了，又让响应阶段直接读下游正在变化的数据。原工程的两组检查都失败。把第二处改动撤回，保留第一处，才通过两组检查。
+
+|控制位置|原稿|模型两处一起改|验证通过的组合|
+|---|---|---|---|
+|活动条件|错把建立阶段常量取反|识别建立和访问阶段|用模型改动|
+|读响应数据|锁存值 `returned`|实时输入 `prdata`|保留原稿|
+
+两个训练组加起来比整对应用多修好 19 次。观察到结果后，做了[逐处替换复验](repairs/summary.json)。对每次交付重新测量原稿、只改第一处、只改第二处和两处都改。19 次中，12 次仅第一处有效，7 次仅第二处有效。其余组合均产生功能错误。这些数据按“外部工具有增益”选取，不能用于估计同类机会的自然发生率。
+
+这些成功来自 6 个对象的 8 个问题，共 11 份不同的通过稿。每份都与另一合法实现做了 11 帧有界比对，并追加 VCS 复验，14,277 个时钟采样与开放仿真一致。这里另计编译 12.80 秒、仿真 3.47 秒，未并入原始模型抽查。两组原始抽查加此次补查共 54 份不同文件。
+
+下方的 `--pairs` 用模型原来的两处修改作负例，只保留有效改动的答案作正例。按问题、正例和负例去重得到 15 对，带有来源和父作业身份。务必将相同问题、来源和关联交付整体隔离。它们来自已观察的开发证据，不能用作独立评测。没有用这批新偏好对训练模型，因而尚无这批数据本身的训练收益结论。
+
 ## 独立核验
 
 两组固定轨迹包含复位、连续事件和冲突。参考端用独立 Python 状态模型预测每拍结果，Icarus Verilog 编译候选并采样。每份契约检查三种通过对照及八种错误对照。允许等价逻辑。局部编辑器仍有语法限制，例如等价的花括号归约表达式会被拒绝，完整模块可能接受同样的表达式。格式、编辑权限、可测量性、功能和严格交付分列。
@@ -76,6 +91,7 @@ python3 -m research.phase_viii.access rareb > questions.json
 python3 -m research.phase_viii.access rareb --recover 712-varied > answers.json
 python3 -m research.phase_viii.access second --train varied > train.json
 python3 -m research.phase_viii.access diagnose > diagnostics.json
+python3 -m research.phase_viii.splice --pairs > pairs.json
 python3 -m research.phase_viii.report
 python3 -m research.phase_viii.tables
 python3 -I research/phase_viii/independent.py experiments/phase-viii
@@ -86,6 +102,7 @@ python3 -I research/phase_viii/independent.py experiments/phase-viii
 ```sh
 python3 -m research.phase_viii.access rareb --score answers.json
 python3 -m research.phase_viii.report --simulate --scan
+python3 -m research.phase_viii.splice --simulate
 python3 -m unittest discover -s tests -p 'test_phase_viii*.py'
 ```
 
