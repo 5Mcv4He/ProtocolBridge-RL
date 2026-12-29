@@ -1,8 +1,16 @@
+import os
 import unittest
 from research.phase_viii import splice, receipts, probes, protection
 
 
 class SelectionAudit(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('IV') and os.environ.get('YS'),'Icarus and Yosys required')
+    def test_bus_replay(self):
+        _,t,src=next(row for row in splice.unique() if row[1]['panel']=='historical')
+        ref,grader=splice.source(t)
+        self.assertEqual(splice.bus_compare(ref,src,grader)['outcome'],'bounded')
+        self.assertEqual(splice.bus_compare(ref,t['draft'],grader)['outcome'],'different')
+
     def test_real_gain_is_one_site_specific(self):
         report=splice.analyze(False)
         self.assertEqual(report['correct_only'],report['uses'])
