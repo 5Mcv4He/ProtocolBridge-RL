@@ -10,27 +10,31 @@ from . import handoff as h, handoff_grade as grade, handoff_sources as src, pins
 # A separate micro-test, never a slice selected from a candidate's first failure.
 PUBLIC = ((1, 0), (0, 0x101), (0, 0x304), (0, 0x702), (0, 0x502), (0, 0xF06),
           (1, 0), (0, 0x207), (0, 0x309), (0, 0x40B), (0, 0x70F))
+PAIRS = PUBLIC + tuple(event for a in range(16) for b in range(16)
+                       for event in ((1, 0), (0, a*256+35), (0, b*256+93)))
 POLICIES = dict(raw=(), guard=('dd',), repair=('aa', 'dd', 'ad', 'da'),
                 pair=('aa', 'bb', 'dd', 'ab', 'ba', 'ad', 'da', 'bd', 'db'))
 
 
 @lru_cache(1024)
-def _smoke(text, prefix):
+def _smoke(text, prefix, extended):
+    seq = PAIRS if extended else PUBLIC
     if not whole.permitted(text):
         return None
     try:
-        return tuple(pins.simulate(whole.ports.strip_comments(text), PUBLIC)[0])
+        return tuple(pins.simulate(whole.ports.strip_comments(text), seq)[0])
     except ValueError as exc:
         if not str(exc).startswith(('Trusted core failed to compile:', 'Incomplete or unknown measurement')):
             raise
         # Fail closed on a broken simulator, rather than marking the design wrong.
-        require(pins.simulate(whole.HEADER+'\nassign y = d;\nendmodule', PUBLIC)[0] ==
-                [d for _, d in PUBLIC], 'Public simulation unavailable')
+        require(pins.simulate(whole.HEADER+'\nassign y = d;\nendmodule', seq)[0] ==
+                [d for _, d in seq], 'Public simulation unavailable')
         return None
 
 
-def smoke(obj, version, text):
-    return _smoke(text, os.environ.get('IV')) == tuple(src._MODELS[obj](version, PUBLIC))
+def smoke(obj, version, text, extended=False):
+    return _smoke(text, os.environ.get('IV'), extended) == tuple(
+        src._MODELS[obj](version, PAIRS if extended else PUBLIC))
 
 
 def patch(draft, names, answer, mode):
@@ -64,7 +68,7 @@ def choose(draft, names, first, other, policy, test):
     return first, None, len(tried)
 
 
-def decisions(study, run):
+def decisions(study, run, extended=False):
     from .handoff_plan import STUDIES
     panel, mode, _ = STUDIES[study]
     require(panel in ('blind', 'camouflage'), 'Public protocol not defined')
@@ -78,15 +82,15 @@ def decisions(study, run):
         first, second = [patch(draft, names, a['text'], mode) for a in (ans, answers[twin])]
         for policy in POLICIES:
             result, key, count = choose(draft, names, first, second, policy,
-                                        lambda text: smoke(obj, version, text))
+                                        lambda text: smoke(obj, version, text, extended))
             yield dict(run=run['run'], id=t['id'], policy=policy, picked=key, tests=count,
                        source=pin(result) if result else None), result
 
 
-def audit(study, run):
+def audit(study, run, extended=False):
     # Compute every choice before accessing a hidden score. The reported unit is
     # an ordered query; a second description reuses its paired decode.
-    selected = list(decisions(study, run))
+    selected = list(decisions(study, run, extended))
     original = {r['id']: r for r in run['grade']['rows']}
     for meta, candidate in selected:
         obj, v, _, _ = meta['id'].split('/')
