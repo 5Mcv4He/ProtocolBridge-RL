@@ -1,6 +1,5 @@
 """Recompute evidence from raw, pinned solver answers or publish new immutable results."""
 import argparse
-from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from research.phase_vii.archive import save, load, seal
 from research.phase_vii.generalization import review
 from . import controls, field, industrial, mining, probes, receipts, recycle, stats, study
 from .receipts import OUT
+from . import protection, notation
 
 PANELS = ('new', 'rare')
 
@@ -32,6 +32,10 @@ def export(root, keys):
             receipts.export(root, k)
         elif k == 'stopped':
             save(OUT/'stopped.ndjson.gz',receipts.stopped(root))
+        elif k == 'protect':
+            import gzip
+            runs = list(map(json.loads,gzip.open(OUT/'field.ndjson.gz')))
+            save(OUT/'protect.ndjson.gz', protection.audit(runs))
         elif k in ('decisions', 'checks'):
             import gzip
             jobs = {r['run']:r for block in study.STUDIES
@@ -97,9 +101,14 @@ def analyze(simulate=False, scan=False):
     checks, = load('controls', OUT)
     if simulate:
         require(controls.evidence() == checks, 'Control mismatch')
+    compiler, = load('compiler',OUT)
+    guarded = list(load('protect',OUT))
     decisions = list(load('decisions', OUT))
     if simulate:
         require(list(policies(runs)) == decisions, 'Public decisions changed')
+        require(compiler==notation.audit(), 'Specification compiler changed')
+        require(guarded==list(protection.audit([v for k,v in jobs.items() if k.startswith('field-')])),
+                'Changed fallback policy')
     direct = list(jobs.values())
     summary = dict(combined=review.cost(direct), guarded_seconds=round(sum(j['duration'] for j in direct),3),
         interrupted=receipts.interruptions(jobs,load('stopped',OUT)),
@@ -110,7 +119,10 @@ def analyze(simulate=False, scan=False):
         diagnostics=controls.diagnostics(),
         checks=industrial.review(runs, list(load('checks',OUT)), simulate),
         industrial=industrial.audit(runs, list(load('pins-vcs',OUT)), simulate),
+        legacy_industrial=industrial.field_review([v for k,v in jobs.items() if k.startswith('field-')],
+                                                  list(load('field-vcs',OUT)),simulate),
         public=probes.summarize(decisions),
+        guarded=protection.summarize(guarded), compiler=compiler,
         groups={k:stats.summarize(v) for k,v in primary.items()},
         runs={n:stats.inventory(r['grade']['rows']) for n,r in runs.items()},
         contrasts={x+' to '+y:stats.contrast(primary[x],primary[y]) for x,y in contrasts()},

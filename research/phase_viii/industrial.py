@@ -122,3 +122,60 @@ def review(by_name, rows, simulate=False):
                 supplementary=Counter(r['check']['status'] for r in models), depth=sat.DEPTH,
                 bounded=Counter(r['role']+'/'+r['outcome'] for r in rows if 'outcome' in r),
                 seconds=round(sum(r.get('seconds',0) for r in rows),3))
+
+
+def field_sample(jobs):
+    """Prioritize actual repairs and regressions on twelve legacy interfaces."""
+    from . import field
+    from research.phase_vii.generalization import systems, probes as scope
+    choices = {}
+    for job in jobs:
+        for t,a,r in zip(field._cases(),job['result']['rows'],job['grade']['rows'],strict=True):
+            if t['panel'] != 'historical' or 'scores' not in r:
+                continue
+            success, damaged = r['passed'], t['role']=='bad'
+            key = t['obj'], 'pass' if success else 'fail'
+            priority = (success != damaged, r['copy'], not r['scope'], r['candidate'], job['run'], t['id'])
+            if key not in choices or priority < choices[key][0]:
+                choices[key] = priority, t, a, r
+    for _,c,grader,legal in systems.targets():
+        for label in ('pass','fail'):
+            key = c.family,label
+            if key not in choices:
+                continue
+            priority,t,a,r = choices[key]
+            src = grade.revision(t,grade.unwrap(a['text']),'context')
+            require(pin(src)==r['candidate'],'Candidate changed')
+            role = 'heldout' if label=='pass' or not r['scores'][1] else 'terminal'
+            packed = grader.steps.material(c,role)[1].splitlines()
+            expected,_ = scope.observe(c,c.source(legal[1]),packed)
+            require(all(row.endswith(v) for row,v in zip(packed,expected,strict=True)),
+                    'Independent legal implementation disagrees')
+            observed,_ = scope.observe(c,src,packed)
+            errors = sum(a!=b for a,b in zip(observed,expected,strict=True))
+            require((errors==0)==r['passed'], 'Field timing or oracle drift')
+            tb,vec = scope.bench(c,packed)
+            tb = tb.replace('module test;', 'module monitor;').replace('"inputs"','"input.mem"')
+            yield dict(object=c.family,label=label,run=priority[-2],id=t['id'],role=role,
+                       initial=t['role'],response=pin(src),source=pin(src),vectors=pin(vec),
+                       bench=pin(tb),edges=len(packed),errors=errors,open=pin(str(observed)),
+                       expected=pin(str(expected))),src,tb,vec
+
+
+def field_review(jobs, vcs, simulate):
+    require(vcs and len({r['source'] for r in vcs}) == len(vcs), 'Repeated field check')
+    index = {(j['run'],r['id']):r for j in jobs for r in j['grade']['rows'] if 'scores' in r}
+    for r in vcs:
+        parent = index[r['run'],r['id']]
+        require(r['source']==parent['candidate'] and parent['passed']==(r['open']==r['expected']),
+                'Wrong industrial link')
+    if simulate:
+        for (meta,*_), r in zip(field_sample(jobs), vcs, strict=True):
+            require(all(r[k]==v for k,v in meta.items()),'Field audit drift')
+    return dict(files=len(vcs),measured=len(index),
+                distinct=len({r['candidate'] for r in index.values()}),
+                objects=len({x['object'] for x in vcs}),clocks=sum(x['edges'] for x in vcs),
+                statuses=Counter(x['initial']+'-to-'+x['label'] for x in vcs),
+                agree=sum(r['industrial']==r['open'] for r in vcs),
+                build_s=round(sum(r['build_s'] for r in vcs),4),
+                simulation_s=round(sum(r['simulation_s'] for r in vcs),4))
