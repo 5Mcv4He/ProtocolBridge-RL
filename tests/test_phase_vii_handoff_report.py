@@ -71,3 +71,22 @@ class Evidence(unittest.TestCase):
         self.assertEqual(len(pairs), 3*256)
         self.assertEqual(len({(pairs[i+1][1] >> 8, pairs[i+2][1] >> 8)
                               for i in range(0, len(pairs), 3) if pairs[i][0]}), 256)
+
+    def test_distinct_implementations_and_repairs(self):
+        raw = list(r.load('full', r.OUT))
+        rows = [x for run in raw for x in run['grade']['rows']]
+        fixed = [x for x in rows if x['errors'] == [0, 0] and int(x['id'].split('/')[2])]
+        self.assertEqual(len(rows), 320)
+        self.assertEqual(len(fixed), 12)
+        self.assertEqual(sum(x['id'].startswith('credit/') for x in fixed), 11)
+        repairs = list(r.load('insert', r.OUT))
+        self.assertEqual(len(repairs), 51)
+        passed = [x for x in repairs if x['updated']['errors'] == [0, 0]]
+        self.assertEqual(len(passed), 7)
+        self.assertTrue(all(x['id'].split('/')[2] == '0' for x in passed))
+        data = list(r.load('bounded', r.OUT))
+        def identities(role):
+            return {(x['obj'], x['version'], x['candidate']) for x in data
+                    if any(k == role for k, _, _ in x['uses'])}
+        self.assertEqual(len(identities('direct')), 10)
+        self.assertEqual(identities('direct'), identities('selected'))
