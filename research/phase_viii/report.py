@@ -74,6 +74,7 @@ def historical(groups):
         for job in jobs['field-'+arm]:
             for q,r in zip(info['rows'], job['grade']['rows'], strict=True):
                 require(q['id']==r['id'] and q['starter']==r['starter'], 'Changed field stimulus')
+                require(r['reward'] is not None,'Report shared denominators before quoting contrast')
                 data[job['result']['plan']['seed'],q['id']] = r['strict']
         return data
     left, right = outcomes('unique'), outcomes('varied')
@@ -109,6 +110,8 @@ def analyze(simulate=False, scan=False):
         require(compiler==notation.audit(), 'Specification compiler changed')
         require(guarded==list(protection.audit([v for k,v in jobs.items() if k.startswith('field-')])),
                 'Changed fallback policy')
+    probes.reconcile(decisions,runs)
+    deltas=protection.reconcile(guarded,[v for k,v in jobs.items() if k.startswith('field-')])
     direct = list(jobs.values())
     summary = dict(combined=review.cost(direct), guarded_seconds=round(sum(j['duration'] for j in direct),3),
         interrupted=receipts.interruptions(jobs,load('stopped',OUT)),
@@ -121,8 +124,8 @@ def analyze(simulate=False, scan=False):
         industrial=industrial.audit(runs, list(load('pins-vcs',OUT)), simulate),
         legacy_industrial=industrial.field_review([v for k,v in jobs.items() if k.startswith('field-')],
                                                   list(load('field-vcs',OUT)),simulate),
-        public=probes.summarize(decisions),
-        guarded=protection.summarize(guarded), compiler=compiler,
+        public=probes.summarize(decisions), tool_pairs=probes.paired(decisions),
+        guarded=protection.summarize(guarded), protection_delta=deltas, compiler=compiler,
         groups={k:stats.summarize(v) for k,v in primary.items()},
         runs={n:stats.inventory(r['grade']['rows']) for n,r in runs.items()},
         contrasts={x+' to '+y:stats.contrast(primary[x],primary[y]) for x,y in contrasts()},

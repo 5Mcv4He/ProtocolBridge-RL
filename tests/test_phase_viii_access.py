@@ -34,5 +34,6 @@ class Consumer(unittest.TestCase):
         answers=access.recover('rareb','712-varied')
         result=access.score('rareb',answers)
         self.assertEqual(result['summary']['n'],32)
-        r=next(receipts.load('rareb',receipts.OUT))
+        r,=[r for r in receipts.load('rareb',receipts.OUT) if r['run']=='rareb-712-varied']
+        self.assertEqual([v['answer'] for v in result['rows']],[v['answer'] for v in r['grade']['rows']])
         self.assertEqual(result['summary']['strict'],sum(x['strict'] for x in r['grade']['rows']))

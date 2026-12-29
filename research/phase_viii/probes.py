@@ -116,8 +116,10 @@ def audit(study, run, strategy, length=9):
     from .verify import mismatches
     plans = list(propose(study, run, strategy, length))
     for t, bank, text, record in plans:
-        good = [k for k,s in bank.items() if mismatches(record['panel'], t, s) == set()]
-        yield dict(record, available=good, passed=record['choice'] in good)
+        errors = {k:mismatches(record['panel'], t, s) for k,s in bank.items()}
+        good = [k for k,e in errors.items() if e == set()]
+        unknown = [k for k,e in errors.items() if e is None]
+        yield dict(record, available=good, unmeasured=unknown, passed=record['choice'] in good)
 
 
 def summarize(rows):
@@ -132,7 +134,68 @@ def summarize(rows):
         stats.update(pairs=1, proposals=len(row['candidates']), measured=row['simulated'],
                      queries=len(row['queries']), passed=row['passed'], chosen=selected,
                      missed=bool(row['available']) and not row['passed'],
-                     no_solution=not row['available'], false_accept=selected and not row['passed'],
+                     oracle_edges=row['length']*len(row['queries']),
+                     screened_edges=row['length']*len(BANK)*row['simulated'],
+                     unmeasured=len(row['unmeasured']),
+                     no_confirmed_solution=not row['available'],
+                     unresolved_bank=not row['available'] and bool(row['unmeasured']),
+                     unknown_choice=row['choice'] in row['unmeasured'],
+                     false_accept=selected and not row['passed'] and row['choice'] not in row['unmeasured'],
                      damaged=damaged, fixed=damaged and row['passed'],
                      preserved=not damaged and row['passed'], abstain=not selected)
     return tables
+
+
+def reconcile(rows, runs):
+    from .study import STUDIES
+    expected = set()
+    for name in runs:
+        info = STUDIES[name.split('-')[0]]
+        if info.panel == 'dev' or info.layout != 'plain':
+            continue
+        for t in tasks.cases(info.panel)[::2]:
+            for length in (9,33):
+                for role in (name,'no-model'):
+                    expected.add((role,info.panel,t['id'].rsplit('/',1)[0],length))
+    seen = {}
+    for r in rows:
+        key=(r['run'],r['panel'],r['id'],r['length'])
+        require(key in expected and 0 < len(r['queries']) <= 2 and
+                len(set(r['queries']))==len(r['queries']) and
+                all(0<=i<len(BANK) for i in r['queries']), 'Missing study or query drift')
+        require(r['passed']==(r['choice'] in r['available']) and
+                (r['choice'] is None or r['choice'] in r['candidates']), 'Selection drift')
+        pair=seen.setdefault(key,{})
+        require(r['active'] not in pair, 'Repeated selection')
+        pair[r['active']]=(r['candidates'],r['available'],r['unmeasured'])
+    require(set(seen)==expected and all(len(p)==2 and p[True]==p[False] for p in seen.values()),
+            'Unmatched active and fixed probes')
+
+
+def paired(rows):
+    """Policies share model calls. Counts are opportunities, not independent draws."""
+    index = {(r['run'],r['id'],r['active'],r['length']):r for r in rows if r['strategy']=='model'}
+    out = {}
+    for tag,mode,length in [('adaptive9', True,9),('adaptive33', True,33),('extend',False,33)]:
+        d=Counter()
+        files=set()
+        errors=Counter()
+        for (run,ident,active,size),b in index.items():
+            if active!=mode or size!=length:
+                continue
+            a=index[run,ident,False,length if active else 9]
+            require(a['candidates']==b['candidates'], 'Unmatched candidate banks')
+            def wrong(x):
+                return x['choice'] is not None and x['choice'] not in x['unmeasured'] and not x['passed']
+            d.update(n=1, changed=a['choice']!=b['choice'], before=a['passed'], after=b['passed'],
+                     changed_indices=a['queries']!=b['queries'], won=not a['passed'] and b['passed'],
+                     lost=a['passed'] and not b['passed'], false_before=wrong(a), false_after=wrong(b),
+                     unresolved=int(bool(b['unmeasured'])), no_pass=not b['available'],
+                     before_oracle=len(a['queries'])*a['length'],after_oracle=len(b['queries'])*length,
+                     after_screened=b['simulated']*len(BANK)*length,
+                     before_screened=a['simulated']*len(BANK)*a['length'])
+            if wrong(a):
+                errors[ident.split('/')[0]]+=1
+                files.add(a['candidates'][a['choice']])
+        out[tag]=dict(d, distinct_errors_before=len(files), errors_before=errors)
+    return out

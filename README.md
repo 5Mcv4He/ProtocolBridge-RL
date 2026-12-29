@@ -8,7 +8,7 @@ ProtocolBridge-RL 从 AXI4-Lite 到 APB4 的协议转换出发，用工业验证
 
 [查询任务和接入 Agent](docs/engineering-suite.md) · [工程任务目录](docs/task-catalog.md) · [重建数据与读取轨迹](experiments/phase-v/channel-change/README.md#独立复算) · [评测证据](experiments/phase-v/channel-change/README.md) · [研究档案](docs/README.md) · [从已有 RTL 生成新题的研究](docs/eda-reuse.md)
 
-[给出测量结果，模型能用对吗？](experiments/phase-vii/README.md) 从两版总线控制器出发，分别测试模型能否找到区分输入、读对报告、根据读数选择版本。[跨来源实验](experiments/phase-vii/generalization/README.md)进一步检查读数匹配能否迁移到新电路，以及局部修复是否改善整个系统的行为。[同题训练对照](experiments/phase-vii/generalization/scale.md)展示了总分提高时，模型仍可能把原本正确的控制器改坏。[整模块修复](experiments/phase-vii/handoff/README.md)用同一份电路对比两行补丁、完整交付与公开测试筛选。
+[训练数据怎样影响真实修复？](experiments/phase-viii/README.md) 同样两行控制逻辑，换一种方式制造训练错误后，模型在新电路上修好的初稿更多，但在历史真实错误稿上没有复现这一优势。[逐组对照](experiments/phase-viii/results.md)把训练、外部工具和交付格式分开统计。也可以沿着[工程测量](experiments/phase-vii/README.md)、[跨来源实验](experiments/phase-vii/generalization/README.md)、[同题训练](experiments/phase-vii/generalization/scale.md)和[整模块修复](experiments/phase-vii/handoff/README.md)复查前置证据。
 
 ## 从一个工程问题开始
 

@@ -90,6 +90,22 @@ def validate(key, arm, run, by_name, simulate=False):
                 'Wrong verdict')
     if info.panel == 'field':
         from . import field
+        for t,a,score in zip(field._cases(),answers,scores,strict=True):
+            text = g.unwrap(a['text'])
+            src = g.revision(t,text,'context')
+            lines = text.splitlines()
+            scope = (g.scope(t,text,'context') and len(lines)==2 and
+                     all(line.rstrip().endswith(';') for line in lines))
+            require(scope == score['scope'] and score.get('candidate')==(pin(src) if src else None),
+                    'Historical edit drift')
+            if 'scores' in score:
+                require(len(score['scores'])==2 and score['passed']==all(score['scores']),
+                        'Changed terminal verdict')
+            elif 'errors' in score:
+                require(len(score['errors'])==2 and score['passed']==(not any(score['errors'])),
+                        'Changed waveform errors')
+            else:
+                require(not score['passed'], 'Unsupported success')
         if simulate:
             require(field.grade(answers) == run['grade'], 'Field replay drift')
         return

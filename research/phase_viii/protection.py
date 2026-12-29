@@ -71,3 +71,30 @@ def summarize(rows):
                       false_accept=r['chosen']!='fallback' and not r['passed'],
                       reverted=r['chosen']=='fallback', hit_single=fixed and r['chosen'] in ('ad','da'))
     return tables
+
+
+def reconcile(rows, jobs):
+    """Compare like-for-like functional verdicts, irrespective of the edit wrapper."""
+    expected={(job['run'],r['id']):r for job in jobs for r in job['grade']['rows']}
+    decisions={}
+    differences={}
+    for row in rows:
+        key = row['run'],row['id']
+        require(key in expected, 'Wrong historical query')
+        pair=decisions.setdefault(key,{})
+        require(row['splice'] not in pair and row['attempts'][0]==expected[key]['starter'],
+                'Missing original or duplicate policy')
+        pair[row['splice']]=row['attempts']
+        method='splice' if row['splice'] else 'guard'
+        group=row['run'].split('-')[-1]
+        counts=differences.setdefault(group,{}).setdefault(method,Counter())
+        before=expected[key]
+        if before['reward'] is None:
+            counts.update(unresolved=1)
+        else:
+            counts.update(n=1, won=row['passed'] and not before['passed'],
+                          lost=not row['passed'] and before['passed'],
+                          healthy=not row['damaged'] and row['passed'] and not before['passed'])
+    require(set(decisions)==set(expected) and all(len(p)==2 and p[False]==p[True][:len(p[False])]
+            for p in decisions.values()), 'Unpaired protection')
+    return differences

@@ -32,6 +32,7 @@ def summarize(jobs):
     by_object = defaultdict(list)
     two, four = defaultdict(list), defaultdict(list)
     signals = Counter()
+    crossed = defaultdict(dict)
     for job in jobs:
         ids = [r['id'] for r in job['grade']['rows']]
         require(len(ids) == len(set(ids)) and ids, 'Duplicate or empty job')
@@ -45,6 +46,7 @@ def summarize(jobs):
                 two[job['run'], obj, version, mask].append(r['strict'])
             if mask == '3':
                 four[job['run'], obj].append((r['strict'], r['starter']))
+                crossed[job['run'],obj,order][version] = r
             for i, ok in enumerate(r.get('isolated', [])):
                 if int(mask) >> i & 1:
                     signals.update(faults=1, repaired=ok)
@@ -52,7 +54,16 @@ def summarize(jobs):
                     signals.update(healthy=1, retained=ok)
     require(all(len(x)==2 for x in two.values()) and
             all(len(x)==4 and len(set(y[1] for y in x))==1 for x in four.values()), 'Broken pairing')
-    return dict(total=inventory(all_rows), measured_gates=signals,
+    paired = Counter()
+    for versions in crossed.values():
+        a, b = versions['0'], versions['1']
+        measurable = 'errors' in a and 'errors' in b
+        same = measurable and a['candidate']==b['candidate']
+        require(not (same and a['passed'] and b['passed']), 'Unseparated policies')
+        paired.update(pairs=1, both=a['strict'] and b['strict'],
+                      only_one=a['strict'] != b['strict'], neither=not a['strict'] and not b['strict'],
+                      comparable=measurable, identical=same)
+    return dict(total=inventory(all_rows), measured_gates=signals, matched_specs=paired,
                 objects={obj: inventory(rows) for obj, rows in by_object.items()},
                 both_orders=[sum(map(all, two.values())), len(two)],
                 order_sensitive=sum(a != b for a,b in two.values()),
